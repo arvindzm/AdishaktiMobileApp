@@ -1,0 +1,702 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../common/widgets/associate_drawer.dart';
+
+class AssociateModuleScreen extends StatelessWidget {
+  const AssociateModuleScreen({
+    super.key,
+    required this.category,
+    required this.title,
+  });
+
+  final String category;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final cleanCategory = Uri.decodeComponent(category);
+    final cleanTitle = Uri.decodeComponent(title);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(cleanTitle),
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12, top: 8, bottom: 8),
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: const BoxDecoration(
+              color: Color(0xFFF1F5F9),
+              shape: BoxShape.circle,
+            ),
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 16, color: AppColors.text),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/associate');
+                }
+              },
+            ),
+          ),
+        ),
+        actions: [
+          IconButton(
+            onPressed: () => context.go('/associate'),
+            icon: const Icon(Icons.dashboard_outlined),
+            tooltip: 'Dashboard',
+          ),
+        ],
+      ),
+      drawer: const AssociateDrawer(),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header category tag
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.cream,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.gold),
+                ),
+                child: Text(
+                  'Associate Portal > $cleanCategory',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.maroon,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                cleanTitle,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.maroon,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Render corresponding screen view
+              _buildViewContent(context, cleanTitle),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildViewContent(BuildContext context, String title) {
+    switch (title) {
+      case 'Update Profile':
+        return _buildUpdateProfileView(context);
+      case 'KYC Documents':
+        return _buildKycDocumentsView(context);
+      case 'Change Password':
+        return _buildChangePasswordView(context);
+      case 'Associate Registration':
+        return _buildAssociateRegistrationView(context);
+      case 'Direct List':
+        return _buildDirectListView(context);
+      case 'Downline List':
+        return _buildDownlineListView(context);
+      case 'Binary Tree View':
+      case 'Tree View':
+        return _buildBinaryTreeView(context);
+      case 'Booking List':
+        return _buildBookingListView(context);
+      case 'Business Report':
+        return _buildBusinessReportView(context);
+      case 'Plot Availability':
+        return _buildPlotAvailabilityView(context);
+      case 'Payout Request':
+        return _buildPayoutRequestView(context);
+      case 'Payout Ledger':
+        return _buildPayoutLedgerView(context);
+      case 'Payout Report':
+        return _buildPayoutReportView(context);
+      case 'Advance Payment List':
+        return _buildAdvancePaymentListView(context);
+      default:
+        return _buildGenericModulePlaceholder(context, title);
+    }
+  }
+
+  // 1. Update Profile View
+  Widget _buildUpdateProfileView(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Personal & Bank Information', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.maroon)),
+            const SizedBox(height: 16),
+            TextFormField(
+              initialValue: 'Rajesh Sharma',
+              decoration: const InputDecoration(labelText: 'Full Name', prefixIcon: Icon(Icons.person_outline)),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              initialValue: '+91 9876543210',
+              decoration: const InputDecoration(labelText: 'Mobile Number', prefixIcon: Icon(Icons.phone_outlined)),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              initialValue: 'rajesh.associate@example.com',
+              decoration: const InputDecoration(labelText: 'Email Address', prefixIcon: Icon(Icons.email_outlined)),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              initialValue: 'State Bank of India',
+              decoration: const InputDecoration(labelText: 'Bank Name', prefixIcon: Icon(Icons.account_balance_outlined)),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              initialValue: '30928173645',
+              decoration: const InputDecoration(labelText: 'Account Number', prefixIcon: Icon(Icons.credit_card_outlined)),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              initialValue: 'SBIN0001234',
+              decoration: const InputDecoration(labelText: 'IFSC Code', prefixIcon: Icon(Icons.code_outlined)),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated successfully!')));
+              },
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('Update Profile Details'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 2. KYC Documents View
+  Widget _buildKycDocumentsView(BuildContext context) {
+    return Column(
+      children: [
+        _kycUploadCard(context, 'Aadhar Card (Front & Back)', 'Verified', Icons.badge_outlined, Colors.green),
+        const SizedBox(height: 14),
+        _kycUploadCard(context, 'PAN Card', 'Verified', Icons.credit_card, Colors.green),
+        const SizedBox(height: 14),
+        _kycUploadCard(context, 'Cancelled Cheque / Bank Passbook', 'Under Review', Icons.account_balance, Colors.orange),
+      ],
+    );
+  }
+
+  Widget _kycUploadCard(BuildContext context, String title, String status, IconData icon, Color color) {
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(16),
+        leading: CircleAvatar(backgroundColor: color.withValues(alpha: 0.15), child: Icon(icon, color: color)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Row(
+          children: [
+            const Text('Status: '),
+            Chip(
+              label: Text(status, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
+              backgroundColor: color.withValues(alpha: 0.12),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ),
+        trailing: OutlinedButton(
+          onPressed: () {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload feature for $title ready.')));
+          },
+          child: const Text('Re-upload'),
+        ),
+      ),
+    );
+  }
+
+  // 3. Change Password View
+  Widget _buildChangePasswordView(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Security & Credentials', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.maroon)),
+            const SizedBox(height: 16),
+            const TextField(obscureText: true, decoration: InputDecoration(labelText: 'Current Password', prefixIcon: Icon(Icons.lock_outline))),
+            const SizedBox(height: 14),
+            const TextField(obscureText: true, decoration: InputDecoration(labelText: 'New Password', prefixIcon: Icon(Icons.lock_reset_outlined))),
+            const SizedBox(height: 14),
+            const TextField(obscureText: true, decoration: InputDecoration(labelText: 'Confirm New Password', prefixIcon: Icon(Icons.lock_clock_outlined))),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password updated successfully!')));
+              },
+              icon: const Icon(Icons.check_circle_outline),
+              label: const Text('Change Password'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 4. Associate Registration View
+  Widget _buildAssociateRegistrationView(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Register New Downline Associate', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.maroon)),
+            const SizedBox(height: 16),
+            TextFormField(initialValue: 'AS-10294 (You)', decoration: const InputDecoration(labelText: 'Sponsor ID', prefixIcon: Icon(Icons.badge_outlined))),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: 'Left',
+              decoration: const InputDecoration(labelText: 'Placement Leg', prefixIcon: Icon(Icons.alt_route_outlined)),
+              items: const [
+                DropdownMenuItem(value: 'Left', child: Text('Left Leg')),
+                DropdownMenuItem(value: 'Right', child: Text('Right Leg')),
+              ],
+              onChanged: (_) {},
+            ),
+            const SizedBox(height: 14),
+            const TextField(decoration: InputDecoration(labelText: 'Associate Full Name', prefixIcon: Icon(Icons.person_outline))),
+            const SizedBox(height: 14),
+            const TextField(decoration: InputDecoration(labelText: 'Mobile Number', prefixIcon: Icon(Icons.phone_outlined))),
+            const SizedBox(height: 14),
+            const TextField(decoration: InputDecoration(labelText: 'Email Address', prefixIcon: Icon(Icons.email_outlined))),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('New Associate Registered Successfully!')));
+              },
+              icon: const Icon(Icons.person_add_alt_1_outlined),
+              label: const Text('Register Associate'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 5. Direct List View
+  Widget _buildDirectListView(BuildContext context) {
+    final list = [
+      {'id': 'AS-10301', 'name': 'Amit Verma', 'leg': 'Left', 'date': '12 Jan 2025', 'status': 'Active'},
+      {'id': 'AS-10305', 'name': 'Sonia Gupta', 'leg': 'Right', 'date': '18 Jan 2025', 'status': 'Active'},
+      {'id': 'AS-10312', 'name': 'Vikram Singh', 'leg': 'Left', 'date': '25 Jan 2025', 'status': 'Pending'},
+    ];
+
+    return Card(
+      child: ListView.separated(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: list.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (context, index) {
+          final item = list[index];
+          return ListTile(
+            leading: CircleAvatar(
+              backgroundColor: item['status'] == 'Active' ? Colors.green.withValues(alpha: 0.15) : Colors.orange.withValues(alpha: 0.15),
+              child: Icon(Icons.person, color: item['status'] == 'Active' ? Colors.green : Colors.orange),
+            ),
+            title: Text('${item['name']} (${item['id']})', style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('Leg: ${item['leg']} | Joined: ${item['date']}'),
+            trailing: Chip(
+              label: Text(item['status']!, style: const TextStyle(fontSize: 11)),
+              backgroundColor: item['status'] == 'Active' ? Colors.green.withValues(alpha: 0.1) : Colors.orange.withValues(alpha: 0.1),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // 6. Downline List View
+  Widget _buildDownlineListView(BuildContext context) {
+    final list = [
+      {'level': 'L1', 'id': 'AS-10301', 'name': 'Amit Verma', 'team': '24', 'business': '₹ 1,20,000'},
+      {'level': 'L1', 'id': 'AS-10305', 'name': 'Sonia Gupta', 'team': '18', 'business': '₹ 95,000'},
+      {'level': 'L2', 'id': 'AS-10340', 'name': 'Pooja Roy', 'team': '8', 'business': '₹ 45,000'},
+      {'level': 'L2', 'id': 'AS-10355', 'name': 'Rohan Das', 'team': '12', 'business': '₹ 60,000'},
+    ];
+
+    return Card(
+      child: ListView.separated(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: list.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (context, index) {
+          final item = list[index];
+          return ListTile(
+            leading: CircleAvatar(backgroundColor: AppColors.cream, child: Text(item['level']!, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
+            title: Text('${item['name']} (${item['id']})', style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('Downline Team: ${item['team']} Associates'),
+            trailing: Text(item['business']!, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon)),
+          );
+        },
+      ),
+    );
+  }
+
+  // 7. Binary Tree View
+  Widget _buildBinaryTreeView(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            const Text('Binary Genealogy Tree', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.maroon)),
+            const SizedBox(height: 6),
+            const Text('Left BV: 2,50,000 | Right BV: 2,00,000', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 24),
+
+            // Root Node
+            _treeNode('You (AS-10294)', 'Gold Partner', AppColors.maroon, Colors.white),
+            const SizedBox(height: 12),
+            Container(width: 2, height: 24, color: AppColors.maroon),
+
+            // Left and Right branches
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      const Text('LEFT LEG', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue)),
+                      const SizedBox(height: 8),
+                      _treeNode('AS-10301\nAmit Verma', 'Active', Colors.blue, Colors.white),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      const Text('RIGHT LEG', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
+                      const SizedBox(height: 8),
+                      _treeNode('AS-10305\nSonia Gupta', 'Active', Colors.green, Colors.white),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _treeNode(String title, String subtitle, Color bgColor, Color textColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [BoxShadow(color: bgColor.withValues(alpha: 0.3), blurRadius: 6, offset: const Offset(0, 3))],
+      ),
+      child: Column(
+        children: [
+          Text(title, textAlign: TextAlign.center, style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 13)),
+          Text(subtitle, style: TextStyle(color: textColor.withValues(alpha: 0.8), fontSize: 11)),
+        ],
+      ),
+    );
+  }
+
+  // 8. Booking List View
+  Widget _buildBookingListView(BuildContext context) {
+    final bookings = [
+      {'plot': 'Plot #42 (Phase 1)', 'customer': 'Mahesh Kumar', 'date': '02 Feb 2025', 'amount': '₹ 8,50,000', 'commission': '₹ 17,000'},
+      {'plot': 'Plot #18 (Phase 2)', 'customer': 'Priya Sen', 'date': '10 Jan 2025', 'amount': '₹ 12,000,00', 'commission': '₹ 24,000'},
+    ];
+
+    return Card(
+      child: ListView.separated(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: bookings.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (context, index) {
+          final b = bookings[index];
+          return ListTile(
+            leading: const CircleAvatar(backgroundColor: AppColors.cream, child: Icon(Icons.home_work_outlined, color: AppColors.maroon)),
+            title: Text(b['plot']!, style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('Customer: ${b['customer']} | Date: ${b['date']}'),
+            trailing: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(b['amount']!, style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text('Comm: ${b['commission']}', style: const TextStyle(color: Colors.green, fontSize: 11, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // 9. Business Report View
+  Widget _buildBusinessReportView(BuildContext context) {
+    return const Card(
+      child: Padding(
+        padding: EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Associate Business Summary', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.maroon)),
+            SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Direct Self Business:'),
+                Text('₹ 1,50,000', style: TextStyle(fontWeight: FontWeight.bold)),
+              ],
+            ),
+            SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Downline Team Business:'),
+                Text('₹ 3,00,000', style: TextStyle(fontWeight: FontWeight.bold)),
+              ],
+            ),
+            SizedBox(height: 8),
+            Divider(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Total Business Turnover:', style: TextStyle(fontWeight: FontWeight.bold)),
+                Text('₹ 4,50,000', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon, fontSize: 16)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 10. Plot Availability View
+  Widget _buildPlotAvailabilityView(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _legendItem('Available (45)', Colors.green),
+            _legendItem('Booked (12)', AppColors.maroon),
+            _legendItem('Reserved (3)', Colors.orange),
+          ],
+        ),
+        const SizedBox(height: 16),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: 1.2,
+          ),
+          itemCount: 20,
+          itemBuilder: (context, index) {
+            final plotNo = index + 1;
+            final isBooked = plotNo % 5 == 0;
+            final isReserved = plotNo % 7 == 0;
+            final color = isBooked ? AppColors.maroon : (isReserved ? Colors.orange : Colors.green);
+
+            return Container(
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.15),
+                border: Border.all(color: color, width: 1.5),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Center(
+                child: Text('P-$plotNo', style: TextStyle(fontWeight: FontWeight.bold, color: color)),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _legendItem(String text, Color color) {
+    return Row(
+      children: [
+        Container(width: 14, height: 14, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 6),
+        Text(text, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+      ],
+    );
+  }
+
+  // 11. Payout Request View
+  Widget _buildPayoutRequestView(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.cream,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.gold),
+              ),
+              child: const Column(
+                children: [
+                  Text('Available Wallet Balance', style: TextStyle(color: AppColors.muted)),
+                  SizedBox(height: 4),
+                  Text('₹ 12,500.00', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.maroon)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            const TextField(
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: 'Request Amount (₹)', prefixIcon: Icon(Icons.currency_rupee)),
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: 'Bank Transfer',
+              decoration: const InputDecoration(labelText: 'Payout Method', prefixIcon: Icon(Icons.account_balance_outlined)),
+              items: const [
+                DropdownMenuItem(value: 'Bank Transfer', child: Text('Bank Transfer (NEFT/IMPS)')),
+                DropdownMenuItem(value: 'UPI', child: Text('UPI / Google Pay / PhonePe')),
+              ],
+              onChanged: (_) {},
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payout request submitted to Admin!')));
+              },
+              icon: const Icon(Icons.send_outlined),
+              label: const Text('Submit Payout Request'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 12. Payout Ledger View
+  Widget _buildPayoutLedgerView(BuildContext context) {
+    final ledger = [
+      {'date': '01 Feb 2025', 'desc': 'Direct Plot Commission (P-42)', 'amount': '+ ₹ 17,000', 'type': 'Credit'},
+      {'date': '28 Jan 2025', 'desc': 'TDS Deduction (5%)', 'amount': '- ₹ 850', 'type': 'Debit'},
+      {'date': '25 Jan 2025', 'desc': 'Binary Matching Bonus', 'amount': '+ ₹ 5,000', 'type': 'Credit'},
+    ];
+
+    return Card(
+      child: ListView.separated(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: ledger.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (context, index) {
+          final item = ledger[index];
+          final isCredit = item['type'] == 'Credit';
+          return ListTile(
+            leading: CircleAvatar(
+              backgroundColor: isCredit ? Colors.green.withValues(alpha: 0.15) : Colors.red.withValues(alpha: 0.15),
+              child: Icon(isCredit ? Icons.arrow_downward : Icons.arrow_upward, color: isCredit ? Colors.green : Colors.red),
+            ),
+            title: Text(item['desc']!, style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('Date: ${item['date']}'),
+            trailing: Text(
+              item['amount']!,
+              style: TextStyle(fontWeight: FontWeight.bold, color: isCredit ? Colors.green : Colors.red),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // 13. Payout Report View
+  Widget _buildPayoutReportView(BuildContext context) {
+    return const Card(
+      child: Padding(
+        padding: EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Monthly Payout Summary', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.maroon)),
+            SizedBox(height: 16),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Gross Commission:'), Text('₹ 22,000.00', style: TextStyle(fontWeight: FontWeight.bold))]),
+            SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('TDS (5%):'), Text('₹ 1,100.00', style: TextStyle(color: Colors.red))]),
+            SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Admin Charges (5%):'), Text('₹ 1,100.00', style: TextStyle(color: Colors.red))]),
+            Divider(height: 24),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Net Payable Payout:', style: TextStyle(fontWeight: FontWeight.bold)), Text('₹ 19,800.00', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.green, fontSize: 18))]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 14. Advance Payment List View
+  Widget _buildAdvancePaymentListView(BuildContext context) {
+    final list = [
+      {'date': '15 Jan 2025', 'reason': 'Field Expense Advance', 'amount': '₹ 5,000', 'status': 'Approved'},
+      {'date': '05 Feb 2025', 'reason': 'Client Meeting Travel', 'amount': '₹ 2,50,0', 'status': 'Pending'},
+    ];
+
+    return Card(
+      child: ListView.separated(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: list.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (context, index) {
+          final item = list[index];
+          return ListTile(
+            leading: const CircleAvatar(backgroundColor: AppColors.cream, child: Icon(Icons.price_check, color: AppColors.maroon)),
+            title: Text(item['reason']!, style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('Date: ${item['date']} | Status: ${item['status']}'),
+            trailing: Text(item['amount']!, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon)),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildGenericModulePlaceholder(BuildContext context, String title) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            const Icon(Icons.construction_outlined, size: 42, color: AppColors.maroon),
+            const SizedBox(height: 12),
+            Text('$title Module', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            const Text('This section is integrated into the Associate Portal drawer navigation.'),
+          ],
+        ),
+      ),
+    );
+  }
+}

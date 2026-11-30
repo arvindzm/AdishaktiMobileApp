@@ -1,0 +1,801 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/constants/app_assets.dart';
+import '../../../core/storage/session_storage.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/offer_carousel_slider.dart';
+import '../../../admin_associate_models/associate_model.dart';
+import '../../../admin_associate_services/associate_service.dart';
+import '../../admin/dashboard/admin_dashboard_screen.dart';
+import '../common/widgets/associate_drawer.dart';
+
+class AssociateDashboardScreen extends StatefulWidget {
+  const AssociateDashboardScreen({super.key});
+
+  @override
+  State<AssociateDashboardScreen> createState() => _AssociateDashboardScreenState();
+}
+
+class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
+  String _associateLevel = '...';
+  bool _isLoadingLevel = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAssociateProfile();
+  }
+
+  Future<void> _loadAssociateProfile() async {
+    setState(() => _isLoadingLevel = true);
+    try {
+      final userId = await SessionStorage.getUserId();
+      if (userId != null && userId.isNotEmpty) {
+        try {
+          final list = await AssociateService.fetchLevelAssociates(loginId: userId);
+          if (list.isNotEmpty) {
+            if (!mounted) return;
+            setState(() {
+              _associateLevel = formatDesignationDisplay(list.first.designation);
+              _isLoadingLevel = false;
+            });
+            return;
+          }
+        } catch (_) {}
+
+        try {
+          final list = await AssociateService.fetchDirectAssociates(loginId: userId);
+          if (list.isNotEmpty) {
+            if (!mounted) return;
+            setState(() {
+              _associateLevel = formatDesignationDisplay(list.first.designation);
+              _isLoadingLevel = false;
+            });
+            return;
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() {
+      _associateLevel = 'Root (25%)';
+      _isLoadingLevel = false;
+    });
+  }
+
+  void _showProfileModal(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (modalContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: AppColors.deepMaroon,
+                      child: FutureBuilder<String?>(
+                        future: SessionStorage.getUserId(),
+                        builder: (context, snapshot) {
+                          final text = (snapshot.data != null && snapshot.data!.isNotEmpty)
+                              ? snapshot.data!.substring(0, snapshot.data!.length >= 2 ? 2 : 1).toUpperCase()
+                              : 'AY';
+                          return Text(
+                            text,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FutureBuilder<String?>(
+                            future: SessionStorage.getUserId(),
+                            builder: (context, snapshot) {
+                              return Text(
+                                snapshot.data ?? 'Associate Profile',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.text,
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Active Session • ${_associateLevel.isNotEmpty ? _associateLevel : "Associate"}',
+                            style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      onPressed: () => Navigator.pop(modalContext),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Divider(),
+
+                ListTile(
+                  leading: const Icon(Icons.manage_accounts_outlined, color: AppColors.maroon),
+                  title: const Text('Account Settings', style: TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: const Text('Edit profile photo & change password'),
+                  trailing: const Icon(Icons.chevron_right, size: 20),
+                  onTap: () {
+                    Navigator.pop(modalContext);
+                    context.go('/settings');
+                  },
+                ),
+                const SizedBox(height: 14),
+
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 46),
+                    side: const BorderSide(color: Colors.red, width: 1.2),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: () async {
+                    Navigator.pop(modalContext);
+                    await SessionStorage.clear();
+                    if (context.mounted) context.go('/');
+                  },
+                  icon: const Icon(Icons.logout_rounded, color: Colors.red),
+                  label: const Text(
+                    'Logout',
+                    style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      drawer: const AssociateDrawer(),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        titleSpacing: 0,
+        leading: Builder(
+          builder: (builderContext) => IconButton(
+            icon: const Icon(Icons.menu_rounded, color: AppColors.text, size: 28),
+            onPressed: () => Scaffold.of(builderContext).openDrawer(),
+          ),
+        ),
+        title: Row(
+          children: [
+            Image.asset(
+              AppAssets.logo,
+              height: 40,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) => const Icon(
+                Icons.home_work_rounded,
+                color: AppColors.maroon,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Adi Shakti',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.maroon,
+                      height: 1.1,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    'Associate Dashboard',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.muted,
+                      height: 1.1,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          Stack(
+            alignment: Alignment.topRight,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.notifications_none_rounded, color: AppColors.text, size: 26),
+                onPressed: () => context.go('/notifications'),
+              ),
+              Positioned(
+                right: 12,
+                top: 12,
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: Colors.red,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: GestureDetector(
+              onTap: () => _showProfileModal(context),
+              child: Stack(
+                alignment: Alignment.bottomRight,
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AppColors.deepMaroon,
+                    child: FutureBuilder<String?>(
+                      future: SessionStorage.getUserId(),
+                      builder: (context, snapshot) {
+                        final text = (snapshot.data != null && snapshot.data!.isNotEmpty)
+                            ? snapshot.data!.substring(0, snapshot.data!.length >= 2 ? 2 : 1).toUpperCase()
+                            : 'AY';
+                        return Text(
+                          text,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: Colors.green,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.8),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            // KYC Alert Warning Banner
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF2F2),
+                borderRadius: BorderRadius.circular(10),
+                border: const Border(
+                  left: BorderSide(color: AppColors.maroon, width: 4),
+                ),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Note: Please update your KYC Details, otherwise your payout will not be released.',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon, fontSize: 13),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'नोट: कृपया अपना KYC अपडेट करें अन्यथा आपका भुगतान जारी नहीं किया जाएगा।',
+                    style: TextStyle(color: AppColors.maroon, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // 5-Second Auto-Sliding Offers Banner
+            const OfferCarouselSlider(),
+            const SizedBox(height: 20),
+
+            // Redesigned Statistic Cards with CURRENT LEVEL in First Position
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth > 700 ? 4 : 2;
+                return GridView.count(
+                  crossAxisCount: columns,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: constraints.maxWidth > 700 ? 1.5 : 1.22,
+                  children: [
+                    // 1. FIRST CARD: CURRENT LEVEL
+                    _AssociatePortalCard(
+                      title: 'CURRENT LEVEL',
+                      subtitle: 'Active Rank & Commission',
+                      value: _isLoadingLevel ? '...' : _associateLevel,
+                      gradientColors: const [
+                        Color(0xFFD97706),
+                        Color(0xFFB45309),
+                        Color(0xFF781C1C),
+                        Color(0xFF380808),
+                      ],
+                      icon: Icons.workspace_premium_outlined,
+                      onTap: () => context.go('/associate/module/My%20Team/Binary%20Tree%20View'),
+                    ),
+
+                    // 2. TOTAL DIRECT
+                    _AssociatePortalCard(
+                      title: 'TOTAL DIRECT',
+                      subtitle: 'Direct Associates',
+                      value: '0',
+                      gradientColors: const [
+                        Color(0xFF991B1B),
+                        Color(0xFF781C1C),
+                        Color(0xFF380808),
+                      ],
+                      icon: Icons.person_add_alt_1_outlined,
+                      onTap: () => context.go('/associate/module/My%20Team/Direct%20List'),
+                    ),
+
+                    // 3. TOTAL DOWNLINE
+                    _AssociatePortalCard(
+                      title: 'TOTAL DOWNLINE',
+                      subtitle: 'Downline Team',
+                      value: '0',
+                      gradientColors: const [
+                        Color(0xFFF59E0B),
+                        Color(0xFFD97706),
+                        Color(0xFF78350F),
+                      ],
+                      icon: Icons.account_tree_outlined,
+                      onTap: () => context.go('/associate/module/My%20Team/Downline%20List'),
+                    ),
+
+                    // 4. TOTAL BUSINESS
+                    _AssociatePortalCard(
+                      title: 'TOTAL BUSINESS',
+                      subtitle: 'Team Volume',
+                      value: '0.00',
+                      gradientColors: const [
+                        Color(0xFF3B82F6),
+                        Color(0xFF1D4ED8),
+                        Color(0xFF1E1B4B),
+                      ],
+                      icon: Icons.payments_outlined,
+                      onTap: () => context.go('/associate/module/Business%20%26%20Bookings/Business%20Report'),
+                    ),
+
+                    // 5. LEVEL INCOME
+                    _AssociatePortalCard(
+                      title: 'LEVEL INCOME',
+                      subtitle: 'Rank Commission',
+                      value: '0',
+                      gradientColors: const [
+                        Color(0xFF8B5CF6),
+                        Color(0xFF6D28D9),
+                        Color(0xFF311B92),
+                      ],
+                      icon: Icons.trending_up_rounded,
+                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Ledger'),
+                    ),
+
+                    // 6. TDS
+                    _AssociatePortalCard(
+                      title: 'TDS',
+                      subtitle: 'Tax Deduction',
+                      value: '0',
+                      gradientColors: const [
+                        Color(0xFF475569),
+                        Color(0xFF334155),
+                        Color(0xFF0F172A),
+                      ],
+                      icon: Icons.receipt_long_outlined,
+                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Report'),
+                    ),
+
+                    // 7. ADMIN CHARGE
+                    _AssociatePortalCard(
+                      title: 'ADMIN CHARGE',
+                      subtitle: 'Service Fee',
+                      value: '0',
+                      gradientColors: const [
+                        Color(0xFFBE123C),
+                        Color(0xFF9F1239),
+                        Color(0xFF4C0519),
+                      ],
+                      icon: Icons.admin_panel_settings_outlined,
+                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Report'),
+                    ),
+
+                    // 8. NET AMOUNT
+                    _AssociatePortalCard(
+                      title: 'NET AMOUNT',
+                      subtitle: 'Net Earnings',
+                      value: '0',
+                      gradientColors: const [
+                        Color(0xFFD97706),
+                        Color(0xFFB45309),
+                        Color(0xFF451A03),
+                      ],
+                      icon: Icons.account_balance_wallet_outlined,
+                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Request'),
+                    ),
+
+                    // 9. ADVANCE PAYMENT
+                    _AssociatePortalCard(
+                      title: 'ADVANCE PAYMENT',
+                      subtitle: 'Advance Records',
+                      value: '0.00',
+                      gradientColors: const [
+                        Color(0xFF0D9488),
+                        Color(0xFF0F766E),
+                        Color(0xFF042F2E),
+                      ],
+                      icon: Icons.price_check_outlined,
+                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Advance%20Payment%20List'),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 24),
+
+            // Fully Active & Interactive Revenue Overview Chart Card
+            const InteractiveRevenueChartCard(),
+            const SizedBox(height: 24),
+
+            // Associate Navigation Menu
+            const Text(
+              'Associate Navigation Menu',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.text),
+            ),
+            const SizedBox(height: 12),
+
+            _CategoryCard(
+              categoryTitle: '1. My Profile',
+              icon: Icons.person_outline,
+              items: [
+                _MenuItemData('Update Profile', Icons.manage_accounts_outlined, '/associate/module/My%20Profile/Update%20Profile'),
+                _MenuItemData('KYC Documents', Icons.verified_user_outlined, '/associate/module/My%20Profile/KYC%20Documents'),
+                _MenuItemData('Change Password', Icons.lock_reset_outlined, '/associate/module/My%20Profile/Change%20Password'),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            _CategoryCard(
+              categoryTitle: '2. My Team',
+              icon: Icons.groups_outlined,
+              items: [
+                _MenuItemData('Associate Registration', Icons.person_add_alt_1_outlined, '/associate/module/My%20Team/Associate%20Registration'),
+                _MenuItemData('Direct List', Icons.format_list_bulleted_outlined, '/associate/module/My%20Team/Direct%20List'),
+                _MenuItemData('Downline List', Icons.account_tree_outlined, '/associate/module/My%20Team/Downline%20List'),
+                _MenuItemData('Binary Tree View', Icons.alt_route_outlined, '/associate/module/My%20Team/Binary%20Tree%20View'),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            _CategoryCard(
+              categoryTitle: '3. Business & Bookings',
+              icon: Icons.business_center_outlined,
+              items: [
+                _MenuItemData('Booking List', Icons.book_online_outlined, '/associate/module/Business%20%26%20Bookings/Booking%20List'),
+                _MenuItemData('Business Report', Icons.analytics_outlined, '/associate/module/Business%20%26%20Bookings/Business%20Report'),
+                _MenuItemData('Plot Availability', Icons.grid_view_outlined, '/associate/module/Business%20%26%20Bookings/Plot%20Availability'),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            _CategoryCard(
+              categoryTitle: '4. Account & Payout',
+              icon: Icons.account_balance_wallet_outlined,
+              items: [
+                _MenuItemData('Payout Request', Icons.payments_outlined, '/associate/module/Account%20%26%20Payout/Payout%20Request'),
+                _MenuItemData('Payout Ledger', Icons.receipt_long_outlined, '/associate/module/Account%20%26%20Payout/Payout%20Ledger'),
+                _MenuItemData('Payout Report', Icons.summarize_outlined, '/associate/module/Account%20%26%20Payout/Payout%20Report'),
+                _MenuItemData('Advance Payment List', Icons.price_check_outlined, '/associate/module/Account%20%26%20Payout/Advance%20Payment%20List'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AssociatePortalCard extends StatefulWidget {
+  const _AssociatePortalCard({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.gradientColors,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String value;
+  final List<Color> gradientColors;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  State<_AssociatePortalCard> createState() => _AssociatePortalCardState();
+}
+
+class _AssociatePortalCardState extends State<_AssociatePortalCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.96).animate(
+      CurvedAnimation(parent: _animController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    super.dispose();
+  }
+
+  void _handleTap() async {
+    final disableAnim = MediaQuery.of(context).disableAnimations;
+    if (!disableAnim) {
+      await _animController.forward();
+      await _animController.reverse();
+    }
+    widget.onTap();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _scaleAnimation,
+      builder: (context, child) {
+        return Transform.scale(
+          scale: _scaleAnimation.value,
+          child: child,
+        );
+      },
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _handleTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Ink(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: LinearGradient(
+                colors: widget.gradientColors,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: widget.gradientColors.first.withValues(alpha: 0.35),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.18),
+                width: 1.2,
+              ),
+            ),
+            child: Stack(
+              children: [
+                // Decorative Low Opacity Background Watermark Icon
+                Positioned(
+                  right: -12,
+                  bottom: -12,
+                  child: Icon(
+                    widget.icon,
+                    size: 85,
+                    color: Colors.white.withValues(alpha: 0.12),
+                  ),
+                ),
+
+                // Card Main Contents
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Top Row: Avatar Icon + Chevron Arrow
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.22),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            widget.icon,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                        ),
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          color: Colors.white70,
+                          size: 13,
+                        ),
+                      ],
+                    ),
+
+                    // Value, Title and Subtitle
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              widget.value,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 21,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.3,
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.black26,
+                                    blurRadius: 4,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            widget.title,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.3,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                          Text(
+                            widget.subtitle,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuItemData {
+  final String title;
+  final IconData icon;
+  final String path;
+
+  _MenuItemData(this.title, this.icon, this.path);
+}
+
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({
+    required this.categoryTitle,
+    required this.icon,
+    required this.items,
+  });
+
+  final String categoryTitle;
+  final IconData icon;
+  final List<_MenuItemData> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: AppColors.maroon, size: 22),
+                const SizedBox(width: 10),
+                Text(
+                  categoryTitle,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.maroon,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: items.map((item) {
+                return ActionChip(
+                  avatar: Icon(item.icon, size: 18, color: AppColors.maroon),
+                  label: Text(
+                    item.title,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  backgroundColor: AppColors.cream,
+                  side: BorderSide(color: AppColors.gold.withValues(alpha: 0.4)),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  onPressed: () => context.go(item.path),
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
