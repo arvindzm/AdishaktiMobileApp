@@ -1,0 +1,2 @@
+library;
+// Registration screen removed

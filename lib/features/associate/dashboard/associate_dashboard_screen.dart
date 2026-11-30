@@ -1,0 +1,1285 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/constants/app_assets.dart';
+import '../../../core/storage/session_storage.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/dashboard_stat_card.dart';
+import '../../../shared/widgets/offer_carousel_slider.dart';
+import '../../../admin_associate_models/associate_model.dart';
+import '../../../admin_associate_services/associate_service.dart';
+import '../../admin/common/widgets/admin_drawer.dart';
+import '../../shared/presentation/notifications_screen.dart';
+import '../common/widgets/associate_bottom_nav_bar.dart';
+import '../common/widgets/associate_drawer.dart';
+import '../profile/services/associate_profile_service.dart';
+
+class AssociateDashboardScreen extends StatefulWidget {
+  const AssociateDashboardScreen({super.key});
+
+  @override
+  State<AssociateDashboardScreen> createState() => _AssociateDashboardScreenState();
+}
+
+class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
+  String _associateLevel = '...';
+  String _associateName = '';
+  AssociateRecord? _me; // my own registration record
+  int _directCount = 0;
+  int _downlineCount = 0;
+  String _totalBusiness = '0.00';
+  bool _isLoadingLevel = true;
+
+  final double _monthlyTarget = 500000;
+  final double _monthlyAchieved = 0;
+  final List<String> _recentActivities = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    NotificationStore.unreadCount.addListener(_onNotificationsChanged);
+    NotificationStore.load();
+    _loadAssociateProfile();
+  }
+
+  void _onNotificationsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    NotificationStore.unreadCount.removeListener(_onNotificationsChanged);
+    super.dispose();
+  }
+
+  Future<void> _loadAssociateProfile() async {
+    setState(() => _isLoadingLevel = true);
+    try {
+      final userId = await SessionStorage.getUserId();
+      final savedName = ((await SessionStorage.getUserName()) ?? '').trim();
+      if (savedName.isNotEmpty) _associateName = savedName;
+      if (userId != null && userId.isNotEmpty) {
+        // 1. My own record from backend – use it ONLY if the ID really matches
+        try {
+          final ownRecord = await AssociateService.fetchAssociateById(userId);
+          if (ownRecord != null &&
+              (ownRecord.loginId.trim().isEmpty ||
+                  ownRecord.loginId.trim().toUpperCase() == userId.trim().toUpperCase())) {
+            _me = ownRecord;
+            if (ownRecord.fullName.trim().isNotEmpty) _associateName = ownRecord.fullName.trim();
+            _associateLevel = formatDesignationDisplay(ownRecord.designation);
+            if (ownRecord.networkBusiness.isNotEmpty) {
+              _totalBusiness = ownRecord.networkBusiness;
+            }
+          }
+        } catch (_) {}
+
+        // 2. Profile API (name + designation)
+        if (_associateLevel == '...' || _associateName.isEmpty) {
+          try {
+            final profile = await AssociateProfileService.fetchProfile();
+            final full = '${profile.firstName} ${profile.lastName}'.trim();
+            if (_associateName.isEmpty && full.isNotEmpty) _associateName = full;
+            if (_associateLevel == '...' && profile.designation.trim().isNotEmpty) {
+              _associateLevel = formatDesignationDisplay(profile.designation);
+            }
+          } catch (_) {}
+        }
+
+        // 2b. Still no record -> find MY registration in the associate lists (exact ID match)
+        if (_me == null) {
+          try {
+            final lists = await Future.wait([
+              AssociateService.fetchLevelAssociates().catchError((_) => <AssociateRecord>[]),
+              AssociateService.fetchDirectAssociates().catchError((_) => <AssociateRecord>[]),
+            ]);
+            final me = userId.trim().toUpperCase();
+            for (final list in lists) {
+              for (final a in list) {
+                if (_me == null && a.loginId.trim().toUpperCase() == me) _me = a;
+              }
+            }
+            if (_me != null) {
+              if (_me!.fullName.trim().isNotEmpty) _associateName = _me!.fullName.trim();
+              if (_associateLevel == '...' && _me!.designation.trim().isNotEmpty) {
+                _associateLevel = formatDesignationDisplay(_me!.designation);
+              }
+            }
+          } catch (_) {}
+        }
+
+        // Save the real name so header avatar, drawer & profile sheet show it
+        if (_associateName.isNotEmpty) {
+          await SessionStorage.saveUserName(_associateName);
+        }
+
+        // 3. Direct team count
+        try {
+          final directs = await AssociateService.fetchDirectAssociates(loginId: userId);
+          _directCount = directs.length;
+        } catch (_) {}
+
+        // 4. Downline team count
+        try {
+          final downlines = await AssociateService.fetchLevelAssociates(loginId: userId);
+          _downlineCount = downlines.length;
+        } catch (_) {}
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() {
+      if (_associateLevel == '...') _associateLevel = 'Associate';
+      _isLoadingLevel = false;
+    });
+  }
+
+  void _showProfileModal(BuildContext context) {
+    showPremiumProfileSheet(
+      context,
+      roleLabel: 'Associate',
+      fallbackName: 'Associate',
+      extraInfo: _associateLevel == '...' ? '' : _associateLevel,
+      actions: const [
+        PremiumProfileAction(Icons.manage_accounts_outlined, 'Account Settings', 'Edit profile photo & change password', '/settings'),
+        PremiumProfileAction(Icons.notifications_none_rounded, 'Notifications', 'Bookings, payouts & updates', '/notifications'),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      drawer: const AssociateDrawer(),
+      appBar: _PremiumTopBar(
+        portalLabel: 'ASSOCIATE',
+        pageTitle: null,
+        fallbackInitials: 'AY',
+        notificationCount: NotificationStore.unreadCount.value,
+        onBellTap: () => context.go('/notifications'),
+        onAvatarTap: () => _showProfileModal(context),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            // KYC Alert Warning Banner
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF2F2),
+                borderRadius: BorderRadius.circular(10),
+                border: const Border(
+                  left: BorderSide(color: AppColors.maroon, width: 4),
+                ),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Note: Please update your KYC Details, otherwise your payout will not be released.',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon, fontSize: 13),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'नोट: कृपया अपना KYC अपडेट करें अन्यथा आपका भुगतान जारी नहीं किया जाएगा।',
+                    style: TextStyle(color: AppColors.maroon, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // 5-Second Auto-Sliding Offers Banner
+            const OfferCarouselSlider(),
+            const SizedBox(height: 16),
+
+            // Statistic Cards with Dynamic Rank & Live Backend Data Binding
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth > 700 ? 4 : 2;
+                return GridView.count(
+                  crossAxisCount: columns,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: constraints.maxWidth > 700 ? 1.5 : 1.22,
+                  children: [
+                    // 1. FIRST CARD: DYNAMIC RANK & COMMISSION (Glow + Metallic Gold Gradient Text + Shimmer)
+                    _GlowRankCard(
+                      rankDisplay: _associateLevel,
+                      isLoading: _isLoadingLevel,
+                      onTap: () => context.go('/associate/module/My%20Team/Binary%20Tree%20View'),
+                    ),
+
+                    // 2. TOTAL DIRECT (Bound to live direct team count)
+                    _AssociatePortalCard(
+                      title: 'TOTAL DIRECT',
+                      subtitle: 'Direct Associates',
+                      value: '$_directCount',
+                      gradientColors: const [
+                        Color(0xFF991B1B),
+                        Color(0xFF781C1C),
+                        Color(0xFF380808),
+                      ],
+                      icon: Icons.person_add_alt_1_outlined,
+                      onTap: () => context.go('/associate/module/My%20Team/Direct%20List'),
+                    ),
+
+                    // 3. TOTAL DOWNLINE (Bound to live downline team count)
+                    _AssociatePortalCard(
+                      title: 'TOTAL DOWNLINE',
+                      subtitle: 'Downline Team',
+                      value: '$_downlineCount',
+                      gradientColors: const [
+                        Color(0xFFF59E0B),
+                        Color(0xFFD97706),
+                        Color(0xFF78350F),
+                      ],
+                      icon: Icons.account_tree_outlined,
+                      onTap: () => context.go('/associate/module/My%20Team/Downline%20List'),
+                    ),
+
+                    // 4. TOTAL BUSINESS (Bound to live team volume)
+                    _AssociatePortalCard(
+                      title: 'TOTAL BUSINESS',
+                      subtitle: 'Team Volume',
+                      value: _totalBusiness,
+                      gradientColors: const [
+                        Color(0xFF3B82F6),
+                        Color(0xFF1D4ED8),
+                        Color(0xFF1E1B4B),
+                      ],
+                      icon: Icons.payments_outlined,
+                      onTap: () => context.go('/associate/module/Business%20%26%20Bookings/Business%20Report'),
+                    ),
+
+                    // 5. LEVEL INCOME
+                    _AssociatePortalCard(
+                      title: 'LEVEL INCOME',
+                      subtitle: 'Rank Commission',
+                      value: '0',
+                      gradientColors: const [
+                        Color(0xFF8B5CF6),
+                        Color(0xFF6D28D9),
+                        Color(0xFF311B92),
+                      ],
+                      icon: Icons.trending_up_rounded,
+                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Ledger'),
+                    ),
+
+                    // 6. TDS
+                    _AssociatePortalCard(
+                      title: 'TDS',
+                      subtitle: 'Tax Deduction',
+                      value: '0',
+                      gradientColors: const [
+                        Color(0xFF475569),
+                        Color(0xFF334155),
+                        Color(0xFF0F172A),
+                      ],
+                      icon: Icons.receipt_long_outlined,
+                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Report'),
+                    ),
+
+                    // 7. ADMIN CHARGE
+                    _AssociatePortalCard(
+                      title: 'ADMIN CHARGE',
+                      subtitle: 'Service Fee',
+                      value: '0',
+                      gradientColors: const [
+                        Color(0xFFBE123C),
+                        Color(0xFF9F1239),
+                        Color(0xFF4C0519),
+                      ],
+                      icon: Icons.admin_panel_settings_outlined,
+                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Report'),
+                    ),
+
+                    // 8. NET AMOUNT
+                    _AssociatePortalCard(
+                      title: 'NET AMOUNT',
+                      subtitle: 'Net Earnings',
+                      value: '0',
+                      gradientColors: const [
+                        Color(0xFFD97706),
+                        Color(0xFFB45309),
+                        Color(0xFF451A03),
+                      ],
+                      icon: Icons.account_balance_wallet_outlined,
+                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Request'),
+                    ),
+
+                    // 9. ADVANCE PAYMENT
+                    _AssociatePortalCard(
+                      title: 'ADVANCE PAYMENT',
+                      subtitle: 'Advance Records',
+                      value: '0.00',
+                      gradientColors: const [
+                        Color(0xFF0D9488),
+                        Color(0xFF0F766E),
+                        Color(0xFF042F2E),
+                      ],
+                      icon: Icons.price_check_outlined,
+                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Advance%20Payment%20List'),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 24),
+
+            // Monthly Target & Recent Activity Card Section
+            _MonthlyTargetActivityCard(
+              targetAmount: _monthlyTarget,
+              achievedAmount: _monthlyAchieved,
+              recentActivities: _recentActivities,
+            ),
+            const SizedBox(height: 36),
+
+            // Brand Footer (Logo)
+            const _DashboardBrandFooter(portalName: 'Associate Portal'),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+      bottomNavigationBar: const AssociateBottomNavBar(),
+    );
+  }
+}
+
+class _GlowRankCard extends StatelessWidget {
+  const _GlowRankCard({
+    required this.rankDisplay,
+    required this.isLoading,
+    required this.onTap,
+  });
+
+  final String rankDisplay;
+  final bool isLoading;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    var rankName = rankDisplay;
+    var percentageText = '';
+    final match = RegExp(r'^(.*?)\s*\((.*?)\)$').firstMatch(rankDisplay);
+    if (match != null) {
+      rankName = match.group(1) ?? rankDisplay;
+      percentageText = match.group(2) ?? '';
+    }
+
+    return DashboardStatCard(
+      title: 'Current Level',
+      value: isLoading ? '...' : rankName,
+      subtitle: 'Active Rank & Commission',
+      growth: isLoading ? '' : percentageText,
+      icon: Icons.workspace_premium_rounded,
+      gradientColors: const [Color(0xFFB8860B), Color(0xFF8B5E10), Color(0xFF380808)],
+      accentColor: const Color(0xFFFFD700),
+      onTap: onTap,
+    );
+  }
+}
+
+
+
+class _MonthlyTargetActivityCard extends StatefulWidget {
+  const _MonthlyTargetActivityCard({
+    required this.targetAmount,
+    required this.achievedAmount,
+    required this.recentActivities,
+  });
+
+  final double targetAmount;
+  final double achievedAmount;
+  final List<String> recentActivities;
+
+  @override
+  State<_MonthlyTargetActivityCard> createState() => _MonthlyTargetActivityCardState();
+}
+
+class _MonthlyTargetActivityCardState extends State<_MonthlyTargetActivityCard> with SingleTickerProviderStateMixin {
+  static const _maroon = Color(0xFF6B0F1A);
+  static const _deep = Color(0xFF380808);
+  static const _gold = Color(0xFFD4AF37);
+  static const _goldLight = Color(0xFFFFE08A);
+  static const _ink = Color(0xFF1E293B);
+  static const _slate = Color(0xFF64748B);
+  static const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..forward();
+
+  @override
+  void didUpdateWidget(covariant _MonthlyTargetActivityCard old) {
+    super.didUpdateWidget(old);
+    if (old.achievedAmount != widget.achievedAmount || old.targetAmount != widget.targetAmount) {
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  static String _inr(double v) {
+    final s = v.round().abs().toString();
+    if (s.length <= 3) return '₹$s';
+    final last3 = s.substring(s.length - 3);
+    var rest = s.substring(0, s.length - 3);
+    final parts = <String>[];
+    while (rest.length > 2) {
+      parts.insert(0, rest.substring(rest.length - 2));
+      rest = rest.substring(0, rest.length - 2);
+    }
+    if (rest.isNotEmpty) parts.insert(0, rest);
+    return '₹${parts.join(',')},$last3';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final target = widget.targetAmount;
+    final achieved = widget.achievedAmount;
+    final progress = target > 0 ? (achieved / target).clamp(0.0, 1.0) : 0.0;
+    final remaining = (target - achieved).clamp(0.0, double.infinity);
+    final now = DateTime.now();
+    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+    final daysLeft = daysInMonth - now.day;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _gold.withValues(alpha: 0.35)),
+        boxShadow: [
+          BoxShadow(color: _maroon.withValues(alpha: 0.08), blurRadius: 24, offset: const Offset(0, 10)),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) {
+          final t = Curves.easeOutCubic.transform(_c.value);
+          final p = progress * t;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // ── Hero: maroon gradient with ring ──
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [_maroon, _deep],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      right: -50,
+                      top: -60,
+                      child: Container(
+                        width: 160,
+                        height: 160,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: _gold.withValues(alpha: 0.15)),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(children: [
+                                Container(
+                                  padding: const EdgeInsets.all(7),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(colors: [_goldLight, _gold]),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(Icons.flag_rounded, size: 16, color: _deep),
+                                ),
+                                const SizedBox(width: 10),
+                                const Flexible(
+                                  child: Text(
+                                    'Monthly Sales Target',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                              ]),
+                              const SizedBox(height: 12),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  _inr(achieved * t),
+                                  style: const TextStyle(color: _goldLight, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -0.5),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'of ${_inr(target)} target',
+                                style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12, fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                                ),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  const Icon(Icons.calendar_month_rounded, size: 12, color: _goldLight),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    '${_months[now.month - 1]} • $daysLeft days left',
+                                    style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
+                                  ),
+                                ]),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 96,
+                          height: 96,
+                          child: CustomPaint(
+                            painter: _TargetRingPainter(p),
+                            child: Center(
+                              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                Text(
+                                  '${(p * 100).toStringAsFixed(0)}%',
+                                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
+                                ),
+                                Text(
+                                  'Achieved',
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 0.4),
+                                ),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // ── Progress bar with milestones ──
+                    LayoutBuilder(builder: (context, c) {
+                      final w = c.maxWidth;
+                      return SizedBox(
+                        height: 22,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          alignment: Alignment.centerLeft,
+                          children: [
+                            Container(
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF3EDE6),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            for (final m in [0.25, 0.5, 0.75])
+                              Positioned(
+                                left: w * m - 1,
+                                child: Container(width: 2, height: 10, color: Colors.white),
+                              ),
+                            Container(
+                              width: (w * p).clamp(0.0, w),
+                              height: 10,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(colors: [_gold, _maroon]),
+                                borderRadius: BorderRadius.circular(10),
+                                boxShadow: [BoxShadow(color: _gold.withValues(alpha: 0.4), blurRadius: 8)],
+                              ),
+                            ),
+                            Positioned(
+                              left: (w * p - 9).clamp(0.0, w - 18),
+                              child: Container(
+                                width: 18,
+                                height: 18,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: _gold, width: 3),
+                                  boxShadow: [BoxShadow(color: _maroon.withValues(alpha: 0.25), blurRadius: 6)],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        for (final l in ['0%', '25%', '50%', '75%', '100%'])
+                          Text(l, style: const TextStyle(fontSize: 9.5, color: _slate, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // ── Mini stats ──
+                    Row(children: [
+                      Expanded(child: _miniStat(Icons.trending_up_rounded, 'Achieved', _inr(achieved), const Color(0xFF16A34A))),
+                      const SizedBox(width: 8),
+                      Expanded(child: _miniStat(Icons.hourglass_bottom_rounded, 'Remaining', _inr(remaining), _maroon)),
+                      const SizedBox(width: 8),
+                      Expanded(child: _miniStat(Icons.emoji_events_rounded, 'Target', _inr(target), const Color(0xFFB8860B))),
+                    ]),
+                    const SizedBox(height: 20),
+
+                    // ── Recent Activity ──
+                    Row(children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: _maroon.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: const Icon(Icons.history_rounded, size: 16, color: _maroon),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text('Recent Activity', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _ink)),
+                      ),
+                      if (widget.recentActivities.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: _gold.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${widget.recentActivities.length}',
+                            style: const TextStyle(color: _maroon, fontSize: 11, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                    ]),
+                    const SizedBox(height: 12),
+                    if (widget.recentActivities.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFBF8F4),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: _gold.withValues(alpha: 0.25)),
+                        ),
+                        child: Column(children: [
+                          Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(colors: [_gold.withValues(alpha: 0.25), _gold.withValues(alpha: 0.08)]),
+                            ),
+                            child: const Icon(Icons.inbox_rounded, color: _maroon, size: 22),
+                          ),
+                          const SizedBox(height: 10),
+                          const Text('No recent activity yet',
+                              style: TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 3),
+                          const Text('Your bookings & leads will show up here',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: _slate, fontSize: 11.5, fontWeight: FontWeight.w500)),
+                        ]),
+                      )
+                    else
+                      Column(
+                        children: [
+                          for (var i = 0; i < widget.recentActivities.length; i++)
+                            _timelineRow(widget.recentActivities[i], i == widget.recentActivities.length - 1),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _miniStat(IconData icon, String label, String value, Color color) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: TextStyle(color: color, fontSize: 13.5, fontWeight: FontWeight.w900)),
+          ),
+          const SizedBox(height: 1),
+          Text(label, style: const TextStyle(color: _slate, fontSize: 10.5, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
+  Widget _timelineRow(String text, bool last) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 22,
+            child: Column(children: [
+              const SizedBox(height: 4),
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white,
+                  border: Border.all(color: _gold, width: 3),
+                ),
+              ),
+              if (!last)
+                Expanded(child: Container(width: 2, color: _gold.withValues(alpha: 0.3))),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: last ? 0 : 12),
+              child: Text(text, style: const TextStyle(fontSize: 12.5, color: _ink, fontWeight: FontWeight.w600, height: 1.35)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TargetRingPainter extends CustomPainter {
+  _TargetRingPainter(this.progress);
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2 - 6;
+    final rect = Rect.fromCircle(center: c, radius: r);
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..color = Colors.white.withValues(alpha: 0.12),
+    );
+    if (progress <= 0) return;
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      2 * math.pi * progress,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..strokeCap = StrokeCap.round
+        ..shader = const SweepGradient(
+          startAngle: -math.pi / 2,
+          endAngle: 3 * math.pi / 2,
+          colors: [Color(0xFFFFE08A), Color(0xFFD4AF37), Color(0xFFFFE08A)],
+          transform: GradientRotation(-math.pi / 2),
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TargetRingPainter old) => old.progress != progress;
+}
+
+class _AssociatePortalCard extends StatelessWidget {
+  const _AssociatePortalCard({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.gradientColors,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String value;
+  final List<Color> gradientColors;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return DashboardStatCard(
+      title: _titleCase(title),
+      value: value,
+      subtitle: subtitle,
+      growth: '',
+      icon: icon,
+      gradientColors: gradientColors,
+      accentColor: _accentFrom(gradientColors),
+      onTap: onTap,
+    );
+  }
+}
+
+/// "TOTAL DIRECT" -> "Total Direct" (keeps TDS as-is)
+String _titleCase(String s) => s
+    .split(' ')
+    .map((w) => w.isEmpty || w == 'TDS' ? w : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+    .join(' ');
+
+/// Lighter tint of the first gradient color, used for the accent dot.
+Color _accentFrom(List<Color> colors) =>
+    Color.lerp(colors.isNotEmpty ? colors.first : const Color(0xFF6B0F1A), Colors.white, 0.55)!;
+
+// ════════════════════════════════════════════════════════════════════
+//  DASHBOARD BRAND FOOTER (Logo) – same as Admin dashboard
+// ════════════════════════════════════════════════════════════════════
+
+class _DashboardBrandFooter extends StatelessWidget {
+  const _DashboardBrandFooter({required this.portalName});
+
+  final String portalName;
+
+  static const _maroon = Color(0xFF6B0F1A);
+  static const _gold = Color(0xFFD4AF37);
+  static const _slate = Color(0xFF94A3B8);
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, child) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, (1 - v) * 20), child: child),
+      ),
+      child: Column(
+        children: [
+          Row(children: [
+            Expanded(
+              child: Container(
+                height: 1,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [_gold.withValues(alpha: 0), _gold.withValues(alpha: 0.6)]),
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 10),
+              child: Icon(Icons.wb_sunny_rounded, size: 16, color: _gold),
+            ),
+            Expanded(
+              child: Container(
+                height: 1,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [_gold.withValues(alpha: 0.6), _gold.withValues(alpha: 0)]),
+                ),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 26),
+          Image.asset(
+            AppAssets.logo,
+            height: 120,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, size: 70, color: _maroon),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Building Trust • Creating Homes',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: _maroon,
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            '© ${DateTime.now().year} Ādi Shakti Coloniser & Homebuilders Pvt. Ltd.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 10.5, color: _slate, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            '$portalName • v1.0.0',
+            style: const TextStyle(fontSize: 10, color: _slate, fontWeight: FontWeight.w500),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  PREMIUM TOP BAR (logo, name, notification bell, profile avatar)
+// ════════════════════════════════════════════════════════════════════
+
+class _PremiumTopBar extends StatelessWidget implements PreferredSizeWidget {
+  const _PremiumTopBar({
+    required this.portalLabel,
+    this.pageTitle,
+    required this.fallbackInitials,
+    required this.onBellTap,
+    required this.onAvatarTap,
+    this.notificationCount = 3,
+  });
+
+  final String portalLabel;
+  final String? pageTitle;
+  final String fallbackInitials;
+  final VoidCallback onBellTap;
+  final VoidCallback onAvatarTap;
+  final int notificationCount;
+
+  static const _maroon = Color(0xFF6B0F1A);
+  static const _deepMaroon = Color(0xFF380808);
+  static const _gold = Color(0xFFD4AF37);
+  static const _cream = Color(0xFFFBF5F2);
+
+  @override
+  Size get preferredSize => const Size.fromHeight(72);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(color: _maroon.withValues(alpha: 0.06), blurRadius: 14, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          height: 72,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      _squareButton(
+                        icon: Icons.menu_rounded,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          Scaffold.of(context).openDrawer();
+                        },
+                      ),
+                      const SizedBox(width: 10),
+                      Image.asset(
+                        AppAssets.logo,
+                        height: 42,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: _maroon, size: 30),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(child: _GreetingTitle(portalLabel: portalLabel, pageTitle: pageTitle)),
+                      const SizedBox(width: 8),
+                      _PulseBell(count: notificationCount, onTap: onBellTap),
+                      const SizedBox(width: 10),
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onAvatarTap();
+                        },
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(2.2),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: SweepGradient(colors: [_gold, _maroon, _gold, Color(0xFFFFE08A), _gold]),
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                                child: CircleAvatar(
+                                  radius: 17,
+                                  backgroundColor: _deepMaroon,
+                                  child: FutureBuilder<List<String?>>(
+                                    future: Future.wait([SessionStorage.getUserName(), SessionStorage.getUserId()]),
+                                    builder: (context, snapshot) {
+                                      final name = (snapshot.data?[0] ?? '').trim();
+                                      final id = (snapshot.data?[1] ?? '').trim();
+                                      final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+                                      final text = parts.isNotEmpty
+                                          ? parts.take(2).map((p) => p[0].toUpperCase()).join()
+                                          : (id.isNotEmpty ? id.substring(0, id.length >= 2 ? 2 : 1).toUpperCase() : fallbackInitials);
+                                      return Text(text, style: const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.w900, fontSize: 12));
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              right: 1,
+                              bottom: 1,
+                              child: Container(
+                                width: 11,
+                                height: 11,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF22C55E),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 2),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 1.2,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [
+                      _gold.withValues(alpha: 0),
+                      _gold.withValues(alpha: 0.55),
+                      _gold.withValues(alpha: 0),
+                    ]),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _squareButton({required IconData icon, required VoidCallback onTap}) => Material(
+        color: _cream,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _gold.withValues(alpha: 0.25)),
+            ),
+            child: Icon(icon, color: _maroon, size: 24),
+          ),
+        ),
+      );
+}
+
+/// Bell button with count badge and a soft pulsing ring.
+class _PulseBell extends StatefulWidget {
+  const _PulseBell({required this.count, required this.onTap});
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  State<_PulseBell> createState() => _PulseBellState();
+}
+
+class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const maroon = Color(0xFF6B0F1A);
+    const gold = Color(0xFFD4AF37);
+    return Material(
+      color: const Color(0xFFFBF5F2),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          widget.onTap();
+        },
+        child: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: gold.withValues(alpha: 0.25)),
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              const Icon(Icons.notifications_rounded, color: maroon, size: 23),
+              if (widget.count > 0)
+                Positioned(
+                  right: -5,
+                  top: -5,
+                  child: AnimatedBuilder(
+                    animation: _c,
+                    builder: (_, child) {
+                      final t = _c.value;
+                      return Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            width: 16 + 12 * t,
+                            height: 16 + 12 * t,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFFEF4444).withValues(alpha: 0.35 * (1 - t)),
+                            ),
+                          ),
+                          child!,
+                        ],
+                      );
+                    },
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 16),
+                      height: 16,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: Text(
+                        widget.count > 9 ? '9+' : '${widget.count}',
+                        style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900, height: 1),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Header text next to the logo (same on Admin / Associate / Customer).
+/// pageTitle == null -> greeting. pageTitle given -> page name.
+class _GreetingTitle extends StatelessWidget {
+  const _GreetingTitle({required this.portalLabel, this.pageTitle});
+  final String portalLabel;
+  final String? pageTitle;
+
+  static const _gMaroon = Color(0xFF6B0F1A);
+  static const _gDeep = Color(0xFF380808);
+  static const _gGold = Color(0xFFD4AF37);
+  static const _gGoldDark = Color(0xFFB8860B);
+  static const _gGoldLight = Color(0xFFFFE08A);
+
+  @override
+  Widget build(BuildContext context) {
+    final h = DateTime.now().hour;
+    String greet;
+    IconData icon;
+    if (h < 12) {
+      greet = 'Good Morning';
+      icon = Icons.wb_twilight_rounded;
+    } else if (h < 17) {
+      greet = 'Good Afternoon';
+      icon = Icons.wb_sunny_rounded;
+    } else {
+      greet = 'Good Evening';
+      icon = Icons.nightlight_round;
+    }
+    // On other tabs (Properties / Associates / Clients ...) show the page name instead of the greeting
+    final title = (pageTitle ?? '').trim();
+    if (title.isNotEmpty) {
+      greet = title;
+      icon = _pageIcon(title);
+    }
+    // FittedBox = full text always visible; shrinks a little only on small phones
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 14, color: _gGoldDark),
+        const SizedBox(width: 5),
+        ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (r) => const LinearGradient(colors: [_gGoldDark, _gGold]).createShader(r),
+          child: Text(
+            greet,
+            maxLines: 1,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.1),
+          ),
+        ),
+        const SizedBox(width: 7),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [_gMaroon, _gDeep]),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _gGold.withValues(alpha: 0.6), width: 0.8),
+          ),
+          child: Text(
+            portalLabel,
+            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: _gGoldLight, letterSpacing: 0.7),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  static IconData _pageIcon(String t) {
+    final s = t.toLowerCase();
+    if (s.contains('propert')) return Icons.home_work_rounded;
+    if (s.contains('associate')) return Icons.groups_rounded;
+    if (s.contains('client') || s.contains('customer')) return Icons.people_alt_rounded;
+    if (s.contains('booking')) return Icons.calendar_month_rounded;
+    if (s.contains('profile')) return Icons.person_rounded;
+    return Icons.dashboard_rounded;
+  }
+}

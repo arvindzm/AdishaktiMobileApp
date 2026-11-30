@@ -1,0 +1,255 @@
+import 'package:flutter/material.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../models/payout_model.dart';
+import '../services/payout_service.dart';
+import '../widgets/payout_empty_state.dart';
+import '../widgets/payout_filter_section.dart';
+import '../widgets/payout_summary_card.dart';
+
+class PayoutReportScreen extends StatefulWidget {
+  const PayoutReportScreen({super.key});
+
+  @override
+  State<PayoutReportScreen> createState() => _PayoutReportScreenState();
+}
+
+class _PayoutReportScreenState extends State<PayoutReportScreen> {
+  List<PayoutReportItem> _allReports = [];
+  List<PayoutReportItem> _filteredReports = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReports();
+  }
+
+  void _loadReports() async {
+    setState(() => _isLoading = true);
+    final list = await PayoutService.fetchPayoutReports();
+    if (!mounted) return;
+    setState(() {
+      _allReports = list;
+      _filteredReports = List.from(list);
+      _isLoading = false;
+    });
+  }
+
+  void _handleSearch({
+    required String query,
+    required DateTime? fromDate,
+    required DateTime? toDate,
+  }) {
+    final q = query.toLowerCase();
+    setState(() {
+      _filteredReports = _allReports.where((item) {
+        final matchesQuery = q.isEmpty ||
+            item.payoutNo.toLowerCase().contains(q) ||
+            item.loginId.toLowerCase().contains(q);
+        return matchesQuery;
+      }).toList();
+    });
+  }
+
+  void _handleReset() {
+    setState(() {
+      _filteredReports = List.from(_allReports);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(40),
+          child: CircularProgressIndicator(color: AppColors.maroon),
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Header Card
+          Card(
+            elevation: 1,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.summarize_outlined, color: AppColors.maroon, size: 22),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Monthly Payout Summary Report',
+                                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.maroon),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Detailed breakdown of monthly direct, level, team, gross income, TDS & admin fees.',
+                          style: TextStyle(color: AppColors.muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.maroon,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${_filteredReports.length} Statements',
+                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Payout Summary Cards Row
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth > 700 ? 4 : 2;
+              return GridView.count(
+                crossAxisCount: columns,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: constraints.maxWidth > 700 ? 1.5 : 1.3,
+                children: const [
+                  PayoutSummaryCard(
+                    title: 'Gross Commission',
+                    subtitle: 'Total Earned',
+                    amount: '₹ 83,000.00',
+                    gradientColors: [Color(0xFF380808), Color(0xFF781C1C)],
+                    icon: Icons.monetization_on_outlined,
+                    badgeText: 'GROSS',
+                  ),
+                  PayoutSummaryCard(
+                    title: 'Admin Charge (5%)',
+                    subtitle: 'Platform Fee',
+                    amount: '₹ 4,150.00',
+                    gradientColors: [Color(0xFFBE123C), Color(0xFF9F1239)],
+                    icon: Icons.admin_panel_settings_outlined,
+                    badgeText: 'DEDUCTION',
+                  ),
+                  PayoutSummaryCard(
+                    title: 'TDS Deduction (5%)',
+                    subtitle: 'Government Tax',
+                    amount: '₹ 4,150.00',
+                    gradientColors: [Color(0xFF475569), Color(0xFF334155)],
+                    icon: Icons.receipt_long_outlined,
+                    badgeText: 'TAX',
+                  ),
+                  PayoutSummaryCard(
+                    title: 'Net Payable Amount',
+                    subtitle: 'Final Wallet Credit',
+                    amount: '₹ 74,700.00',
+                    gradientColors: [Color(0xFFD97706), Color(0xFFB45309)],
+                    icon: Icons.account_balance_wallet_outlined,
+                    badgeText: 'NET',
+                  ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // Filter Section with Search, Excel Export & Print Buttons
+          PayoutFilterSection(
+            showPayoutNo: true,
+            showExportPrint: true,
+            onSearch: _handleSearch,
+            onReset: _handleReset,
+          ),
+          const SizedBox(height: 16),
+
+          // Wide Payout Breakdown Table with Horizontal Scroll
+          if (_filteredReports.isEmpty)
+            const PayoutEmptyState(
+              title: 'No Payout Reports Found',
+              subtitle: 'No payout statements match the entered search or date filters.',
+              icon: Icons.summarize_outlined,
+            )
+          else
+            Card(
+              elevation: 2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: DataTable(
+                    headingRowColor: WidgetStateProperty.all(const Color(0xFF380808)),
+                    headingTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                    dataTextStyle: const TextStyle(fontSize: 12.5, color: AppColors.text, fontWeight: FontWeight.w600),
+                    columnSpacing: 20,
+                    columns: const [
+                      DataColumn(label: Text('#', style: TextStyle(color: Color(0xFFFFD700)))),
+                      DataColumn(label: Text('Payout No', style: TextStyle(color: Color(0xFFFFD700)))),
+                      DataColumn(label: Text('Associate ID')),
+                      DataColumn(label: Text('Name')),
+                      DataColumn(label: Text('Closing Date')),
+                      DataColumn(label: Text('Direct Income')),
+                      DataColumn(label: Text('Level Income')),
+                      DataColumn(label: Text('Team Income')),
+                      DataColumn(label: Text('Other Income')),
+                      DataColumn(label: Text('Gross Amount')),
+                      DataColumn(label: Text('Admin Fee (5%)')),
+                      DataColumn(label: Text('TDS (5%)')),
+                      DataColumn(label: Text('Net Payable', style: TextStyle(color: Color(0xFFFFD700)))),
+                    ],
+                    rows: _filteredReports.map((r) {
+                      return DataRow(
+                        cells: [
+                          DataCell(Text('${r.srNo}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
+                          DataCell(Text(r.payoutNo, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
+                          DataCell(Text(r.loginId)),
+                          DataCell(Text(r.firstName)),
+                          DataCell(Text(r.closingDate)),
+                          DataCell(Text(r.directIncome)),
+                          DataCell(Text(r.levelIncome)),
+                          DataCell(Text(r.teamIncome)),
+                          DataCell(Text(r.otherIncome)),
+                          DataCell(Text(r.grossAmount, style: const TextStyle(fontWeight: FontWeight.bold))),
+                          DataCell(Text(r.adminCharges, style: const TextStyle(color: Colors.red))),
+                          DataCell(Text(r.tdsAmount, style: const TextStyle(color: Colors.red))),
+                          DataCell(Text(r.netPayable, style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.green))),
+                        ],
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 100), // Bottom padding for floating bottom nav bar
+        ],
+      ),
+    );
+  }
+}
