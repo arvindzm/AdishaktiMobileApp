@@ -13,17 +13,17 @@ class PlotStatusBadge extends StatelessWidget {
   static Color getStatusColor(String rawStatus) {
     final s = rawStatus.trim().toLowerCase();
     if (s == 'available') {
-      return const Color(0xFF16A34A); // Green
+      return const Color(0xFF2F7D52); // Green
     } else if (s == 'booked') {
-      return const Color(0xFF781C1C); // Deep Maroon
+      return const Color(0xFF6B0F1A); // Deep Maroon
     } else if (s == 'on hold' || s == 'hold' || s == 'pending') {
-      return const Color(0xFFD97706); // Amber Orange
+      return const Color(0xFFB7832F); // Amber Orange
     } else if (s == 'registered' || s == 'confirmed' || s == 'completed') {
-      return const Color(0xFF0284C7); // Blue Teal
+      return const Color(0xFF3F5E78); // Blue Teal
     } else if (s == 'cancelled' || s == 'rejected') {
-      return const Color(0xFFDC2626); // Crimson Red
+      return const Color(0xFFB4232C); // Crimson Red
     }
-    return const Color(0xFF64748B); // Slate Grey
+    return const Color(0xFF7D6E6A); // Slate Grey
   }
 
   static IconData getStatusIcon(String rawStatus) {

@@ -148,16 +148,16 @@ class _AdvancePaymentListScreenState extends State<AdvancePaymentListScreen> {
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: DataTable(
-                    headingRowColor: WidgetStateProperty.all(const Color(0xFF380808)),
+                    headingRowColor: WidgetStateProperty.all(const Color(0xFF3A0A10)),
                     headingTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                     dataTextStyle: const TextStyle(fontSize: 12.5, color: AppColors.text, fontWeight: FontWeight.w600),
                     columnSpacing: 20,
                     columns: const [
-                      DataColumn(label: Text('#', style: TextStyle(color: Color(0xFFFFD700)))),
+                      DataColumn(label: Text('#', style: TextStyle(color: Color(0xFFC9A24A)))),
                       DataColumn(label: Text('Payment Date & Associate')),
                       DataColumn(label: Text('Mode & Bank Info')),
                       DataColumn(label: Text('Description / Expense Purpose')),
-                      DataColumn(label: Text('Amount', style: TextStyle(color: Color(0xFFFFD700)))),
+                      DataColumn(label: Text('Amount', style: TextStyle(color: Color(0xFFC9A24A)))),
                     ],
                     rows: _filteredList.map((item) {
                       return DataRow(

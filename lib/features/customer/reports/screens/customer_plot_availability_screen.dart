@@ -69,13 +69,13 @@ class _CustomerPlotAvailabilityScreenState extends State<CustomerPlotAvailabilit
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'available':
-        return const Color(0xFF16A34A); // Green
+        return const Color(0xFF2F7D52); // Green
       case 'on hold':
-        return const Color(0xFFD97706); // Yellow/Gold
+        return const Color(0xFFB7832F); // Yellow/Gold
       case 'booked':
-        return const Color(0xFF781C1C); // Red/Maroon
+        return const Color(0xFF6B0F1A); // Red/Maroon
       case 'allotted':
-        return const Color(0xFF7C3AED); // Purple
+        return const Color(0xFF7A4A7E); // Purple
       default:
         return AppColors.muted;
     }
@@ -345,10 +345,10 @@ class _CustomerPlotAvailabilityScreenState extends State<CustomerPlotAvailabilit
                 runSpacing: 8,
                 alignment: WrapAlignment.spaceAround,
                 children: [
-                  _legendChip('Green – Available', const Color(0xFF16A34A)),
-                  _legendChip('Yellow – On Hold', const Color(0xFFD97706)),
-                  _legendChip('Red – Booked', const Color(0xFF781C1C)),
-                  _legendChip('Purple – Allotted', const Color(0xFF7C3AED)),
+                  _legendChip('Green – Available', const Color(0xFF2F7D52)),
+                  _legendChip('Yellow – On Hold', const Color(0xFFB7832F)),
+                  _legendChip('Red – Booked', const Color(0xFF6B0F1A)),
+                  _legendChip('Purple – Allotted', const Color(0xFF7A4A7E)),
                 ],
               ),
             ),

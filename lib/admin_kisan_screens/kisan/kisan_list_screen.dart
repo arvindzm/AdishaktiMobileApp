@@ -5,6 +5,7 @@ import '../../admin_kisan_services/kisan_service.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../shared/widgets/premium_page_header.dart';
 
 class KisanListScreen extends StatefulWidget {
   const KisanListScreen({super.key});
@@ -195,15 +196,7 @@ class _KisanListScreenState extends State<KisanListScreen> {
           padding: const EdgeInsets.all(18),
           children: [
             // Page Heading
-            const Text(
-              'Kisan Directory & List',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Filter and inspect registered land acquisition records, area, rates, and balances',
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
+            const PremiumPageHeader(title: 'Kisan Directory & List', subtitle: 'Filter and inspect registered land acquisition records, area, rates, and balances', icon: Icons.agriculture_rounded),
             const SizedBox(height: 16),
 
             // Search Filters Card
@@ -211,7 +204,7 @@ class _KisanListScreenState extends State<KisanListScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -288,7 +281,7 @@ class _KisanListScreenState extends State<KisanListScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -324,8 +317,8 @@ class _KisanListScreenState extends State<KisanListScreen> {
                                 ? IconButton(icon: const Icon(Icons.clear, size: 18), onPressed: () => setState(() => _quickFilterCtrl.clear()))
                                 : null,
                             filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                            fillColor: const Color(0xFFFAF6F0),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFECE3D8))),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -336,7 +329,7 @@ class _KisanListScreenState extends State<KisanListScreen> {
                           Container(
                             padding: const EdgeInsets.all(28),
                             alignment: Alignment.center,
-                            decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(16)),
+                            decoration: BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(16)),
                             child: const Column(
                               children: [
                                 Icon(Icons.agriculture_outlined, size: 48, color: AppColors.muted),
@@ -349,7 +342,7 @@ class _KisanListScreenState extends State<KisanListScreen> {
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: DataTable(
-                              headingRowColor: WidgetStateProperty.all(const Color(0xFFFFF9EE)),
+                              headingRowColor: WidgetStateProperty.all(const Color(0xFFFFFCF7)),
                               columnSpacing: 16,
                               columns: const [
                                 DataColumn(label: Text('#', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
@@ -373,7 +366,7 @@ class _KisanListScreenState extends State<KisanListScreen> {
                                   DataCell(Text(item.areaSqFt.toStringAsFixed(0))),
                                   DataCell(Text('₹ ${item.ratePerSqFt.toStringAsFixed(0)}')),
                                   DataCell(Text('₹ ${item.totalAmount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold))),
-                                  DataCell(Text('₹ ${item.paidAmount.toStringAsFixed(0)}', style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold))),
+                                  DataCell(Text('₹ ${item.paidAmount.toStringAsFixed(0)}', style: const TextStyle(color: Color(0xFF2F7D52), fontWeight: FontWeight.bold))),
                                   DataCell(Text('₹ ${item.balanceAmount.toStringAsFixed(0)}', style: const TextStyle(color: AppColors.maroon, fontWeight: FontWeight.bold))),
                                   DataCell(
                                     IconButton(

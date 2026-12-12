@@ -103,7 +103,7 @@ class _AssociateRegistrationScreenState extends State<AssociateRegistrationScree
         title: Row(
           children: [
             Icon(isSuccess ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-                color: isSuccess ? Colors.green : Colors.red, size: 28),
+                color: isSuccess ? const Color(0xFF2F7D52) : const Color(0xFFB4232C), size: 28),
             const SizedBox(width: 10),
             Text(isSuccess ? 'Registration Successful!' : 'Registration Error'),
           ],
@@ -120,7 +120,7 @@ class _AssociateRegistrationScreenState extends State<AssociateRegistrationScree
             Text('Sponsor ID: ${_sponsorCodeController.text}'),
             Text('Assigned ID: $loginId', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon)),
             if (tempPass.isNotEmpty)
-              Text('Temporary Password: $tempPass', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.deepOrange)),
+              Text('Temporary Password: $tempPass', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB7832F))),
           ],
         ),
         actions: [
@@ -301,7 +301,7 @@ class _AssociateRegistrationScreenState extends State<AssociateRegistrationScree
                         labelText: 'Sponsor Name',
                         prefixIcon: Icon(Icons.person_outline, color: AppColors.maroon),
                         filled: true,
-                        fillColor: Color(0xFFF8FAFC),
+                        fillColor: Color(0xFFFAF6F0),
                       ),
                     ),
                     const SizedBox(height: 14),

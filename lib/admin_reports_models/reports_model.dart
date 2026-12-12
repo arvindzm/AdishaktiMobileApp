@@ -248,9 +248,9 @@ class ReportRegistry {
     sources: const [RSource('/reports/payout-report'), RSource('/reports/payout'), RSource('/reports/payouts'), RSource('/monthly-payouts/admin')],
     kpis: [
       RKpi('Payouts', Icons.receipt_long_rounded, const Color(0xFF6B0F1A), (r, _) => '${r.length}'),
-      RKpi('Gross Amount', Icons.trending_up_rounded, const Color(0xFF1D4ED8), (r, _) => rShort(_sum(r, _gross))),
-      RKpi('Deductions', Icons.remove_circle_outline_rounded, const Color(0xFFB91C1C), (r, _) => rShort(_sum(r, _tds) + _sum(r, _admin))),
-      RKpi('Net Payable', Icons.payments_rounded, const Color(0xFF15803D), (r, _) => rShort(_sum(r, _net))),
+      RKpi('Gross Amount', Icons.trending_up_rounded, const Color(0xFF3F5E78), (r, _) => rShort(_sum(r, _gross))),
+      RKpi('Deductions', Icons.remove_circle_outline_rounded, const Color(0xFFB4232C), (r, _) => rShort(_sum(r, _tds) + _sum(r, _admin))),
+      RKpi('Net Payable', Icons.payments_rounded, const Color(0xFF2F7D52), (r, _) => rShort(_sum(r, _net))),
     ],
     columns: const [
       RColumn('loginId', 'Login ID', ['loginId', 'associateCode', 'associateId'], pinned: true),
@@ -281,9 +281,9 @@ class ReportRegistry {
     sources: const [RSource('/reports/direct-payout-report'), RSource('/reports/direct-payout'), RSource('/monthly-payouts/admin')],
     kpis: [
       RKpi('Self Business', Icons.person_rounded, const Color(0xFF6B0F1A), (r, _) => rShort(_sum(r, _selfBiz))),
-      RKpi('Team Business', Icons.groups_rounded, const Color(0xFF1D4ED8), (r, _) => rShort(_sum(r, _teamBiz))),
-      RKpi('Gross', Icons.trending_up_rounded, const Color(0xFFB45309), (r, _) => rShort(_sum(r, _gross))),
-      RKpi('Net Payable', Icons.payments_rounded, const Color(0xFF15803D), (r, _) => rShort(_sum(r, _net))),
+      RKpi('Team Business', Icons.groups_rounded, const Color(0xFF3F5E78), (r, _) => rShort(_sum(r, _teamBiz))),
+      RKpi('Gross', Icons.trending_up_rounded, const Color(0xFFB7832F), (r, _) => rShort(_sum(r, _gross))),
+      RKpi('Net Payable', Icons.payments_rounded, const Color(0xFF2F7D52), (r, _) => rShort(_sum(r, _net))),
     ],
     columns: const [
       RColumn('assoc', 'Associate Details', ['associateName', 'name', 'firstName'], pinned: true),
@@ -329,9 +329,9 @@ class ReportRegistry {
     sources: const [RSource('/reports/monthly-payout-report'), RSource('/monthly-payouts/admin')],
     kpis: [
       RKpi('Associates', Icons.groups_rounded, const Color(0xFF6B0F1A), (r, _) => '${r.length}'),
-      RKpi('Gross Income', Icons.trending_up_rounded, const Color(0xFF1D4ED8), (r, _) => rShort(_sum(r, _gross))),
-      RKpi('TDS', Icons.receipt_rounded, const Color(0xFFB91C1C), (r, _) => rShort(_sum(r, _tds))),
-      RKpi('Net Income', Icons.payments_rounded, const Color(0xFF15803D), (r, _) => rShort(_sum(r, _net))),
+      RKpi('Gross Income', Icons.trending_up_rounded, const Color(0xFF3F5E78), (r, _) => rShort(_sum(r, _gross))),
+      RKpi('TDS', Icons.receipt_rounded, const Color(0xFFB4232C), (r, _) => rShort(_sum(r, _tds))),
+      RKpi('Net Income', Icons.payments_rounded, const Color(0xFF2F7D52), (r, _) => rShort(_sum(r, _net))),
     ],
     columns: const [
       RColumn('loginId', 'LoginID', ['loginId', 'associateCode', 'associateId'], pinned: true),
@@ -370,7 +370,7 @@ class ReportRegistry {
     sources: const [RSource('/reports/club-income-statement'), RSource('/club-incomes')],
     kpis: [
       RKpi('Achievers', Icons.emoji_events_rounded, const Color(0xFF6B0F1A), (r, _) => '${r.length}'),
-      RKpi('Total Income', Icons.payments_rounded, const Color(0xFF15803D), (r, _) => rShort(_sum(r, ['income', 'amount', 'rewardAmount']))),
+      RKpi('Total Income', Icons.payments_rounded, const Color(0xFF2F7D52), (r, _) => rShort(_sum(r, ['income', 'amount', 'rewardAmount']))),
     ],
     columns: const [
       RColumn('assoc', 'Associate Info', ['associateInfo', 'associateName', 'name'], pinned: true),
@@ -433,13 +433,13 @@ class ReportRegistry {
     views: _views,
     exports: const ['CSV', 'Excel', 'Print'],
     dateKeys: const ['paymentDate', 'createdAt'],
-    sources: [const RSource('/reports/payment-collection'), RSource('/plot-payments', transform: _notCancelled)],
+    sources: [const RSource('/reports/payment-collection'), const RSource('/plot-payments', transform: _notCancelled)],
     kpis: [
       RKpi('Receipts', Icons.receipt_long_rounded, const Color(0xFF6B0F1A), (r, _) => '${r.length}'),
-      RKpi('Collected', Icons.payments_rounded, const Color(0xFF15803D), (r, _) => rShort(_sum(r, ['amount']))),
-      RKpi('Cash', Icons.money_rounded, const Color(0xFFB45309),
+      RKpi('Collected', Icons.payments_rounded, const Color(0xFF2F7D52), (r, _) => rShort(_sum(r, ['amount']))),
+      RKpi('Cash', Icons.money_rounded, const Color(0xFFB7832F),
               (r, _) => rShort(_sum(r.where((x) => x.s(['paymentMode']).toLowerCase() == 'cash').toList(), ['amount']))),
-      RKpi('Bank / Online', Icons.account_balance_rounded, const Color(0xFF1D4ED8),
+      RKpi('Bank / Online', Icons.account_balance_rounded, const Color(0xFF3F5E78),
               (r, _) => rShort(_sum(r.where((x) => x.s(['paymentMode']).toLowerCase() != 'cash').toList(), ['amount']))),
     ],
     columns: const [
@@ -482,13 +482,13 @@ class ReportRegistry {
     ],
     views: _views,
     dateKeys: const ['nextDueDate', 'dueDate', 'bookingDate'],
-    sources: [const RSource('/reports/due-installment-statement'), RSource('/bookings', transform: _dueFromBookings)],
+    sources: [const RSource('/reports/due-installment-statement'), const RSource('/bookings', transform: _dueFromBookings)],
     kpis: [
       RKpi('Total Due', Icons.account_balance_wallet_rounded, const Color(0xFF6B0F1A), (r, _) => rShort(_sum(r, _due))),
-      RKpi('Accounts Due', Icons.people_alt_rounded, const Color(0xFF1D4ED8), (r, _) => '${r.where((x) => x.n(_due) > 0).length}'),
-      RKpi('Overdue Amount', Icons.warning_amber_rounded, const Color(0xFFB91C1C),
+      RKpi('Accounts Due', Icons.people_alt_rounded, const Color(0xFF3F5E78), (r, _) => '${r.where((x) => x.n(_due) > 0).length}'),
+      RKpi('Overdue Amount', Icons.warning_amber_rounded, const Color(0xFFB4232C),
               (r, _) => rShort(_sum(r.where((x) => x.s(['status']).toLowerCase().contains('overdue')).toList(), _due))),
-      RKpi('Last Updated', Icons.update_rounded, const Color(0xFF15803D), (r, _) {
+      RKpi('Last Updated', Icons.update_rounded, const Color(0xFF2F7D52), (r, _) {
         final t = DateTime.now();
         return '${t.hour % 12 == 0 ? 12 : t.hour % 12}:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
       }),
@@ -534,9 +534,9 @@ class ReportRegistry {
     ],
     views: _views,
     dateKeys: const ['chequeDate', 'paymentDate', 'createdAt'],
-    sources: [const RSource('/reports/bounced-cheques'), RSource('/plot-payments', transform: _bouncedOnly)],
+    sources: [const RSource('/reports/bounced-cheques'), const RSource('/plot-payments', transform: _bouncedOnly)],
     kpis: [
-      RKpi('Bounced Cheques', Icons.money_off_rounded, const Color(0xFFB91C1C), (r, _) => '${r.length}'),
+      RKpi('Bounced Cheques', Icons.money_off_rounded, const Color(0xFFB4232C), (r, _) => '${r.length}'),
       RKpi('Bounced Amount', Icons.payments_rounded, const Color(0xFF6B0F1A), (r, _) => rShort(_sum(r, ['bouncedAmount', 'amount']))),
     ],
     columns: const [
@@ -571,11 +571,11 @@ class ReportRegistry {
     sources: [
       const RSource('/reports/bank-statement'),
       const RSource('/reports/bank-statement-report'),
-      RSource('/accounts/day-book', listKeys: const ['transactions'], transform: _runningBalance)
+      const RSource('/accounts/day-book', listKeys: ['transactions'], transform: _runningBalance)
     ],
     kpis: [
-      RKpi('Credit (In)', Icons.south_west_rounded, const Color(0xFF15803D), (r, _) => rShort(_sum(r, _cr))),
-      RKpi('Debit (Out)', Icons.north_east_rounded, const Color(0xFFB91C1C), (r, _) => rShort(_sum(r, _dr))),
+      RKpi('Credit (In)', Icons.south_west_rounded, const Color(0xFF2F7D52), (r, _) => rShort(_sum(r, _cr))),
+      RKpi('Debit (Out)', Icons.north_east_rounded, const Color(0xFFB4232C), (r, _) => rShort(_sum(r, _dr))),
       RKpi('Closing Balance', Icons.account_balance_wallet_rounded, const Color(0xFF6B0F1A),
               (r, _) => r.isEmpty ? '₹0' : rShort(r.last.n(['balance', 'runningBalance']))),
     ],
@@ -637,17 +637,17 @@ class ReportRegistry {
     views: _views,
     exports: const ['Excel', 'CSV', 'Print'],
     dateKeys: const ['bookingDate', 'createdAt'],
-    sources: [const RSource('/reports/self-team-business'), RSource('/bookings', transform: _bookingRows)],
+    sources: [const RSource('/reports/self-team-business'), const RSource('/bookings', transform: _bookingRows)],
     kpis: [
       RKpi('Associate', Icons.person_rounded, const Color(0xFF6B0F1A),
               (r, f) => (f['associateCode'] ?? '').isEmpty ? 'All' : f['associateCode']!.toUpperCase()),
-      RKpi('Total Business Volume', Icons.stacked_bar_chart_rounded, const Color(0xFF1D4ED8), (r, _) => rShort(_sum(r, _netPlot))),
-      RKpi('Associate Turnover', Icons.trending_up_rounded, const Color(0xFFB45309), (r, f) {
+      RKpi('Total Business Volume', Icons.stacked_bar_chart_rounded, const Color(0xFF3F5E78), (r, _) => rShort(_sum(r, _netPlot))),
+      RKpi('Associate Turnover', Icons.trending_up_rounded, const Color(0xFFB7832F), (r, f) {
         final c = (f['associateCode'] ?? '').toLowerCase();
         final self = c.isEmpty ? r : r.where((x) => x.s(['associateCode', 'associateId']).toLowerCase() == c).toList();
         return rShort(_sum(self, ['paidAmount', 'totalPaid']));
       }),
-      RKpi('Total Combined Turnover', Icons.payments_rounded, const Color(0xFF15803D), (r, _) => rShort(_sum(r, ['paidAmount', 'totalPaid']))),
+      RKpi('Total Combined Turnover', Icons.payments_rounded, const Color(0xFF2F7D52), (r, _) => rShort(_sum(r, ['paidAmount', 'totalPaid']))),
     ],
     columns: const [
       RColumn('booking', 'Booking No', ['bookingNo', 'bookingNumber'], pinned: true),
@@ -661,10 +661,10 @@ class ReportRegistry {
       RColumn('pct', 'Paid % / Status', ['paidPctStatus', 'paidPercent']),
       RColumn('status', 'Status', ['status'], type: RCType.status),
     ],
-    breakdown: RBreakdown(
+    breakdown: const RBreakdown(
       'Associate Breakdown',
-      const ['associateCode', 'associateName'],
-      const [
+      ['associateCode', 'associateName'],
+      [
         RColumn('assoc', 'Associate', ['associateName'], pinned: true),
         RColumn('code', 'Associate ID', ['associateCode']),
         RColumn('desig', 'Designation', ['designation']),
@@ -692,13 +692,13 @@ class ReportRegistry {
     exports: const ['CSV', 'Excel', 'Print'],
     sources: [
       const RSource('/reports/project-plot-summary'),
-      RSource('/plots/inventory', fixedQuery: const {'status': 'all'}, transform: _groupPlots)
+      const RSource('/plots/inventory', fixedQuery: {'status': 'all'}, transform: _groupPlots)
     ],
     kpis: [
       RKpi('Projects', Icons.location_city_rounded, const Color(0xFF6B0F1A), (r, _) => '${r.length}'),
-      RKpi('Total Plots', Icons.grid_on_rounded, const Color(0xFF1D4ED8), (r, _) => _sum(r, ['totalPlots']).round().toString()),
-      RKpi('Available', Icons.check_circle_rounded, const Color(0xFF15803D), (r, _) => _sum(r, ['availablePlots']).round().toString()),
-      RKpi('Booked', Icons.bookmark_added_rounded, const Color(0xFFB45309), (r, _) => _sum(r, ['bookedPlots']).round().toString()),
+      RKpi('Total Plots', Icons.grid_on_rounded, const Color(0xFF3F5E78), (r, _) => _sum(r, ['totalPlots']).round().toString()),
+      RKpi('Available', Icons.check_circle_rounded, const Color(0xFF2F7D52), (r, _) => _sum(r, ['availablePlots']).round().toString()),
+      RKpi('Booked', Icons.bookmark_added_rounded, const Color(0xFFB7832F), (r, _) => _sum(r, ['bookedPlots']).round().toString()),
     ],
     columns: const [
       RColumn('project', 'Project', ['projectName', 'project', 'siteName'], pinned: true),

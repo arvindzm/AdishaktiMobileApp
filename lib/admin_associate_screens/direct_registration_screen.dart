@@ -175,7 +175,7 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
               title: const Row(
                 children: [
-                  Icon(Icons.check_circle_rounded, color: Colors.green, size: 28),
+                  Icon(Icons.check_circle_rounded, color: Color(0xFF2F7D52), size: 28),
                   SizedBox(width: 10),
                   Expanded(
                     child: Text('Registration Successful', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.maroon)),
@@ -190,18 +190,18 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
+                        color: const Color(0xFFEEF6F0),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFBBF7D0)),
+                        border: Border.all(color: const Color(0xFFCFE6D7)),
                       ),
                       child: const Row(
                         children: [
-                          Icon(Icons.info_outline, color: Color(0xFF16A34A), size: 20),
+                          Icon(Icons.info_outline, color: Color(0xFF2F7D52), size: 20),
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Save credentials securely and instruct associate to change password upon first login.',
-                              style: TextStyle(fontSize: 11.5, color: Color(0xFF15803D), fontWeight: FontWeight.w600),
+                              style: TextStyle(fontSize: 11.5, color: Color(0xFF2F7D52), fontWeight: FontWeight.w600),
                             ),
                           ),
                         ],
@@ -219,9 +219,9 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: const Color(0xFFFAF6F0),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: const Color(0xFFECE3D8)),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -251,9 +251,9 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFF7ED),
+                          color: const Color(0xFFFBF3E4),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFFED7AA)),
+                          border: Border.all(color: const Color(0xFFF3E3B5)),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -261,21 +261,21 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('TEMPORARY PASSWORD', style: TextStyle(fontSize: 10, color: Color(0xFFC2410C), fontWeight: FontWeight.bold)),
+                                const Text('TEMPORARY PASSWORD', style: TextStyle(fontSize: 10, color: Color(0xFFB7832F), fontWeight: FontWeight.bold)),
                                 Text(
                                   obscurePassword ? '••••••••••••' : temporaryPassword,
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF9A3412)),
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF8A6420)),
                                 ),
                               ],
                             ),
                             Row(
                               children: [
                                 IconButton(
-                                  icon: Icon(obscurePassword ? Icons.visibility_off : Icons.visibility, size: 18, color: const Color(0xFFC2410C)),
+                                  icon: Icon(obscurePassword ? Icons.visibility_off : Icons.visibility, size: 18, color: const Color(0xFFB7832F)),
                                   onPressed: () => setDlgState(() => obscurePassword = !obscurePassword),
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.copy_rounded, size: 18, color: Color(0xFFC2410C)),
+                                  icon: const Icon(Icons.copy_rounded, size: 18, color: Color(0xFFB7832F)),
                                   tooltip: 'Copy Temporary Password',
                                   onPressed: () {
                                     Clipboard.setData(ClipboardData(text: temporaryPassword));
@@ -319,7 +319,7 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
         height: 54,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFFFBF8F4),
+          color: const Color(0xFFFAF6F0),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: _rgGold.withValues(alpha: 0.30)),
         ),
@@ -342,21 +342,21 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFFFEE2E2),
+            color: const Color(0xFFFBEFEF),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.red.shade300),
+            border: Border.all(color: const Color(0xFFE29A9F)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.error_outline_rounded, color: Colors.red, size: 20),
+              const Icon(Icons.error_outline_rounded, color: Color(0xFFB4232C), size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   _designationError!,
-                  style: const TextStyle(color: Colors.red, fontSize: 13, fontWeight: FontWeight.w600),
+                  style: const TextStyle(color: Color(0xFFB4232C), fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ),
-              const Icon(Icons.refresh_rounded, color: Colors.red, size: 20),
+              const Icon(Icons.refresh_rounded, color: Color(0xFFB4232C), size: 20),
             ],
           ),
         ),
@@ -407,7 +407,7 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -425,16 +425,16 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
       prefixText: prefixText,
       labelStyle: const TextStyle(color: _rgSlate, fontSize: 13.5, fontWeight: FontWeight.w600),
       floatingLabelStyle: const TextStyle(color: _rgMaroon, fontWeight: FontWeight.w800),
-      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+      hintStyle: const TextStyle(color: Color(0xFFB8ABA5), fontSize: 13),
       prefixIcon: Icon(icon, color: _rgMaroon, size: 20),
       suffixIcon: suffix,
       filled: true,
-      fillColor: const Color(0xFFFBF8F4),
+      fillColor: const Color(0xFFFAF6F0),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       enabledBorder: b(_rgGold.withValues(alpha: 0.30), 1),
       focusedBorder: b(_rgMaroon, 1.5),
-      errorBorder: b(const Color(0xFFDC2626), 1),
-      focusedErrorBorder: b(const Color(0xFFDC2626), 1.5),
+      errorBorder: b(const Color(0xFFB4232C), 1),
+      focusedErrorBorder: b(const Color(0xFFB4232C), 1.5),
       border: b(_rgGold.withValues(alpha: 0.30), 1),
     );
   }
@@ -562,7 +562,7 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
           ),
         ]),
         const SizedBox(height: 14),
-        Container(height: 1, color: const Color(0xFFF1EAE4)),
+        Container(height: 1, color: const Color(0xFFECE3D8)),
         const SizedBox(height: 16),
         child,
       ]),
@@ -580,24 +580,24 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
           height: 54,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: verified ? const Color(0xFF16A34A).withValues(alpha: 0.10) : _rgMaroon,
+            color: verified ? const Color(0xFF2F7D52).withValues(alpha: 0.10) : _rgMaroon,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: verified ? const Color(0xFF16A34A).withValues(alpha: 0.35) : _rgMaroon),
+            border: Border.all(color: verified ? const Color(0xFF2F7D52).withValues(alpha: 0.35) : _rgMaroon),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (_isVerifyingSponsor)
               SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: verified ? const Color(0xFF16A34A) : Colors.white),
+                child: CircularProgressIndicator(strokeWidth: 2, color: verified ? const Color(0xFF2F7D52) : Colors.white),
               )
             else
               Icon(verified ? Icons.verified_rounded : Icons.search_rounded,
-                  size: 18, color: verified ? const Color(0xFF16A34A) : Colors.white),
+                  size: 18, color: verified ? const Color(0xFF2F7D52) : Colors.white),
             const SizedBox(width: 6),
             Text(verified ? 'Verified' : 'Verify',
                 style: TextStyle(
-                    color: verified ? const Color(0xFF16A34A) : Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+                    color: verified ? const Color(0xFF2F7D52) : Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
           ]),
         ),
       ),
@@ -695,7 +695,7 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
                       Icons.account_tree_outlined,
                       floatAlways: true,
                       suffix: _sponsorNameCtrl.text.trim().isNotEmpty
-                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 20)
+                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF2F7D52), size: 20)
                           : null,
                     ),
                   ),
@@ -746,7 +746,7 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
                       prefixText: '+91  ',
                       hint: '9876543210',
                       suffix: _mobileCtrl.text.length == 10
-                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 20)
+                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF2F7D52), size: 20)
                           : null,
                     ),
                     validator: (val) {
@@ -842,8 +842,8 @@ class _DirectRegistrationScreenState extends State<DirectRegistrationScreen> {
 }
 
 const _rgMaroon = Color(0xFF6B0F1A);
-const _rgDeep = Color(0xFF380808);
-const _rgGold = Color(0xFFD4AF37);
-const _rgGoldLight = Color(0xFFFFE08A);
-const _rgInk = Color(0xFF1E293B);
-const _rgSlate = Color(0xFF64748B);
+const _rgDeep = Color(0xFF3A0A10);
+const _rgGold = Color(0xFFC9A24A);
+const _rgGoldLight = Color(0xFFF3E3B5);
+const _rgInk = Color(0xFF2B1D1F);
+const _rgSlate = Color(0xFF7D6E6A);

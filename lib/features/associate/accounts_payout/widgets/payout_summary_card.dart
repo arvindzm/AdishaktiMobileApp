@@ -77,7 +77,7 @@ class PayoutSummaryCard extends StatelessWidget {
                       child: Text(
                         badgeText!,
                         style: const TextStyle(
-                          color: Color(0xFFFFD700),
+                          color: Color(0xFFC9A24A),
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),

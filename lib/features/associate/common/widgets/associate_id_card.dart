@@ -59,7 +59,7 @@ class _AssociateIdCardState extends State<AssociateIdCard> {
       padding: const EdgeInsets.fromLTRB(20, 48, 20, 22),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF380808), Color(0xFF551414)],
+          colors: [Color(0xFF3A0A10), Color(0xFF551414)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -139,7 +139,7 @@ class _AssociateIdCardState extends State<AssociateIdCard> {
                     'ID: $associateId | Adi Shakti Partner',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      color: Color(0xFFD4AF37),
+                      color: Color(0xFFC9A24A),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),

@@ -26,13 +26,13 @@ class KycDocumentUploadCard extends StatelessWidget {
   Color _getStatusColor() {
     final cleanStatus = status.trim().toLowerCase();
     if (cleanStatus.contains('approved') || cleanStatus.contains('verified')) {
-      return const Color(0xFF16A34A);
+      return const Color(0xFF2F7D52);
     } else if (cleanStatus.contains('pending') || cleanStatus.contains('review')) {
-      return const Color(0xFFD97706);
+      return const Color(0xFFB7832F);
     } else if (cleanStatus.contains('declined') || cleanStatus.contains('rejected')) {
-      return const Color(0xFFDC2626);
+      return const Color(0xFFB4232C);
     }
-    return const Color(0xFF64748B);
+    return const Color(0xFF7D6E6A);
   }
 
   IconData _getStatusIcon() {
@@ -186,7 +186,7 @@ class KycDocumentUploadCard extends StatelessWidget {
                 child: Container(
                   height: 120,
                   width: double.infinity,
-                  color: const Color(0xFFF1F5F9),
+                  color: const Color(0xFFF6F0E8),
                   child: hasFile
                       ? Image.file(
                           selectedFile!,
@@ -233,7 +233,7 @@ class KycDocumentUploadCard extends StatelessWidget {
                 if (hasFile) ...[
                   const SizedBox(width: 8),
                   IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                    icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFB4232C)),
                     tooltip: 'Remove selected image',
                     onPressed: () => onFileSelected(null),
                   ),

@@ -56,18 +56,18 @@ class HrmsEndpoints {
   static String shiftAssignmentDeactivate(String id) => '/shift-assignments/$id/deactivate'; // PUT
   // ── Payroll ──
   static const payrollConfig = '/payroll/config'; // GET · PUT
-  static const salaryStructures = '/salary-structures'; // GET ?employeeId · POST
+  static const salaryStructures = '/salary-structures'; // GET ?employeeId&activeOnly · POST revision or increment
   static const payrolls = '/payrolls'; // GET ?year&month&status
-  static const payrollGenerate = '/payrolls/generate'; // POST {year, month}
+  static const payrollGenerate = '/payrolls/generate'; // POST {month, year, employeeIds?, submitForApproval}
   static String payrollSubmit(String id) => '/payrolls/$id/submit'; // PUT
-  static String payrollReview(String id) => '/payrolls/$id/review'; // PUT {decision, remarks}
-  static String payrollPay(String id) => '/payrolls/$id/pay'; // POST
+  static String payrollReview(String id) => '/payrolls/$id/review'; // PUT {decision, reviewRemarks}
+  static String payrollPay(String id) => '/payrolls/$id/pay'; // POST PayrollPaymentRequest
   static const payrollReconcile = '/payrolls/reconcile-payments'; // POST
   static const payslips = '/payslips'; // GET ?employeeId&year&month · GET /:id
   // ── Reports, audit, files, auth ──
   static String report(String category) => '/reports/$category'; // GET ?year&month
   static const auditLogs = '/audit-logs'; // GET ?page&limit
-  static const fileUpload = '/files/upload'; // POST multipart "file"
+  static const fileUpload = '/files/upload'; // POST multipart "file" + entityType, entityId, category
   static String file(String id) => '/files/$id'; // GET bytes
   static const profile = '/auth/me'; // GET current HRMS user (company + role)
 }
@@ -130,6 +130,44 @@ class HrmsApi {
 
   /// Selfie by file id. Tries the likely view routes; accepts image bytes or JSON {url}.
   static final Map<String, Uint8List?> _photoCache = {};
+  // ── Place name from GPS (reverse geocoding, works on Android and web) ──
+  static final Map<String, String> _places = {};
+  static final Dio _geo = Dio(BaseOptions(connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 8)));
+
+  /// true when an address is only "26.85569, 80.94433" (no place name)
+  static bool isCoords(String a) => RegExp(r'^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$').hasMatch(a);
+
+  /// "Hazratganj, Lucknow, Uttar Pradesh, India" for a GPS point ('' if not found)
+  static Future<String> placeName(double lat, double lng) async {
+    final k = '${lat.toStringAsFixed(4)},${lng.toStringAsFixed(4)}';
+    if (_places.containsKey(k)) return _places[k]!;
+    String out = '';
+    try {
+      final r = await _geo.get('https://api.bigdatacloud.net/data/reverse-geocode-client',
+          queryParameters: {'latitude': lat, 'longitude': lng, 'localityLanguage': 'en'});
+      final j = r.data is Map ? Map<String, dynamic>.from(r.data) : <String, dynamic>{};
+      final parts = <String>[];
+      for (final x in [hp(j, ['locality']), hp(j, ['city']), hp(j, ['principalSubdivision']), hp(j, ['countryName'])]) {
+        if (x.isNotEmpty && !parts.contains(x)) parts.add(x);
+      }
+      out = parts.join(', ');
+    } catch (_) {}
+    if (out.isEmpty) {
+      try {
+        final r = await _geo.get('https://nominatim.openstreetmap.org/reverse',
+            queryParameters: {'format': 'jsonv2', 'lat': lat, 'lon': lng, 'zoom': 14, 'accept-language': 'en'});
+        final j = r.data is Map ? Map<String, dynamic>.from(r.data) : <String, dynamic>{};
+        final parts = <String>[];
+        for (final x in [hp(j, ['address.suburb', 'address.neighbourhood']), hp(j, ['address.city', 'address.town', 'address.village']), hp(j, ['address.state']), hp(j, ['address.country'])]) {
+          if (x.isNotEmpty && !parts.contains(x)) parts.add(x);
+        }
+        out = parts.join(', ');
+      } catch (_) {}
+    }
+    if (out.isNotEmpty) _places[k] = out;
+    return out;
+  }
+
   static Future<Uint8List?> photoBytes(String id) async {
     if (_photoCache.containsKey(id)) return _photoCache[id];
     final opts = (await _opts()).copyWith(responseType: ResponseType.bytes);
@@ -316,8 +354,6 @@ class HrEmployee {
     ..siteId = siteId
     ..linkedUserId = linkedUserId;
 
-  static String _enum(String v) => v.trim().toUpperCase().replaceAll(RegExp(r'[\s-]+'), '_');
-
   /// EmployeeRequest {employeeCode, firstName, lastName?, email?, phone?, departmentId?, siteId?, designation?, employmentType?, joiningDate?, status?, reportingManagerId?, userId?}
   Map<String, dynamic> toJson() {
     final parts = name.trim().split(RegExp(r'\s+'));
@@ -330,9 +366,9 @@ class HrEmployee {
       if (departmentId.isNotEmpty) 'departmentId': departmentId,
       if (siteId.isNotEmpty) 'siteId': siteId,
       if (designation.isNotEmpty) 'designation': designation,
-      if (type.isNotEmpty) 'employmentType': _enum(type),
+      if (type.isNotEmpty) 'employmentType': type, // "Full-Time" (as in EmployeeRequest)
       if (joiningDate.isNotEmpty) 'joiningDate': joiningDate.length >= 10 ? joiningDate.substring(0, 10) : joiningDate,
-      if (status.isNotEmpty) 'status': _enum(status),
+      if (status.isNotEmpty) 'status': status, // "Active"
       if (linkedUserId.isNotEmpty) 'userId': linkedUserId,
     };
   }
@@ -345,6 +381,7 @@ class HrAttendance {
   DateTime? checkIn, checkOut;
   double? inLat, inLng, outLat, outLng;
   int lateMinutes;
+  String note = ''; // approved leave details for this day
   HrAttendance({
     this.id = '',
     required this.employeeId,
@@ -461,10 +498,10 @@ class HrLeave {
     this.balance = 0,
   });
   factory HrLeave.fromJson(Map<String, dynamic> j) => HrLeave(
-    id: hp(j, ['_id', 'id']),
-    employeeId: hp(j, ['employee._id', 'employee.id', 'employeeId._id', 'employeeId.id', 'employeeId']),
+    id: hp(j, ['id', '_id']),
+    employeeId: hp(j, ['employee.id', 'employee._id', 'employeeId.id', 'employeeId._id', 'employeeId']),
     employeeCode: hp(j, ['employee.employeeCode', 'employeeId.employeeCode', 'employeeCode', 'empCode']),
-    employeeName: hp(j, ['employee.name', 'employee.fullName', 'employeeId.name', 'employeeId.fullName', 'employeeName', 'name']),
+    employeeName: hp(j, ['employee.fullName', 'employeeId.fullName'], hEmpName(j)),
     department: hp(j, ['employee.department.name', 'employee.department', 'employeeId.department.name', 'employeeId.department', 'department']),
     leaveType: hp(j, ['leaveType.name', 'leaveTypeId.name', 'leaveTypeName', 'leaveType', 'type'], 'Leave'),
     from: hd(j, ['fromDate', 'startDate', 'from']) ?? DateTime.now(),
@@ -523,6 +560,7 @@ String hEmpCode(Map<String, dynamic> j) => hp(j, ['employee.employeeCode', 'empl
 
 class HrHoliday {
   String id, name, site, type;
+  String siteId = '';
   DateTime date;
   bool active = true;
   HrHoliday({this.id = '', required this.name, required this.date, this.site = 'Common', this.type = 'Public'});
@@ -530,26 +568,34 @@ class HrHoliday {
     id: hp(j, ['id', '_id']),
     name: hp(j, ['name', 'title']),
     date: hd(j, ['date', 'holidayDate']) ?? DateTime.now(),
-    site: hp(j, ['site.name', 'siteName'], 'Common'),
-    type: hp(j, ['description', 'type', 'holidayType'], 'Public'),
-  )..active = hp(j, ['isActive'], 'true') != 'false';
+    site: hp(j, ['site.name', 'siteName', 'siteId.name'], 'Common'),
+    type: hp(j, ['description', 'type', 'holidayType']),
+  )
+    ..active = hp(j, ['isActive'], 'true') != 'false'
+    ..siteId = j['siteId'] is Map ? hp(j, ['siteId.id', 'siteId._id']) : hp(j, ['siteId', 'site.id', 'site._id']);
 }
 
 class HrOvertime {
   String id, employeeName, employeeCode, reason, status;
+  String employeeId = '', reviewRemarks = '';
   DateTime date;
   double hours, amount;
+  double approvedHours = 0, calculatedHours = 0;
   HrOvertime({this.id = '', required this.employeeName, required this.employeeCode, required this.date, this.hours = 0, this.amount = 0, this.reason = '', this.status = 'Pending'});
   factory HrOvertime.fromJson(Map<String, dynamic> j) => HrOvertime(
     id: hp(j, ['id', '_id']),
     employeeName: hEmpName(j),
     employeeCode: hEmpCode(j),
     date: hd(j, ['workDate', 'date', 'overtimeDate']) ?? DateTime.now(),
-    hours: hn(j, ['requestedHours', 'hours', 'overtimeHours', 'approvedHours']),
-    amount: hn(j, ['amount', 'overtimeAmount', 'payableAmount']),
+    hours: hn(j, ['requestedHours', 'hours', 'overtimeHours']),
+    amount: hn(j, ['amount', 'overtimeAmount', 'payableAmount', 'approvedAmount']),
     reason: hp(j, ['reason', 'remarks']),
     status: hp(j, ['status'], 'Pending'),
-  );
+  )
+    ..employeeId = j['employeeId'] is Map ? hp(j, ['employeeId.id', 'employeeId._id']) : hp(j, ['employeeId', 'employee.id', 'employee._id'])
+    ..approvedHours = hn(j, ['approvedHours'])
+    ..calculatedHours = hn(j, ['calculatedHours', 'eligibleHours'])
+    ..reviewRemarks = hp(j, ['reviewRemarks']);
 }
 
 class HrShift {
@@ -567,10 +613,31 @@ class HrShift {
   );
 }
 
+/// SalaryLineItem {name, amount}
+class HrSalaryLine {
+  String name;
+  double amount;
+  HrSalaryLine(this.name, this.amount);
+  Map<String, dynamic> toJson() => {'name': name, 'amount': amount};
+  static List<HrSalaryLine> listFrom(dynamic v) => v is List
+      ? [
+          for (final x in v)
+            if (x is Map) HrSalaryLine(hp(Map<String, dynamic>.from(x), ['name', 'title', 'label']), hn(Map<String, dynamic>.from(x), ['amount', 'value'])),
+        ]
+      : <HrSalaryLine>[];
+}
+
+/// Salary structure (GET salary-structures). Saved as SalaryRevisionRequest
+/// {employeeId, effectiveFrom, basicSalary, hra, allowances[], otherEarnings[], deductions[], remarks}.
 class HrSalaryStructure {
-  String id, employeeName, employeeCode, effectiveFrom;
-  String employeeId = '';
-  double basic, hra, conveyance, special, pf, esi, tds, other;
+  String id, employeeName, employeeCode, effectiveFrom, remarks;
+  String employeeId = '', createdBy = '';
+  bool isIncrement = false;
+  double incrementAmount = 0, incrementPercent = 0, previousGross = 0;
+  double basic, hra;
+  int revision;
+  bool active;
+  List<HrSalaryLine> allowances, otherEarnings, deductionItems;
   HrSalaryStructure({
     this.id = '',
     required this.employeeName,
@@ -578,48 +645,60 @@ class HrSalaryStructure {
     this.effectiveFrom = '',
     this.basic = 0,
     this.hra = 0,
-    this.conveyance = 0,
-    this.special = 0,
-    this.pf = 0,
-    this.esi = 0,
-    this.tds = 0,
-    this.other = 0,
-  });
-  factory HrSalaryStructure.fromJson(Map<String, dynamic> j) => HrSalaryStructure(
-    id: hp(j, ['id', '_id']),
-    employeeName: hEmpName(j),
-    employeeCode: hEmpCode(j),
-    effectiveFrom: hp(j, ['effectiveFrom', 'startDate']),
-    basic: hn(j, ['basic', 'basicSalary', 'earnings.basic']),
-    hra: hn(j, ['hra', 'earnings.hra']),
-    conveyance: hn(j, ['conveyance', 'earnings.conveyance']),
-    special: hn(j, ['specialAllowance', 'special', 'allowances', 'earnings.special']),
-    pf: hn(j, ['pf', 'pfDeduction', 'deductions.pf']),
-    esi: hn(j, ['esi', 'deductions.esi']),
-    tds: hn(j, ['tds', 'tax', 'deductions.tds']),
-    other: hn(j, ['otherDeductions', 'deductions.other']),
-  )..employeeId = j['employeeId'] is Map ? hp(j, ['employeeId.id', 'employeeId._id']) : hp(j, ['employeeId', 'employee.id']);
+    this.remarks = '',
+    this.revision = 0,
+    this.active = true,
+    List<HrSalaryLine>? allowances,
+    List<HrSalaryLine>? otherEarnings,
+    List<HrSalaryLine>? deductionItems,
+  })  : allowances = allowances ?? [],
+        otherEarnings = otherEarnings ?? [],
+        deductionItems = deductionItems ?? [];
+  factory HrSalaryStructure.fromJson(Map<String, dynamic> j) {
+    final ded = j['deductions'];
+    return HrSalaryStructure(
+      id: hp(j, ['id', '_id']),
+      employeeName: hEmpName(j),
+      employeeCode: hEmpCode(j),
+      effectiveFrom: hp(j, ['effectiveFrom', 'startDate']),
+      basic: hn(j, ['basicSalary', 'basic', 'earnings.basic']),
+      hra: hn(j, ['hra', 'earnings.hra']),
+      remarks: hp(j, ['remarks', 'incrementReason']),
+      revision: int.tryParse(hp(j, ['revisionNumber', 'revision', 'version'], '0')) ?? 0,
+      active: hp(j, ['isActive', 'active'], 'true').toLowerCase() != 'false',
+      allowances: HrSalaryLine.listFrom(j['allowances']),
+      otherEarnings: HrSalaryLine.listFrom(j['otherEarnings']),
+      deductionItems: ded is List ? HrSalaryLine.listFrom(ded) : [if (hn(j, ['totalDeductions', 'deductions']) > 0) HrSalaryLine('Deductions', hn(j, ['totalDeductions', 'deductions']))],
+    )
+      ..employeeId = j['employeeId'] is Map ? hp(j, ['employeeId.id', 'employeeId._id']) : hp(j, ['employeeId', 'employee.id'])
+      ..isIncrement = hp(j, ['isIncrement'], 'false') == 'true' || hn(j, ['incrementAmount']) > 0
+      ..incrementAmount = hn(j, ['incrementAmount'])
+      ..incrementPercent = hn(j, ['incrementPercentage', 'incrementPercent'])
+      ..previousGross = hn(j, ['previousGross', 'previousSalary', 'previousGrossSalary'])
+      ..createdBy = hp(j, ['createdBy.name', 'createdBy.fullName', 'createdByName', 'createdBy.username', 'createdBy']);
+  }
+
+  /// SalaryRevisionRequest
   Map<String, dynamic> toJson() => {
-    if (employeeId.isNotEmpty) 'employeeId': employeeId,
-    'employeeCode': employeeCode,
-    'effectiveFrom': effectiveFrom,
-    'basic': basic,
+    'employeeId': employeeId,
+    'effectiveFrom': effectiveFrom.length >= 10 ? effectiveFrom.substring(0, 10) : effectiveFrom,
+    'basicSalary': basic,
     'hra': hra,
-    'conveyance': conveyance,
-    'specialAllowance': special,
-    'pf': pf,
-    'esi': esi,
-    'tds': tds,
-    'otherDeductions': other,
+    'allowances': [for (final x in allowances) if (x.name.trim().isNotEmpty && x.amount > 0) x.toJson()],
+    'otherEarnings': [for (final x in otherEarnings) if (x.name.trim().isNotEmpty && x.amount > 0) x.toJson()],
+    'deductions': [for (final x in deductionItems) if (x.name.trim().isNotEmpty && x.amount > 0) x.toJson()],
+    'remarks': remarks,
   };
-  double get gross => basic + hra + conveyance + special;
-  double get deductions => pf + esi + tds + other;
+  static double _sum(List<HrSalaryLine> l) => l.fold(0.0, (a, x) => a + x.amount);
+  double get gross => basic + hra + _sum(allowances) + _sum(otherEarnings);
+  double get deductions => _sum(deductionItems);
   double get net => gross - deductions;
 }
 
 class HrPayslip {
   String id, employeeName, employeeCode, department, status;
-  String payrollId = '';
+  String payrollId = '', employeeId = '', site = '', remarks = '', paymentMode = '', transactionRef = '';
+  double lopDays = 0, halfDayDed = 0, absentDed = 0, otherDed = 0, otHours = 0;
   int month, year;
   double paidDays, workingDays, gross, deductions, net, overtime;
   DateTime? paidOn;
@@ -643,18 +722,29 @@ class HrPayslip {
     id: hp(j, ['id', '_id']),
     employeeName: hEmpName(j),
     employeeCode: hEmpCode(j),
-    department: hp(j, ['employee.department.name', 'employee.department', 'department']),
+    department: hp(j, ['departmentName', 'employee.department.name', 'employee.department', 'department.name', 'department', 'employeeSnapshot.departmentName']),
     month: int.tryParse(hp(j, ['month'], '1')) ?? 1,
     year: int.tryParse(hp(j, ['year'], '${DateTime.now().year}')) ?? DateTime.now().year,
     status: hp(j, ['status'], 'Generated'),
     paidDays: hn(j, ['paidDays', 'payableDays', 'presentDays']),
-    workingDays: hn(j, ['workingDays', 'totalDays']),
-    gross: hn(j, ['gross', 'grossSalary', 'grossPay']),
+    workingDays: hn(j, ['workingDays', 'totalDays', 'daysInMonth', 'totalDaysInMonth']),
+    gross: hn(j, ['grossEarnings', 'gross', 'grossSalary', 'grossPay', 'totalEarnings']),
     deductions: hn(j, ['totalDeductions', 'deductions']),
-    net: hn(j, ['net', 'netSalary', 'netPay']),
+    net: hn(j, ['netPayable', 'net', 'netSalary', 'netPay']),
     overtime: hn(j, ['overtimeAmount', 'overtime']),
-    paidOn: hd(j, ['paidOn', 'paidAt', 'paymentDate']),
-  )..payrollId = j['payrollId'] is Map ? hp(j, ['payrollId.id', 'payrollId._id']) : hp(j, ['payrollId', 'payroll.id', 'payrollRunId']);
+    paidOn: hd(j, ['paidOn', 'paidAt', 'paymentDate', 'payment.paymentDate']),
+  )
+    ..payrollId = j['payrollId'] is Map ? hp(j, ['payrollId.id', 'payrollId._id']) : hp(j, ['payrollId', 'payroll.id', 'payrollRunId'])
+    ..employeeId = j['employeeId'] is Map ? hp(j, ['employeeId.id', 'employeeId._id']) : hp(j, ['employeeId', 'employee.id', 'employee._id'])
+    ..site = hp(j, ['siteName', 'site.name', 'employee.site.name', 'employeeSnapshot.siteName'])
+    ..lopDays = hn(j, ['lopDays', 'absentDays', 'lossOfPayDays'])
+    ..halfDayDed = hn(j, ['halfDayDeduction', 'halfDayDeductionAmount', 'deductionsBreakdown.halfDay'])
+    ..absentDed = hn(j, ['absentDeduction', 'lopDeduction', 'absentLopDeduction', 'absentDeductionAmount', 'deductionsBreakdown.absent'])
+    ..otherDed = hn(j, ['otherDeductions', 'structureDeductions', 'salaryDeductions', 'deductionsBreakdown.other'])
+    ..otHours = hn(j, ['overtimeHours', 'otHours', 'approvedOvertimeHours'])
+    ..remarks = hp(j, ['reviewRemarks', 'remarks'])
+    ..paymentMode = hp(j, ['paymentMode', 'payment.paymentMode'])
+    ..transactionRef = hp(j, ['transactionRef', 'payment.transactionRef']);
 }
 
 class HrPayrollRun {

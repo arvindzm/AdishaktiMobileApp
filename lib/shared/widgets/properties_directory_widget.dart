@@ -273,7 +273,7 @@ class _PropertiesDirectoryWidgetState extends State<PropertiesDirectoryWidget> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error selecting image: ${e.toString()}'),
-          backgroundColor: Colors.red,
+          backgroundColor: const Color(0xFFB4232C),
         ),
       );
     }
@@ -513,7 +513,7 @@ class _PropertiesDirectoryWidgetState extends State<PropertiesDirectoryWidget> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: const Row(
             children: [
-              Icon(Icons.warning_amber_rounded, color: Colors.red),
+              Icon(Icons.warning_amber_rounded, color: Color(0xFFB4232C)),
               SizedBox(width: 10),
               Text('Delete Property'),
             ],
@@ -526,7 +526,7 @@ class _PropertiesDirectoryWidgetState extends State<PropertiesDirectoryWidget> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
+                backgroundColor: const Color(0xFFB4232C),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -538,7 +538,7 @@ class _PropertiesDirectoryWidgetState extends State<PropertiesDirectoryWidget> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('Deleted "${property.name}".'),
-                    backgroundColor: Colors.red.shade700,
+                    backgroundColor: const Color(0xFF9B1D25),
                   ),
                 );
               },
@@ -629,9 +629,9 @@ class _PropertiesDirectoryWidgetState extends State<PropertiesDirectoryWidget> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: const Color(0xFFFAF6F0),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: const Color(0xFFECE3D8)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -701,24 +701,24 @@ class _PropertiesDirectoryWidgetState extends State<PropertiesDirectoryWidget> {
   String _statusFilter = 'All';
 
   static const _pMaroon = Color(0xFF6B0F1A);
-  static const _pDeep = Color(0xFF380808);
-  static const _pGold = Color(0xFFD4AF37);
-  static const _pGoldLight = Color(0xFFFFE08A);
-  static const _pInk = Color(0xFF1E293B);
-  static const _pSlate = Color(0xFF64748B);
+  static const _pDeep = Color(0xFF3A0A10);
+  static const _pGold = Color(0xFFC9A24A);
+  static const _pGoldLight = Color(0xFFF3E3B5);
+  static const _pInk = Color(0xFF2B1D1F);
+  static const _pSlate = Color(0xFF7D6E6A);
 
   static const _statusOrder = ['All', 'Available', 'Booked', 'Sold', 'Under Review'];
 
   Color _pStatusColor(String s) {
     switch (s) {
       case 'Available':
-        return const Color(0xFF16A34A);
+        return const Color(0xFF2F7D52);
       case 'Booked':
-        return const Color(0xFFD97706);
+        return const Color(0xFFB7832F);
       case 'Sold':
-        return const Color(0xFFDC2626);
+        return const Color(0xFFB4232C);
       case 'Under Review':
-        return const Color(0xFF2563EB);
+        return const Color(0xFF3F5E78);
       default:
         return _pMaroon;
     }
@@ -989,7 +989,7 @@ class _PropertiesDirectoryWidgetState extends State<PropertiesDirectoryWidget> {
                         width: 86,
                         height: 86,
                         decoration: const BoxDecoration(
-                          gradient: LinearGradient(colors: [Color(0xFFFFF9EE), Color(0xFFF6E7C8)]),
+                          gradient: LinearGradient(colors: [Color(0xFFFFFCF7), Color(0xFFF6E7C8)]),
                         ),
                         child: property.imageBytesList.isNotEmpty
                             ? Image.memory(property.imageBytesList.last, fit: BoxFit.cover)
@@ -1060,7 +1060,7 @@ class _PropertiesDirectoryWidgetState extends State<PropertiesDirectoryWidget> {
                           PopupMenuItem(value: 'add_image', child: Row(children: [Icon(Icons.add_a_photo_outlined, size: 16, color: _pMaroon), SizedBox(width: 8), Text('Add Image')])),
                           PopupMenuItem(value: 'details', child: Row(children: [Icon(Icons.visibility_outlined, size: 16, color: _pMaroon), SizedBox(width: 8), Text('View Details')])),
                           PopupMenuItem(value: 'edit', child: Row(children: [Icon(Icons.edit_outlined, size: 16, color: _pMaroon), SizedBox(width: 8), Text('Edit Property')])),
-                          PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_outline_rounded, size: 16, color: Colors.red), SizedBox(width: 8), Text('Delete', style: TextStyle(color: Colors.red))])),
+                          PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFB4232C)), SizedBox(width: 8), Text('Delete', style: TextStyle(color: Color(0xFFB4232C)))])),
                         ],
                       ),
                     ]),
@@ -1101,7 +1101,7 @@ class _PropertiesDirectoryWidgetState extends State<PropertiesDirectoryWidget> {
                 ),
               ]),
               const SizedBox(height: 12),
-              Container(height: 1, color: const Color(0xFFF1EAE4)),
+              Container(height: 1, color: const Color(0xFFECE3D8)),
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(
@@ -1133,10 +1133,10 @@ class _PropertiesDirectoryWidgetState extends State<PropertiesDirectoryWidget> {
                       height: 40,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: const Color(0xFF16A34A).withValues(alpha: 0.10),
-                        border: Border.all(color: const Color(0xFF16A34A).withValues(alpha: 0.25)),
+                        color: const Color(0xFF2F7D52).withValues(alpha: 0.10),
+                        border: Border.all(color: const Color(0xFF2F7D52).withValues(alpha: 0.25)),
                       ),
-                      child: const Icon(Icons.call_rounded, size: 18, color: Color(0xFF16A34A)),
+                      child: const Icon(Icons.call_rounded, size: 18, color: Color(0xFF2F7D52)),
                     ),
                   ),
                 ),

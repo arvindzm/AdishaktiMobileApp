@@ -129,7 +129,7 @@ class _AdvancePaymentScreenState extends State<AdvancePaymentScreen> {
     child: Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: BkUi.line)),
+      decoration: BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(12), border: Border.all(color: BkUi.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(k, style: const TextStyle(fontSize: 10.5, color: BkUi.slate, fontWeight: FontWeight.w700)),
         const SizedBox(height: 2),
@@ -209,7 +209,7 @@ class _AdvancePaymentScreenState extends State<AdvancePaymentScreen> {
                   _info('PAN Number', _v(['panNumber', 'panNo', 'pan']))
                 ]),
               ],
-              color: const Color(0xFF8A5A14)),
+              color: const Color(0xFF8A6420)),
         BkUi.section(Icons.payments_rounded, 'Payment Details Entry', [
           BkUi.two(
             AcUi.text(_amount, 'Amount (₹) *', '0.00', Icons.currency_rupee_rounded, number: true),

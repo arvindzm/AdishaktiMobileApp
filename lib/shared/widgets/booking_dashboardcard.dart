@@ -81,7 +81,7 @@ class _RecentBookingsSectionState extends State<RecentBookingsSection> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Could not pick image: ${e.toString()}'),
-          backgroundColor: Colors.red,
+          backgroundColor: const Color(0xFFB4232C),
         ),
       );
     }
@@ -130,7 +130,7 @@ class _RecentBookingsSectionState extends State<RecentBookingsSection> {
                 const Divider(),
                 ListTile(
                   leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFF1F5F9),
+                    backgroundColor: Color(0xFFF6F0E8),
                     child: Icon(Icons.photo_library_outlined, color: AppColors.maroon),
                   ),
                   title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -142,7 +142,7 @@ class _RecentBookingsSectionState extends State<RecentBookingsSection> {
                 ),
                 ListTile(
                   leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFF1F5F9),
+                    backgroundColor: Color(0xFFF6F0E8),
                     child: Icon(Icons.camera_alt_outlined, color: AppColors.maroon),
                   ),
                   title: const Text('Take a Photo', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -156,10 +156,10 @@ class _RecentBookingsSectionState extends State<RecentBookingsSection> {
                   const Divider(),
                   ListTile(
                     leading: const CircleAvatar(
-                      backgroundColor: Color(0xFFFEE2E2),
-                      child: Icon(Icons.delete_outline_rounded, color: Colors.red),
+                      backgroundColor: Color(0xFFFBEFEF),
+                      child: Icon(Icons.delete_outline_rounded, color: Color(0xFFB4232C)),
                     ),
-                    title: const Text('Remove Current Photo', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
+                    title: const Text('Remove Current Photo', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB4232C))),
                     subtitle: const Text('Reset to default property placeholder'),
                     onTap: () {
                       Navigator.pop(modalContext);
@@ -627,7 +627,7 @@ class _RecentBookingsSectionState extends State<RecentBookingsSection> {
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF2B1D1F),
                             letterSpacing: -0.2,
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -638,7 +638,7 @@ class _RecentBookingsSectionState extends State<RecentBookingsSection> {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
-                            color: Color(0xFF64748B),
+                            color: Color(0xFF7D6E6A),
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -732,28 +732,28 @@ class RecentBookingCard extends StatelessWidget {
 
     switch (status.toLowerCase()) {
       case 'confirmed':
-        bg = const Color(0xFFDCFCE7);
-        fg = const Color(0xFF15803D);
+        bg = const Color(0xFFE6F2EA);
+        fg = const Color(0xFF2F7D52);
         icon = Icons.check_circle_rounded;
         break;
       case 'pending':
-        bg = const Color(0xFFFEF3C7);
-        fg = const Color(0xFFB45309);
+        bg = const Color(0xFFFBF3E4);
+        fg = const Color(0xFFB7832F);
         icon = Icons.access_time_filled_rounded;
         break;
       case 'processing':
-        bg = const Color(0xFFDBEAFE);
-        fg = const Color(0xFF1D4ED8);
+        bg = const Color(0xFFE6ECF2);
+        fg = const Color(0xFF3F5E78);
         icon = Icons.settings_suggest_rounded;
         break;
       case 'cancelled':
-        bg = const Color(0xFFFEE2E2);
-        fg = const Color(0xFFB91C1C);
+        bg = const Color(0xFFFBEFEF);
+        fg = const Color(0xFFB4232C);
         icon = Icons.cancel_rounded;
         break;
       default:
-        bg = const Color(0xFFF1F5F9);
-        fg = const Color(0xFF475569);
+        bg = const Color(0xFFF6F0E8);
+        fg = const Color(0xFF5E4E4A);
         icon = Icons.info_rounded;
     }
 
@@ -790,7 +790,7 @@ class RecentBookingCard extends StatelessWidget {
       shadowColor: Colors.black.withValues(alpha: 0.05),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
+        side: const BorderSide(color: Color(0xFFECE3D8), width: 1),
       ),
       color: Colors.white,
       child: InkWell(
@@ -832,7 +832,7 @@ class RecentBookingCard extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF380808).withValues(alpha: 0.85),
+                        color: const Color(0xFF3A0A10).withValues(alpha: 0.85),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: const Row(
@@ -884,7 +884,7 @@ class RecentBookingCard extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF0F172A),
+                              color: Color(0xFF2B1D1F),
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -898,7 +898,7 @@ class RecentBookingCard extends StatelessWidget {
                       item.type,
                       style: const TextStyle(
                         fontSize: 11.5,
-                        color: Color(0xFF64748B),
+                        color: Color(0xFF7D6E6A),
                         fontWeight: FontWeight.w600,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -911,7 +911,7 @@ class RecentBookingCard extends StatelessWidget {
                         item.projectInfo!,
                         style: const TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF94A3B8),
+                          color: Color(0xFFB8ABA5),
                           fontWeight: FontWeight.w500,
                         ),
                         overflow: TextOverflow.ellipsis,
@@ -938,7 +938,7 @@ class RecentBookingCard extends StatelessWidget {
                                 item.location!,
                                 style: const TextStyle(
                                   fontSize: 10.5,
-                                  color: Color(0xFF475569),
+                                  color: Color(0xFF5E4E4A),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -958,7 +958,7 @@ class RecentBookingCard extends StatelessWidget {
                                 item.date!,
                                 style: const TextStyle(
                                   fontSize: 10.5,
-                                  color: Color(0xFF475569),
+                                  color: Color(0xFF5E4E4A),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -983,7 +983,7 @@ class RecentBookingCard extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w900,
-                      color: Color(0xFF0F172A),
+                      color: Color(0xFF2B1D1F),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -1034,7 +1034,7 @@ class RecentBookingCard extends StatelessWidget {
                         icon: const Icon(
                           Icons.more_vert_rounded,
                           size: 17,
-                          color: Color(0xFF64748B),
+                          color: Color(0xFF7D6E6A),
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -1084,7 +1084,7 @@ class RecentBookingCard extends StatelessWidget {
                       const Icon(
                         Icons.chevron_right_rounded,
                         size: 16,
-                        color: Color(0xFFCBD5E1),
+                        color: Color(0xFFD9CEC6),
                       ),
                     ],
                   ),

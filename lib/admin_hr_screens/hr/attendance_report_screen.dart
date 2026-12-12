@@ -5,6 +5,7 @@ import '../../admin_hr_services/hr_service.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../shared/widgets/premium_page_header.dart';
 
 class AttendanceReportScreen extends StatefulWidget {
   const AttendanceReportScreen({super.key});
@@ -104,7 +105,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -177,15 +178,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
           padding: const EdgeInsets.all(18),
           children: [
             // Page Heading
-            const Text(
-              'Attendance Report',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Search and inspect attendance records across date ranges and departments',
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
+            const PremiumPageHeader(title: 'Attendance Report', subtitle: 'Search and inspect attendance records across date ranges and departments', icon: Icons.how_to_reg_rounded),
             const SizedBox(height: 16),
 
             // Search Filters Card
@@ -193,7 +186,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -295,7 +288,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -331,8 +324,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                                 ? IconButton(icon: const Icon(Icons.clear, size: 18), onPressed: () => setState(() => _quickFilterCtrl.clear()))
                                 : null,
                             filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                            fillColor: const Color(0xFFFAF6F0),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFECE3D8))),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -343,7 +336,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                           Container(
                             padding: const EdgeInsets.all(28),
                             alignment: Alignment.center,
-                            decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(16)),
+                            decoration: BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(16)),
                             child: const Column(
                               children: [
                                 Icon(Icons.event_busy_outlined, size: 48, color: AppColors.muted),
@@ -356,7 +349,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: DataTable(
-                              headingRowColor: WidgetStateProperty.all(const Color(0xFFFFF9EE)),
+                              headingRowColor: WidgetStateProperty.all(const Color(0xFFFFFCF7)),
                               columnSpacing: 18,
                               columns: const [
                                 DataColumn(label: Text('#', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
@@ -371,16 +364,16 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                               rows: List.generate(paginatedItems.length, (idx) {
                                 final item = paginatedItems[idx];
                                 final statusColor = item.status == 'Present'
-                                    ? const Color(0xFF15803D)
+                                    ? const Color(0xFF2F7D52)
                                     : item.status == 'Absent'
-                                        ? const Color(0xFFB91C1C)
+                                        ? const Color(0xFFB4232C)
                                         : item.status == 'Half Day'
-                                            ? Colors.orange.shade800
+                                            ? const Color(0xFF8A6420)
                                             : AppColors.maroon;
                                 final statusBg = item.status == 'Present'
-                                    ? const Color(0xFFDCFCE7)
+                                    ? const Color(0xFFE6F2EA)
                                     : item.status == 'Absent'
-                                        ? const Color(0xFFFEE2E2)
+                                        ? const Color(0xFFFBEFEF)
                                         : const Color(0xFFFFF3DC);
 
                                 return DataRow(cells: [

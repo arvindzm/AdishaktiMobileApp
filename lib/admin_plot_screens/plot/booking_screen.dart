@@ -18,17 +18,17 @@ import '../../features/admin/common/widgets/admin_drawer.dart';
 // ════════════════════════════════════════════════════════════════════
 class BkUi {
   static const maroon = Color(0xFF6B0F1A);
-  static const deep = Color(0xFF380808);
-  static const gold = Color(0xFFD4AF37);
-  static const goldDark = Color(0xFFB8860B);
-  static const goldLight = Color(0xFFFFE08A);
-  static const cream = Color(0xFFFBF8F4);
-  static const ink = Color(0xFF1E293B);
-  static const slate = Color(0xFF64748B);
-  static const line = Color(0xFFE2E8F0);
-  static const green = Color(0xFF16A34A);
-  static const red = Color(0xFFDC2626);
-  static const blue = Color(0xFF0369A1);
+  static const deep = Color(0xFF3A0A10);
+  static const gold = Color(0xFFC9A24A);
+  static const goldDark = Color(0xFF9C7A2E);
+  static const goldLight = Color(0xFFF3E3B5);
+  static const cream = Color(0xFFFAF6F0);
+  static const ink = Color(0xFF2B1D1F);
+  static const slate = Color(0xFF7D6E6A);
+  static const line = Color(0xFFECE3D8);
+  static const green = Color(0xFF2F7D52);
+  static const red = Color(0xFFB4232C);
+  static const blue = Color(0xFF3F5E78);
 
   static const paymentModes = ['Cash', 'DD', 'Card Swap', 'RTGS', 'Cheque', 'NEFT', 'UPI', 'IMPS'];
 
@@ -63,7 +63,7 @@ class BkUi {
       showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
-          icon: const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626)),
+          icon: const Icon(Icons.error_outline_rounded, color: Color(0xFFB4232C)),
           content: SelectableText(msg, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
           actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
         ),
@@ -75,7 +75,7 @@ class BkUi {
       ..showSnackBar(SnackBar(
         content: Text(msg),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: error ? red : const Color(0xFF15803D),
+        backgroundColor: error ? red : const Color(0xFF2F7D52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ));
   }
@@ -98,7 +98,7 @@ class BkUi {
   static Widget hero(IconData icon, String title, String subtitle, {Widget? trailing}) => Container(
     padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(colors: [deep, maroon, Color(0xFF8A1C24)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      gradient: const LinearGradient(colors: [deep, maroon, Color(0xFF8B1A2B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
       borderRadius: BorderRadius.circular(20),
       border: Border.all(color: gold.withValues(alpha: 0.45)),
       boxShadow: [BoxShadow(color: deep.withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 6))],
@@ -109,7 +109,7 @@ class BkUi {
         height: 46,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: const LinearGradient(colors: [Color(0xFFFFF1C1), gold, goldDark]),
+          gradient: const LinearGradient(colors: [Color(0xFFF7EBC8), gold, goldDark]),
           border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 1.5),
         ),
         child: Icon(icon, color: deep, size: 22),
@@ -134,7 +134,7 @@ class BkUi {
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          gradient: LinearGradient(colors: color == null ? const [maroon, deep] : [color, Color.lerp(color, Colors.black, 0.25)!]),
+          gradient: const LinearGradient(colors: [Color(0xFF8B1A2B), maroon, deep], begin: Alignment.topLeft, end: Alignment.bottomRight),
         ),
         child: Row(children: [
           Icon(icon, size: 18, color: gold),
@@ -153,11 +153,11 @@ class BkUi {
 
   static InputDecoration deco(String hint, IconData? icon, {Widget? suffix}) => InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13.5, fontWeight: FontWeight.w500),
+    hintStyle: const TextStyle(color: Color(0xFFB8ABA5), fontSize: 13.5, fontWeight: FontWeight.w500),
     prefixIcon: icon == null ? null : Icon(icon, color: maroon, size: 20),
     suffixIcon: suffix,
     filled: true,
-    fillColor: const Color(0xFFF8FAFC),
+    fillColor: const Color(0xFFFAF6F0),
     isDense: true,
     counterText: '',
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
@@ -168,7 +168,7 @@ class BkUi {
 
   static Widget label(String text) => Padding(
     padding: const EdgeInsets.only(top: 10, bottom: 6),
-    child: Text(text, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155))),
+    child: Text(text, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF2B1D1F))),
   );
 
   static Widget field(TextEditingController c, String lbl, String hint, IconData icon,
@@ -200,7 +200,7 @@ class BkUi {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
-              color: value == null ? const Color(0xFFF8FAFC) : const Color(0xFFFBF1F2),
+              color: value == null ? const Color(0xFFFAF6F0) : const Color(0xFFFBEFEF),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: value == null ? line : maroon.withValues(alpha: 0.35)),
             ),
@@ -215,7 +215,7 @@ class BkUi {
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: value == null ? FontWeight.w500 : FontWeight.w800,
-                        color: value == null ? const Color(0xFF94A3B8) : ink,
+                        color: value == null ? const Color(0xFFB8ABA5) : ink,
                       )),
                   if (sub != null && sub.isNotEmpty)
                     Text(sub,
@@ -240,7 +240,7 @@ class BkUi {
           borderRadius: BorderRadius.circular(14),
           dropdownColor: Colors.white,
           hint:
-          Text(lbl.contains('Payment Mode') ? 'Select Payment Mode' : 'Select', style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13.5)),
+          Text(lbl.contains('Payment Mode') ? 'Select Payment Mode' : 'Select', style: const TextStyle(color: Color(0xFFB8ABA5), fontSize: 13.5)),
           decoration: deco(lbl.contains('Payment Mode') ? 'Select Payment Mode' : 'Select', icon),
           items: [
             for (final i in items)
@@ -473,7 +473,7 @@ class BkUi {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
+                      color: const Color(0xFFEEF6F0),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: green.withValues(alpha: 0.3))),
                   child: Row(children: [
@@ -615,7 +615,7 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
                 itemBuilder: (_, i) {
                   final e = list[i];
                   return Material(
-                    color: const Color(0xFFFBF8F4),
+                    color: const Color(0xFFFAF6F0),
                     borderRadius: BorderRadius.circular(14),
                     child: ListTile(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -1444,7 +1444,7 @@ class _BookingScreenState extends State<BookingScreen> {
     BkUi.label(label),
     Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(14), border: Border.all(color: BkUi.line)),
+      decoration: BoxDecoration(color: const Color(0xFFF6F0E8), borderRadius: BorderRadius.circular(14), border: Border.all(color: BkUi.line)),
       child: Row(children: [
         Icon(icon, size: 18, color: BkUi.slate),
         const SizedBox(width: 8),
@@ -1625,7 +1625,7 @@ class _BookingScreenState extends State<BookingScreen> {
                     BkUi.field(_dimCtrl, 'Dimension', 'e.g. 30 x 40', Icons.aspect_ratio_rounded),
                   ),
               ],
-              color: const Color(0xFF8A5A14)),
+              color: const Color(0xFF8A6420)),
 
           // 3. Pricing & Charges
           BkUi.section(
@@ -1647,7 +1647,7 @@ class _BookingScreenState extends State<BookingScreen> {
                   Expanded(child: _amountTile('BOOKING AMOUNT', BkUi.rs(_n(_payCtrl)), 'Updates live with Pay Amount')),
                 ]),
               ],
-              color: const Color(0xFF15803D)),
+              color: const Color(0xFF2F7D52)),
 
           // 4. PLC Master
           BkUi.section(
@@ -1663,20 +1663,20 @@ class _BookingScreenState extends State<BookingScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Material(
-                        color: _plcSel.contains(x.id) ? const Color(0xFFFDF2F8) : const Color(0xFFF8FAFC),
+                        color: _plcSel.contains(x.id) ? const Color(0xFFFBF3E4) : const Color(0xFFFAF6F0),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(color: _plcSel.contains(x.id) ? const Color(0xFFDB2777) : BkUi.line),
+                          side: BorderSide(color: _plcSel.contains(x.id) ? const Color(0xFF7A4A7E) : BkUi.line),
                         ),
                         child: CheckboxListTile(
                           dense: true,
                           value: _plcSel.contains(x.id),
-                          activeColor: const Color(0xFFDB2777),
+                          activeColor: const Color(0xFF7A4A7E),
                           controlAffinity: ListTileControlAffinity.leading,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           title: Text(x.name.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: BkUi.ink)),
                           secondary: Text('${x.chargePercent.toStringAsFixed(2)} %',
-                              style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFDB2777))),
+                              style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF7A4A7E))),
                           onChanged: (v) => setState(() => v == true ? _plcSel.add(x.id) : _plcSel.remove(x.id)),
                         ),
                       ),
@@ -1685,10 +1685,10 @@ class _BookingScreenState extends State<BookingScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child:
-                    BkUi.kv('PLC (${_plcPercent.toStringAsFixed(2)}% of basic)', BkUi.rs(_plcAmount), color: const Color(0xFFDB2777), bold: true),
+                    BkUi.kv('PLC (${_plcPercent.toStringAsFixed(2)}% of basic)', BkUi.rs(_plcAmount), color: const Color(0xFF7A4A7E), bold: true),
                   ),
               ],
-              color: const Color(0xFFDB2777)),
+              color: const Color(0xFF7A4A7E)),
 
           // 5. Payment Details
           BkUi.section(
@@ -1745,7 +1745,7 @@ class _BookingScreenState extends State<BookingScreen> {
                   ),
                 ),
               ],
-              color: const Color(0xFFBE123C)),
+              color: const Color(0xFF8B1A2B)),
           const SizedBox(height: 14),
 
           // Summary
@@ -1778,7 +1778,7 @@ class _BookingScreenState extends State<BookingScreen> {
   Widget _amountTile(String k, String v, String sub) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: const Color(0xFFF0FDF4),
+      color: const Color(0xFFEEF6F0),
       borderRadius: BorderRadius.circular(14),
       border: Border.all(color: BkUi.green.withValues(alpha: 0.25)),
     ),

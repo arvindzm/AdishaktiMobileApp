@@ -1,4 +1,5 @@
 // HRMS: Attendance (Daily / Monthly View / Monthly Calendar) + Check-In/Out + Regularize
+import '../../shared/presentation/notifications_screen.dart' show NotificationStore;
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -86,8 +87,8 @@ class _HrmsAttendanceScreenState extends State<HrmsAttendanceScreen> {
           HrTabs(tabs: const ['Daily Attendance', 'Monthly View', 'Monthly Calendar'], index: _tab, onChanged: (i) => setState(() => _tab = i)),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            HrButton('Check-In', Icons.login_rounded, _busy ? null : () => _selfPunch(true), color: const Color(0xFF15803D)),
-            HrButton('Check-Out', Icons.logout_rounded, _busy ? null : () => _selfPunch(false), color: const Color(0xFFB91C1C)),
+            HrButton('Check-In', Icons.login_rounded, _busy ? null : () => _selfPunch(true), color: const Color(0xFF2F7D52)),
+            HrButton('Check-Out', Icons.logout_rounded, _busy ? null : () => _selfPunch(false), color: const Color(0xFFB4232C)),
             OutlinedButton.icon(onPressed: _adminPunch, icon: const Icon(Icons.how_to_reg_rounded, size: 18), label: const Text('Mark for Employee')),
             OutlinedButton.icon(onPressed: _regularize, icon: const Icon(Icons.edit_note_rounded, size: 18), label: const Text('Regularize')),
           ]),
@@ -173,48 +174,46 @@ class _HrmsAttendanceScreenState extends State<HrmsAttendanceScreen> {
     return [for (final a in l) _dailyCard(a)];
   }
 
+  Widget _punchTile(String k, String t, String place, IconData i, Color c) => Container(
+    padding: const EdgeInsets.all(9),
+    decoration: BoxDecoration(color: c.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(12), border: Border.all(color: c.withValues(alpha: 0.18))),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(i, size: 14, color: c),
+        const SizedBox(width: 4),
+        Text(k, style: TextStyle(fontSize: 9.5, letterSpacing: 0.6, fontWeight: FontWeight.w900, color: c)),
+      ]),
+      const SizedBox(height: 3),
+      Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Hr.ink)),
+      const SizedBox(height: 2),
+      Text(place.isEmpty ? 'No location' : place, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Hr.slate, fontWeight: FontWeight.w600)),
+    ]),
+  );
+
   Widget _dailyCard(HrAttendance a) => Container(
-    margin: const EdgeInsets.only(bottom: 8),
+    margin: const EdgeInsets.only(bottom: 10),
     padding: const EdgeInsets.all(12),
     decoration: Hr.card(),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      HrPersonHead(a.employeeName, a.employeeCode, sub: ymd(a.date), trailing: Hr.statusPill(a.status)),
+      const SizedBox(height: 10),
       Row(children: [
-        Text(ymd(a.date), style: const TextStyle(fontSize: 11.5, color: Hr.slate, fontWeight: FontWeight.w700)),
-        const Spacer(),
-        Hr.statusPill(a.status),
-      ]),
-      const SizedBox(height: 4),
-      Text.rich(TextSpan(children: [
-        TextSpan(text: a.employeeName, style: const TextStyle(fontWeight: FontWeight.w900, color: Hr.ink)),
-        TextSpan(text: '  (${a.employeeCode})', style: const TextStyle(fontSize: 11, color: Hr.blue, fontFamily: 'monospace')),
-      ])),
-      const SizedBox(height: 8),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('In: ${hm12(a.checkIn)}', style: const TextStyle(fontSize: 12, fontFamily: 'monospace', fontWeight: FontWeight.w700)),
-            Text('Out: ${hm12(a.checkOut)}', style: const TextStyle(fontSize: 12, fontFamily: 'monospace', fontWeight: FontWeight.w700)),
-          ]),
-        ),
-        Expanded(
-          flex: 2,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('In: ${a.inAddress.isEmpty ? '—' : a.inAddress}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Hr.slate)),
-            Text('Out: ${a.outAddress.isEmpty ? '—' : a.outAddress}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Hr.slate)),
-          ]),
-        ),
-      ]),
-      const SizedBox(height: 6),
-      Row(children: [
-        Text('${a.hours.toStringAsFixed(1)}h (${a.lateMinutes}m late)', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+        Expanded(child: _punchTile('PUNCH IN', hm12(a.checkIn), a.inAddress, Icons.login_rounded, Hr.green)),
         const SizedBox(width: 8),
-        Text('Reg: ${a.regularization}', style: const TextStyle(fontSize: 11, color: Hr.slate)),
+        Expanded(child: _punchTile('PUNCH OUT', hm12(a.checkOut), a.outAddress, Icons.logout_rounded, Hr.red)),
+      ]),
+      const SizedBox(height: 10),
+      Row(children: [
+        Hr.pill('${a.hours.toStringAsFixed(1)} hrs', Hr.maroon),
+        const SizedBox(width: 6),
+        if (a.lateMinutes > 0) Hr.pill('${a.lateMinutes}m late', Hr.amber),
+        if (a.regularization.isNotEmpty && a.regularization.toLowerCase() != 'none') ...[const SizedBox(width: 6), Hr.pill('Reg: ${a.regularization}', Hr.status(a.regularization))],
         const Spacer(),
         if (a.regularization.toLowerCase() == 'pending' && a.id.isNotEmpty) ...[
-          IconButton(tooltip: 'Approve', onPressed: () => _regAction(a, true), icon: const Icon(Icons.check_circle_outline, color: Hr.green, size: 20)),
-          IconButton(tooltip: 'Reject', onPressed: () => _regAction(a, false), icon: const Icon(Icons.cancel_outlined, color: Hr.red, size: 20)),
+          hrAct('', Icons.check_rounded, Hr.green, () => _regAction(a, true)),
+          hrAct('', Icons.close_rounded, Hr.red, () => _regAction(a, false)),
         ],
-        TextButton.icon(onPressed: () => showHrAttendanceDetails(context, a), icon: const Icon(Icons.visibility_outlined, size: 16), label: const Text('View')),
+        hrAct('View', Icons.visibility_outlined, Hr.maroon, () => showHrAttendanceDetails(context, a)),
       ]),
     ]),
   );
@@ -234,10 +233,10 @@ class _HrmsAttendanceScreenState extends State<HrmsAttendanceScreen> {
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: const Color(0xFFFAFBFD), borderRadius: BorderRadius.circular(12), border: Border.all(color: Hr.line)),
+              decoration: Hr.itemDeco(),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${e.name}  (${e.code})', style: const TextStyle(fontWeight: FontWeight.w900, color: Hr.ink)),
-                const SizedBox(height: 6),
+                HrPersonHead(e.name, e.code, sub: e.department, size: 38, trailing: Hr.pill('${hrs.toStringAsFixed(1)} hrs', Hr.maroon)),
+                const SizedBox(height: 10),
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   Hr.pill('Present ${n('P')}', Hr.green),
                   Hr.pill('Late ${n('L')}', Hr.amber),
@@ -245,7 +244,6 @@ class _HrmsAttendanceScreenState extends State<HrmsAttendanceScreen> {
                   Hr.pill('Absent ${n('A')}', Hr.red),
                   Hr.pill('Leave ${n('LEAVE')}', Hr.purple),
                   Hr.pill('Week Off ${n('WO')}', Hr.slate),
-                  Hr.pill('${hrs.toStringAsFixed(1)} hrs', Hr.teal),
                 ]),
               ]),
             );
@@ -257,6 +255,7 @@ class _HrmsAttendanceScreenState extends State<HrmsAttendanceScreen> {
   Future<void> _regAction(HrAttendance a, bool ok) async {
     try {
       final m = await HrmsService.regularizeAction(a.id, ok);
+      NotificationStore.load(force: true); // update the bell
       if (!mounted) return;
       Hr.toast(context, m);
       _load();
@@ -355,9 +354,9 @@ class _HrmsAttendanceScreenState extends State<HrmsAttendanceScreen> {
       TextField(controller: remarks, maxLines: 2, decoration: Hr.deco('Remarks (optional)', Icons.notes_rounded)),
       const SizedBox(height: 14),
       Row(children: [
-        Expanded(child: HrButton(busy ? 'Please wait…' : 'Check-In', Icons.login_rounded, busy ? null : () => go(c, set, true), color: const Color(0xFF15803D))),
+        Expanded(child: HrButton(busy ? 'Please wait…' : 'Check-In', Icons.login_rounded, busy ? null : () => go(c, set, true), color: const Color(0xFF2F7D52))),
         const SizedBox(width: 8),
-        Expanded(child: HrButton(busy ? 'Please wait…' : 'Check-Out', Icons.logout_rounded, busy ? null : () => go(c, set, false), color: const Color(0xFFB91C1C))),
+        Expanded(child: HrButton(busy ? 'Please wait…' : 'Check-Out', Icons.logout_rounded, busy ? null : () => go(c, set, false), color: const Color(0xFFB4232C))),
       ]),
     ]));
   }
@@ -386,7 +385,8 @@ class _HrmsAttendanceScreenState extends State<HrmsAttendanceScreen> {
       } catch (_) {
         throw Exception('Location is required. Please allow location and turn on GPS.');
       }
-      final msg = await EmployeeAttendanceService.punch(checkIn: checkIn, photo: 'data:image/jpeg;base64,${base64Encode(bytes)}', lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy, address: '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}');
+      final place = await HrmsApi.placeName(pos.latitude, pos.longitude);
+      final msg = await EmployeeAttendanceService.punch(checkIn: checkIn, photo: 'data:image/jpeg;base64,${base64Encode(bytes)}', lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy, address: place.isNotEmpty ? place : '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}');
       if (!mounted) return;
       Hr.toast(context, msg);
       _load();

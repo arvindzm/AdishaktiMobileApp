@@ -221,9 +221,9 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                       subtitle: 'Direct Associates',
                       value: '$_directCount',
                       gradientColors: const [
-                        Color(0xFF991B1B),
-                        Color(0xFF781C1C),
-                        Color(0xFF380808),
+                        Color(0xFF8E1B22),
+                        Color(0xFF6B0F1A),
+                        Color(0xFF3A0A10),
                       ],
                       icon: Icons.person_add_alt_1_outlined,
                       onTap: () => context.go('/associate/module/My%20Team/Direct%20List'),
@@ -235,9 +235,9 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                       subtitle: 'Downline Team',
                       value: '$_downlineCount',
                       gradientColors: const [
-                        Color(0xFFF59E0B),
-                        Color(0xFFD97706),
-                        Color(0xFF78350F),
+                        Color(0xFFB7832F),
+                        Color(0xFFB7832F),
+                        Color(0xFF8A6420),
                       ],
                       icon: Icons.account_tree_outlined,
                       onTap: () => context.go('/associate/module/My%20Team/Downline%20List'),
@@ -249,9 +249,9 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                       subtitle: 'Team Volume',
                       value: _totalBusiness,
                       gradientColors: const [
-                        Color(0xFF3B82F6),
-                        Color(0xFF1D4ED8),
-                        Color(0xFF1E1B4B),
+                        Color(0xFF3F5E78),
+                        Color(0xFF3F5E78),
+                        Color(0xFF3A0A10),
                       ],
                       icon: Icons.payments_outlined,
                       onTap: () => context.go('/associate/module/Business%20%26%20Bookings/Business%20Report'),
@@ -263,9 +263,9 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                       subtitle: 'Rank Commission',
                       value: '0',
                       gradientColors: const [
-                        Color(0xFF8B5CF6),
-                        Color(0xFF6D28D9),
-                        Color(0xFF311B92),
+                        Color(0xFF7A4A7E),
+                        Color(0xFF7A4A7E),
+                        Color(0xFF7A4A7E),
                       ],
                       icon: Icons.trending_up_rounded,
                       onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Ledger'),
@@ -277,9 +277,9 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                       subtitle: 'Tax Deduction',
                       value: '0',
                       gradientColors: const [
-                        Color(0xFF475569),
-                        Color(0xFF334155),
-                        Color(0xFF0F172A),
+                        Color(0xFF5E4E4A),
+                        Color(0xFF2B1D1F),
+                        Color(0xFF2B1D1F),
                       ],
                       icon: Icons.receipt_long_outlined,
                       onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Report'),
@@ -291,9 +291,9 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                       subtitle: 'Service Fee',
                       value: '0',
                       gradientColors: const [
-                        Color(0xFFBE123C),
-                        Color(0xFF9F1239),
-                        Color(0xFF4C0519),
+                        Color(0xFF8B1A2B),
+                        Color(0xFF8B1A2B),
+                        Color(0xFF3A0A10),
                       ],
                       icon: Icons.admin_panel_settings_outlined,
                       onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Report'),
@@ -305,9 +305,9 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                       subtitle: 'Net Earnings',
                       value: '0',
                       gradientColors: const [
-                        Color(0xFFD97706),
-                        Color(0xFFB45309),
-                        Color(0xFF451A03),
+                        Color(0xFFB7832F),
+                        Color(0xFFB7832F),
+                        Color(0xFF8A6420),
                       ],
                       icon: Icons.account_balance_wallet_outlined,
                       onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Request'),
@@ -319,9 +319,9 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                       subtitle: 'Advance Records',
                       value: '0.00',
                       gradientColors: const [
-                        Color(0xFF0D9488),
-                        Color(0xFF0F766E),
-                        Color(0xFF042F2E),
+                        Color(0xFF3F5E78),
+                        Color(0xFF3F5E78),
+                        Color(0xFF2A060A),
                       ],
                       icon: Icons.price_check_outlined,
                       onTap: () => context.go('/associate/module/Account%20%26%20Payout/Advance%20Payment%20List'),
@@ -422,7 +422,7 @@ class _GlowRankCardState extends State<_GlowRankCard> with TickerProviderStateMi
       }
     }
     final loading = widget.isLoading;
-    const gold = Color(0xFFFFD700);
+    const gold = Color(0xFFC9A24A);
 
     return GestureDetector(
       onTapDown: (_) => setState(() => _down = true),
@@ -438,7 +438,7 @@ class _GlowRankCardState extends State<_GlowRankCard> with TickerProviderStateMi
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFFC9971C), Color(0xFF8B5E10), Color(0xFF380808)],
+              colors: [Color(0xFFC9A24A), Color(0xFF8B5E10), Color(0xFF3A0A10)],
             ),
             border: Border.all(color: gold.withValues(alpha: 0.45), width: 1.2),
             boxShadow: [
@@ -589,7 +589,7 @@ class _RankRingPainter extends CustomPainter {
       c,
       r,
       Paint()
-        ..color = const Color(0xFFFFD700).withValues(alpha: 0.18 + 0.22 * glow)
+        ..color = const Color(0xFFC9A24A).withValues(alpha: 0.18 + 0.22 * glow)
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6 + 6 * glow),
     );
     canvas.drawCircle(
@@ -612,7 +612,7 @@ class _RankRingPainter extends CustomPainter {
           ..strokeWidth = 5
           ..strokeCap = StrokeCap.round
           ..shader = const SweepGradient(
-            colors: [Color(0xFFFFE08A), Color(0xFFFFD700), Color(0xFFFFF4C2)],
+            colors: [Color(0xFFF3E3B5), Color(0xFFC9A24A), Color(0xFFFFF4C2)],
           ).createShader(rect),
       );
       final a = -math.pi / 2 + 2 * math.pi * progress;
@@ -645,11 +645,11 @@ class _MonthlyTargetActivityCard extends StatefulWidget {
 
 class _MonthlyTargetActivityCardState extends State<_MonthlyTargetActivityCard> with SingleTickerProviderStateMixin {
   static const _maroon = Color(0xFF6B0F1A);
-  static const _deep = Color(0xFF380808);
-  static const _gold = Color(0xFFD4AF37);
-  static const _goldLight = Color(0xFFFFE08A);
-  static const _ink = Color(0xFF1E293B);
-  static const _slate = Color(0xFF64748B);
+  static const _deep = Color(0xFF3A0A10);
+  static const _gold = Color(0xFFC9A24A);
+  static const _goldLight = Color(0xFFF3E3B5);
+  static const _ink = Color(0xFF2B1D1F);
+  static const _slate = Color(0xFF7D6E6A);
   static const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..forward();
@@ -885,11 +885,11 @@ class _MonthlyTargetActivityCardState extends State<_MonthlyTargetActivityCard> 
 
                     // ── Mini stats ──
                     Row(children: [
-                      Expanded(child: _miniStat(Icons.trending_up_rounded, 'Achieved', _inr(achieved), const Color(0xFF16A34A))),
+                      Expanded(child: _miniStat(Icons.trending_up_rounded, 'Achieved', _inr(achieved), const Color(0xFF2F7D52))),
                       const SizedBox(width: 8),
                       Expanded(child: _miniStat(Icons.hourglass_bottom_rounded, 'Remaining', _inr(remaining), _maroon)),
                       const SizedBox(width: 8),
-                      Expanded(child: _miniStat(Icons.emoji_events_rounded, 'Target', _inr(target), const Color(0xFFB8860B))),
+                      Expanded(child: _miniStat(Icons.emoji_events_rounded, 'Target', _inr(target), const Color(0xFF9C7A2E))),
                     ]),
                     const SizedBox(height: 20),
 
@@ -925,7 +925,7 @@ class _MonthlyTargetActivityCardState extends State<_MonthlyTargetActivityCard> 
                       Container(
                         padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFBF8F4),
+                          color: const Color(0xFFFAF6F0),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: _gold.withValues(alpha: 0.25)),
                         ),
@@ -1055,7 +1055,7 @@ class _TargetRingPainter extends CustomPainter {
         ..shader = const SweepGradient(
           startAngle: -math.pi / 2,
           endAngle: 3 * math.pi / 2,
-          colors: [Color(0xFFFFE08A), Color(0xFFD4AF37), Color(0xFFFFE08A)],
+          colors: [Color(0xFFF3E3B5), Color(0xFFC9A24A), Color(0xFFF3E3B5)],
           transform: GradientRotation(-math.pi / 2),
         ).createShader(rect),
     );
@@ -1117,8 +1117,8 @@ class _DashboardBrandFooter extends StatelessWidget {
   final String portalName;
 
   static const _maroon = Color(0xFF6B0F1A);
-  static const _gold = Color(0xFFD4AF37);
-  static const _slate = Color(0xFF94A3B8);
+  static const _gold = Color(0xFFC9A24A);
+  static const _slate = Color(0xFFB8ABA5);
 
   @override
   Widget build(BuildContext context) {
@@ -1210,9 +1210,9 @@ class _PremiumTopBar extends StatelessWidget implements PreferredSizeWidget {
   final int notificationCount;
 
   static const _maroon = Color(0xFF6B0F1A);
-  static const _deepMaroon = Color(0xFF380808);
-  static const _gold = Color(0xFFD4AF37);
-  static const _cream = Color(0xFFFBF5F2);
+  static const _deepMaroon = Color(0xFF3A0A10);
+  static const _gold = Color(0xFFC9A24A);
+  static const _cream = Color(0xFFFAF6F0);
 
   @override
   Size get preferredSize => const Size.fromHeight(72);
@@ -1269,7 +1269,7 @@ class _PremiumTopBar extends StatelessWidget implements PreferredSizeWidget {
                               padding: const EdgeInsets.all(2.2),
                               decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
-                                gradient: SweepGradient(colors: [_gold, _maroon, _gold, Color(0xFFFFE08A), _gold]),
+                                gradient: SweepGradient(colors: [_gold, _maroon, _gold, Color(0xFFF3E3B5), _gold]),
                               ),
                               child: Container(
                                 padding: const EdgeInsets.all(2),
@@ -1286,7 +1286,7 @@ class _PremiumTopBar extends StatelessWidget implements PreferredSizeWidget {
                                       final text = parts.isNotEmpty
                                           ? parts.take(2).map((p) => p[0].toUpperCase()).join()
                                           : (id.isNotEmpty ? id.substring(0, id.length >= 2 ? 2 : 1).toUpperCase() : fallbackInitials);
-                                      return Text(text, style: const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.w900, fontSize: 12));
+                                      return Text(text, style: const TextStyle(color: Color(0xFFF3E3B5), fontWeight: FontWeight.w900, fontSize: 12));
                                     },
                                   ),
                                 ),
@@ -1299,7 +1299,7 @@ class _PremiumTopBar extends StatelessWidget implements PreferredSizeWidget {
                                 width: 11,
                                 height: 11,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF22C55E),
+                                  color: const Color(0xFF2F7D52),
                                   shape: BoxShape.circle,
                                   border: Border.all(color: Colors.white, width: 2),
                                 ),
@@ -1376,9 +1376,9 @@ class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMi
   @override
   Widget build(BuildContext context) {
     const maroon = Color(0xFF6B0F1A);
-    const gold = Color(0xFFD4AF37);
+    const gold = Color(0xFFC9A24A);
     return Material(
-      color: const Color(0xFFFBF5F2),
+      color: const Color(0xFFFAF6F0),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -1415,7 +1415,7 @@ class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMi
                             height: 16 + 12 * t,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: const Color(0xFFEF4444).withValues(alpha: 0.35 * (1 - t)),
+                              color: const Color(0xFFB4232C).withValues(alpha: 0.35 * (1 - t)),
                             ),
                           ),
                           child!,
@@ -1428,7 +1428,7 @@ class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMi
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444),
+                        color: const Color(0xFFB4232C),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Colors.white, width: 1.5),
                       ),
@@ -1454,8 +1454,8 @@ class _GreetingTitle extends StatelessWidget {
   final String? portalLabel;
   final String? pageTitle;
 
-  static const _gGold = Color(0xFFD4AF37);
-  static const _gGoldDark = Color(0xFFB8860B);
+  static const _gGold = Color(0xFFC9A24A);
+  static const _gGoldDark = Color(0xFF9C7A2E);
 
   @override
   Widget build(BuildContext context) {

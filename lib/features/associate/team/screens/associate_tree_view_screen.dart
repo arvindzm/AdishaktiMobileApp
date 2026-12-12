@@ -166,7 +166,7 @@ class _AssociateTreeViewScreenState extends State<AssociateTreeViewScreen> {
                     (item.password != null && item.password!.isNotEmpty) ? item.password! : 'Not Available',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: (item.password != null && item.password!.isNotEmpty) ? const Color(0xFFC2410C) : AppColors.text,
+                      color: (item.password != null && item.password!.isNotEmpty) ? const Color(0xFFB7832F) : AppColors.text,
                     ),
                   ),
                   subtitle: const Text('Backend credentials for account access'),
@@ -257,7 +257,7 @@ class _AssociateTreeViewScreenState extends State<AssociateTreeViewScreen> {
           if (_isCustomerLoading && _myCustomers.isEmpty)
             ...List.generate(3, (_) => _skeletonNode())
           else if (_customerError != null)
-            _messageBox(Icons.wifi_off_rounded, _customerError!, const Color(0xFFDC2626), retry: true)
+            _messageBox(Icons.wifi_off_rounded, _customerError!, const Color(0xFFB4232C), retry: true)
           else if (_myCustomers.isEmpty)
             _messageBox(Icons.person_off_rounded, 'No customers registered under $_associateUserId yet.', _atSlate)
           else if (list.isEmpty)
@@ -301,7 +301,7 @@ class _AssociateTreeViewScreenState extends State<AssociateTreeViewScreen> {
               padding: const EdgeInsets.all(2.5),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const SweepGradient(colors: [_atGold, _atGoldLight, _atGold, Color(0xFF8B6914), _atGold]),
+                gradient: const SweepGradient(colors: [_atGold, _atGoldLight, _atGold, Color(0xFF9C7A2E), _atGold]),
                 boxShadow: [BoxShadow(color: _atGold.withValues(alpha: 0.4), blurRadius: 12)],
               ),
               child: Container(
@@ -310,7 +310,7 @@ class _AssociateTreeViewScreenState extends State<AssociateTreeViewScreen> {
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: [Color(0xFFFFF9EE), Color(0xFFF6E7C8)]),
+                  gradient: LinearGradient(colors: [Color(0xFFFFFCF7), Color(0xFFF6E7C8)]),
                 ),
                 child: _isRootLoading
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _atMaroon))
@@ -396,7 +396,7 @@ class _AssociateTreeViewScreenState extends State<AssociateTreeViewScreen> {
   Widget _customerNode(CustomerRecord c, {bool last = false}) {
     final s = c.status.toLowerCase();
     final inactive = s == 'inactive' || s == 'cancelled';
-    final sc = inactive ? const Color(0xFFDC2626) : (s == 'pending' ? const Color(0xFFD97706) : const Color(0xFF16A34A));
+    final sc = inactive ? const Color(0xFFB4232C) : (s == 'pending' ? const Color(0xFFB7832F) : const Color(0xFF2F7D52));
     final name = c.fullName.trim().isEmpty ? 'Customer' : c.fullName.trim();
     final initials = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2).map((p) => p[0].toUpperCase()).join();
 
@@ -455,7 +455,7 @@ class _AssociateTreeViewScreenState extends State<AssociateTreeViewScreen> {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: const LinearGradient(colors: [Color(0xFFFFF9EE), Color(0xFFF6E7C8)]),
+                          gradient: const LinearGradient(colors: [Color(0xFFFFFCF7), Color(0xFFF6E7C8)]),
                           border: Border.all(color: _atGold.withValues(alpha: 0.7), width: 1.5),
                         ),
                         child: Text(initials.isEmpty ? 'C' : initials,
@@ -519,7 +519,7 @@ class _AssociateTreeViewScreenState extends State<AssociateTreeViewScreen> {
           decoration: BoxDecoration(
             color: const Color(0xFFF7F1EB),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFF1EAE4)),
+            border: Border.all(color: const Color(0xFFECE3D8)),
           ),
         ),
       );
@@ -557,8 +557,8 @@ class _AssociateTreeViewScreenState extends State<AssociateTreeViewScreen> {
 }
 
 const _atMaroon = Color(0xFF6B0F1A);
-const _atDeep = Color(0xFF380808);
-const _atGold = Color(0xFFD4AF37);
-const _atGoldLight = Color(0xFFFFE08A);
-const _atInk = Color(0xFF1E293B);
-const _atSlate = Color(0xFF64748B);
+const _atDeep = Color(0xFF3A0A10);
+const _atGold = Color(0xFFC9A24A);
+const _atGoldLight = Color(0xFFF3E3B5);
+const _atInk = Color(0xFF2B1D1F);
+const _atSlate = Color(0xFF7D6E6A);

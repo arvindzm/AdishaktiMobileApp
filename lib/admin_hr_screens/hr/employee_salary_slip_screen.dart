@@ -5,6 +5,7 @@ import '../../admin_hr_services/hr_service.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../shared/widgets/premium_page_header.dart';
 
 class EmployeeSalarySlipScreen extends StatefulWidget {
   const EmployeeSalarySlipScreen({super.key});
@@ -149,7 +150,7 @@ class _EmployeeSalarySlipScreenState extends State<EmployeeSalarySlipScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -208,15 +209,7 @@ class _EmployeeSalarySlipScreenState extends State<EmployeeSalarySlipScreen> {
           padding: const EdgeInsets.all(18),
           children: [
             // Page Heading
-            const Text(
-              'Employee Salary Slip',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Generate, inspect, and review monthly employee salary slips',
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
+            const PremiumPageHeader(title: 'Employee Salary Slip', subtitle: 'Generate, inspect, and review monthly employee salary slips', icon: Icons.receipt_long_rounded),
             const SizedBox(height: 16),
 
             // Date Range Filter Card
@@ -224,7 +217,7 @@ class _EmployeeSalarySlipScreenState extends State<EmployeeSalarySlipScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -299,7 +292,7 @@ class _EmployeeSalarySlipScreenState extends State<EmployeeSalarySlipScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -329,7 +322,7 @@ class _EmployeeSalarySlipScreenState extends State<EmployeeSalarySlipScreen> {
                             ? Container(
                                 padding: const EdgeInsets.all(28),
                                 alignment: Alignment.center,
-                                decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(16)),
+                                decoration: BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(16)),
                                 child: const Column(
                                   children: [
                                     Icon(Icons.receipt_long_outlined, size: 48, color: AppColors.muted),
@@ -341,7 +334,7 @@ class _EmployeeSalarySlipScreenState extends State<EmployeeSalarySlipScreen> {
                             : SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: DataTable(
-                                  headingRowColor: WidgetStateProperty.all(const Color(0xFFFFF9EE)),
+                                  headingRowColor: WidgetStateProperty.all(const Color(0xFFFFFCF7)),
                                   columnSpacing: 18,
                                   columns: const [
                                     DataColumn(label: Text('#', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
@@ -363,8 +356,8 @@ class _EmployeeSalarySlipScreenState extends State<EmployeeSalarySlipScreen> {
                                       DataCell(
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                          decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(8)),
-                                          child: Text(slip.status, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF15803D))),
+                                          decoration: BoxDecoration(color: const Color(0xFFE6F2EA), borderRadius: BorderRadius.circular(8)),
+                                          child: Text(slip.status, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2F7D52))),
                                         ),
                                       ),
                                       DataCell(

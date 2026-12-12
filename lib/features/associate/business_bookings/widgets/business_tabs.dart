@@ -25,7 +25,7 @@ class _BusinessTabsState extends State<BusinessTabs> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Exporting $tabName report to Excel... (Feature Ready)'),
-        backgroundColor: Colors.green,
+        backgroundColor: const Color(0xFF2F7D52),
       ),
     );
   }
@@ -108,15 +108,15 @@ class _BusinessTabsState extends State<BusinessTabs> {
                 const SizedBox(width: 10),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.green, width: 1.2),
+                    side: const BorderSide(color: Color(0xFF2F7D52), width: 1.2),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   ),
                   onPressed: () => _exportExcel(context),
-                  icon: const Icon(Icons.table_view_outlined, color: Colors.green, size: 18),
+                  icon: const Icon(Icons.table_view_outlined, color: Color(0xFF2F7D52), size: 18),
                   label: const Text(
                     'Export Excel',
-                    style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12),
+                    style: TextStyle(color: Color(0xFF2F7D52), fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                 ),
               ],

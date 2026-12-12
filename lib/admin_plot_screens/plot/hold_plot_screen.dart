@@ -157,7 +157,7 @@ class _HoldPlotScreenState extends State<HoldPlotScreen> {
                 BkUi.field(_mobile, 'Mobile Number *', '10 Digit Mobile', Icons.phone_iphone_rounded, number: true, max: 10),
                 BkUi.field(_remark, 'Internal Remark', 'Enter any notes…', Icons.notes_rounded, lines: 2),
               ],
-              color: const Color(0xFF8A5A14)),
+              color: const Color(0xFF8A6420)),
           const SizedBox(height: 16),
           BkUi.primaryButton('Confirm Hold Plot', Icons.lock_rounded, _saving, _submit, color: BkUi.green),
         ],

@@ -165,13 +165,43 @@ class HrmsService {
     final last = DateTime(year, month + 1, 0);
     try {
       final d = await HrmsApi.get(HrmsEndpoints.attendanceCalendar, {'year': year, 'month': month});
-      final cal = parseAttendance(d);
-      if (cal.isNotEmpty) return HrResult(cal, false);
-      final l = await HrmsApi.get(HrmsEndpoints.attendance, {'fromDate': ymd(DateTime(year, month, 1)), 'toDate': ymd(last), 'page': 1, 'limit': 1000});
-      return HrResult(parseAttendance(l), false);
+      var cal = parseAttendance(d);
+      if (cal.isEmpty) {
+        final l = await HrmsApi.get(HrmsEndpoints.attendance, {'fromDate': ymd(DateTime(year, month, 1)), 'toDate': ymd(last), 'page': 1, 'limit': 1000});
+        cal = parseAttendance(l);
+      }
+      await _mergeLeaves(cal, year, month);
+      return HrResult(cal, false);
     } on HrmsOffline {
       return HrResult(_demoAttendance(year, month), true);
     }
+  }
+
+  /// Approved leaves (GET leaves) are shown as Leave on the attendance calendar.
+  static Future<void> _mergeLeaves(List<HrAttendance> cal, int year, int month) async {
+    try {
+      final first = DateTime(year, month, 1), last = DateTime(year, month + 1, 0);
+      final r = await HrmsApi.get(HrmsEndpoints.leaves, {'fromDate': ymd(first.subtract(const Duration(days: 31))), 'toDate': ymd(last), 'page': 1, 'limit': 500});
+      for (final l in HrmsApi.list(r).map(HrLeave.fromJson)) {
+        if (!l.status.toLowerCase().contains('approv')) continue;
+        final info = '${l.leaveType} • Approved${l.reason.isEmpty ? '' : '\nReason: ${l.reason}'}${l.remarks.isEmpty ? '' : '\nRemarks: ${l.remarks}'}';
+        for (var d = DateTime(l.from.year, l.from.month, l.from.day); !d.isAfter(DateTime(l.to.year, l.to.month, l.to.day)); d = d.add(const Duration(days: 1))) {
+          if (d.isBefore(first) || d.isAfter(last)) continue;
+          bool same(HrAttendance a) =>
+              ymd(a.date) == ymd(d) &&
+              ((l.employeeId.isNotEmpty && a.employeeId == l.employeeId) || (l.employeeCode.isNotEmpty && a.employeeCode == l.employeeCode));
+          final hit = cal.where(same).toList();
+          if (hit.isEmpty) {
+            cal.add(HrAttendance(employeeId: l.employeeId, employeeCode: l.employeeCode, employeeName: l.employeeName, date: d, status: 'Leave')..note = info);
+          } else {
+            for (final a in hit) {
+              a.note = info;
+              if (a.checkIn == null) a.status = 'Leave';
+            }
+          }
+        }
+      }
+    } catch (_) {}
   }
 
   /// GET attendance?workDate=YYYY-MM-DD
@@ -339,8 +369,8 @@ class HrmsService {
 
   // ───────────── holidays ─────────────
   static Future<HrResult<HrHoliday>> holidays(int year) async {
-    final r = await _load(HrmsEndpoints.holidays, HrHoliday.fromJson, () => _demoHolidays.where((h) => h.date.year == year).toList(), {'year': year});
-    return HrResult(r.items.where((h) => h.active).toList(), r.demo);
+    // all holidays of the year (active + inactive); the screen shows the status
+    return _load(HrmsEndpoints.holidays, HrHoliday.fromJson, () => _demoHolidays.where((h) => h.date.year == year).toList(), {'year': year});
   }
 
   /// POST holidays (HolidayRequest {name, date, siteId?, description?, isActive})
@@ -356,9 +386,28 @@ class HrmsService {
     'Holiday added',
   );
 
+  /// PUT holidays/{id} (HolidayRequest)
+  static Future<String> updateHoliday(HrHoliday h, String name, DateTime date, String site, String description, bool active) => _write(
+    () => HrmsApi.put('${HrmsEndpoints.holidays}/${h.id}', {
+      'name': name,
+      'date': ymd(date),
+      'siteId': site == 'Common' ? null : siteIds[site.toLowerCase()],
+      'description': description,
+      'isActive': active,
+    }),
+    () {
+      h.name = name;
+      h.date = date;
+      h.site = site;
+      h.type = description;
+      h.active = active;
+    },
+    'Holiday updated',
+  );
+
   /// PUT holidays/{id}/deactivate (the API has no delete)
   static Future<String> deleteHoliday(HrHoliday h) =>
-      _write(() => HrmsApi.put(HrmsEndpoints.holidayDeactivate(h.id), const <String, dynamic>{}), () => _demoHolidays.remove(h), 'Holiday removed');
+      _write(() => HrmsApi.send('PUT', HrmsEndpoints.holidayDeactivate(h.id)), () => h.active = false, 'Holiday deactivated');
 
   // ───────────── overtime ─────────────
   static Future<HrResult<HrOvertime>> overtime() => _load(HrmsEndpoints.overtime, HrOvertime.fromJson, () => _demoOvertime, {'page': 1, 'limit': 200});
@@ -379,8 +428,8 @@ class HrmsService {
   // ───────────── salary & payroll ─────────────
   static Future<HrResult<HrSalaryStructure>> salaryStructures() => _load(HrmsEndpoints.salaryStructures, HrSalaryStructure.fromJson, () => _demoStructures);
 
+  /// POST salary-structures (SalaryRevisionRequest): a new revision from effectiveFrom
   static Future<String> saveSalaryStructure(HrSalaryStructure s) => _write(
-    // API has only POST salary-structures (a new structure with effectiveFrom replaces the old one)
     () => HrmsApi.post(HrmsEndpoints.salaryStructures, s.toJson()),
     () {
       final i = _demoStructures.indexWhere((x) => x.employeeCode == s.employeeCode);
@@ -394,13 +443,37 @@ class HrmsService {
     'Salary structure saved',
   );
 
+  /// POST salary-structures (SalaryIncrementRequest {employeeId, isIncrement: true, incrementAmount, incrementReason})
+  /// The server sets effectiveFrom to the 1st of next month.
+  static Future<String> giveIncrement(HrSalaryStructure s, double amount, String reason) => _write(
+    () => HrmsApi.post(HrmsEndpoints.salaryStructures, {'employeeId': s.employeeId, 'isIncrement': true, 'incrementAmount': amount, 'incrementReason': reason}),
+    () {
+      s.basic += amount;
+      final n = DateTime.now();
+      s.effectiveFrom = ymd(DateTime(n.year, n.month + 1, 1));
+      s.remarks = reason;
+    },
+    'Increment of ${rs(amount)} saved',
+  );
+
   /// Payroll run of the month (GET payrolls?year&month) — set by payroll()
   static HrPayrollRun? currentRun;
 
   /// Monthly payroll: payslips of the month (GET payslips?year&month), else the lines inside GET payrolls
   static Future<HrResult<HrPayslip>> payroll(int month, int year) async {
     try {
-      final runs = HrmsApi.list(await HrmsApi.get(HrmsEndpoints.payrolls, {'year': year, 'month': month}));
+      final runs = HrmsApi.list(await HrmsApi.get(HrmsEndpoints.payrolls, {'month': month, 'year': year, 'page': 1, 'limit': 500}));
+      // One payroll per employee (has netPayable) -> each row is that payroll; its id is used for submit / review / pay.
+      final perEmployee = runs.isNotEmpty && runs.every((r) => r['payslips'] is! List && r['items'] is! List && r['lines'] is! List);
+      if (perEmployee) {
+        currentRun = null;
+        final rows = [for (final r in runs) HrPayslip.fromJson(r)..payrollId = hp(r, ['id', '_id'])];
+        for (final p in rows) {
+          p.month = month;
+          p.year = year;
+        }
+        return HrResult(rows, false);
+      }
       currentRun = runs.isEmpty ? null : HrPayrollRun.fromJson(runs.first);
       var slips = HrmsApi.list(await HrmsApi.get(HrmsEndpoints.payslips, {'year': year, 'month': month})).map(HrPayslip.fromJson).toList();
       if (slips.isEmpty && runs.isNotEmpty) {
@@ -420,19 +493,27 @@ class HrmsService {
   }
 
   /// GET payslips?year&month
-  static Future<HrResult<HrPayslip>> payslips(int month, int year) =>
-      _load(HrmsEndpoints.payslips, HrPayslip.fromJson, () => _demoPayroll.where((p) => p.month == month && p.year == year).toList(), {'month': month, 'year': year});
+  static Future<HrResult<HrPayslip>> payslips(int month, int year, {String? employeeId}) => _load(
+    HrmsEndpoints.payslips,
+    HrPayslip.fromJson,
+    () => _demoPayroll.where((p) => p.month == month && p.year == year && ['approved', 'paid'].contains(p.status.toLowerCase())).toList(),
+    {'month': month, 'year': year, 'employeeId': employeeId},
+  );
 
-  /// PUT payrolls/{id}/submit
-  static Future<String> submitPayroll(String id) => _write(() => HrmsApi.put(HrmsEndpoints.payrollSubmit(id), const <String, dynamic>{}), () {}, 'Payroll submitted for approval');
+  /// PUT payrolls/{id}/submit (no body)
+  static Future<String> submitPayroll(String id, {HrPayslip? row}) =>
+      _write(() => HrmsApi.send('PUT', HrmsEndpoints.payrollSubmit(id)), () => row?.status = 'Pending Approval', 'Payroll submitted for approval');
 
-  /// PUT payrolls/{id}/review {decision, remarks}
-  static Future<String> reviewPayroll(String id, bool approve, {String note = ''}) =>
-      _write(() => HrmsApi.put(HrmsEndpoints.payrollReview(id), {'decision': approve ? 'Approved' : 'Rejected', 'remarks': note}), () {}, approve ? 'Payroll approved' : 'Payroll rejected');
+  /// PUT payrolls/{id}/review {decision, reviewRemarks}
+  static Future<String> reviewPayroll(String id, bool approve, {String note = '', HrPayslip? row}) => _write(
+    () => HrmsApi.put(HrmsEndpoints.payrollReview(id), {'decision': approve ? 'Approved' : 'Rejected', 'reviewRemarks': note}),
+    () => row?.status = approve ? 'Approved' : 'Rejected',
+    approve ? 'Payroll approved' : 'Payroll rejected',
+  );
 
-  /// POST payrolls/generate {year, month}
-  static Future<String> generatePayroll(int month, int year) => _write(
-    () => HrmsApi.post(HrmsEndpoints.payrollGenerate, {'year': year, 'month': month}),
+  /// POST payrolls/generate {month, year, employeeIds?, submitForApproval}
+  static Future<String> generatePayroll(int month, int year, {bool submitForApproval = false}) => _write(
+    () => HrmsApi.post(HrmsEndpoints.payrollGenerate, {'month': month, 'year': year, 'submitForApproval': submitForApproval}),
     () {
       _demoPayroll.removeWhere((p) => p.month == month && p.year == year && p.status != 'Paid');
       final att = _demoAttendance(year, month);
@@ -461,15 +542,104 @@ class HrmsService {
     'Payroll generated for ${hrMonths[month - 1]} $year',
   );
 
-  /// POST payrolls/{payrollId}/pay
-  static Future<String> markPaid(HrPayslip p) => _write(() => HrmsApi.post(HrmsEndpoints.payrollPay(p.payrollId.isEmpty ? p.id : p.payrollId), {
-    if (p.payrollId.isNotEmpty) 'payslipId': p.id,
-    'paymentDate': ymd(DateTime.now()),
-    'amount': p.net,
-  }), () {
+  static const paymentModes = ['Bank Transfer', 'NEFT/RTGS', 'IMPS', 'UPI', 'Cheque', 'Cash'];
+
+  /// 1) POST files/upload (file + entityType "HrmsPayrollPayment", entityId payrollId, category "PaymentScreenshot") -> file id
+  /// 2) POST payrolls/{id}/pay PayrollPaymentRequest {amountPaid (= netPayable), paymentDate, paymentMode, transactionRef, paymentScreenshotFileId, remarks}
+  static Future<String> markPaid(
+    HrPayslip p, {
+    required DateTime date,
+    required String mode,
+    required String transactionRef,
+    required Uint8List screenshot,
+    required String fileName,
+    String remarks = '',
+  }) => _write(() async {
+    final id = p.payrollId.isEmpty ? p.id : p.payrollId;
+    final up = await HrmsApi.post(
+      HrmsEndpoints.fileUpload,
+      FormData.fromMap({
+        'file': MultipartFile.fromBytes(screenshot, filename: fileName),
+        'entityType': 'HrmsPayrollPayment',
+        'entityId': id,
+        'category': 'PaymentScreenshot',
+      }),
+    );
+    final fileId = hp(HrmsApi.obj(up), ['id', '_id', 'fileId']);
+    if (fileId.isEmpty) throw HrmsHttpError(0, 'Screenshot upload did not return a file id.');
+    return HrmsApi.post(HrmsEndpoints.payrollPay(id), {
+      'amountPaid': p.net,
+      'paymentDate': ymd(date),
+      'paymentMode': mode,
+      'transactionRef': transactionRef,
+      'paymentScreenshotFileId': fileId,
+      'remarks': remarks,
+    });
+  }, () {
     p.status = 'Paid';
-    p.paidOn = DateTime.now();
-  }, 'Marked as paid');
+    p.paidOn = date;
+  }, 'Payment recorded');
+
+  /// GET payrolls with filters (one row per employee per month) — used by Payroll History
+  static Future<HrResult<HrPayslip>> payrollRows({int? month, int? year, String? status, String? employeeId, String? department, String? site}) async {
+    try {
+      final d = await HrmsApi.get(HrmsEndpoints.payrolls, {
+        'month': month,
+        'year': year,
+        'status': status,
+        'employeeId': employeeId,
+        'departmentName': department,
+        'siteName': site,
+        'page': 1,
+        'limit': 500,
+      });
+      return HrResult([for (final r in HrmsApi.list(d)) HrPayslip.fromJson(r)..payrollId = hp(r, ['id', '_id'])], false);
+    } on HrmsOffline {
+      return HrResult(
+        _demoPayroll.where((p) => (month == null || p.month == month) && (year == null || p.year == year) && (status == null || p.status.toLowerCase() == status.toLowerCase())).toList(),
+        true,
+      );
+    }
+  }
+
+  /// POST payrolls/generate -> (message, problems such as "No salary structure found … for EMP-1")
+  static Future<(String, List<String>)> generatePayrollWithErrors(int month, int year, {bool submitForApproval = false}) async {
+    try {
+      final d = await HrmsApi.post(HrmsEndpoints.payrollGenerate, {'month': month, 'year': year, 'submitForApproval': submitForApproval});
+      final o = HrmsApi.obj(d);
+      final errs = <String>[];
+      for (final k in ['errors', 'skipped', 'failed', 'warnings']) {
+        final v = o[k] ?? (d is Map ? d[k] : null);
+        if (v is List) {
+          for (final e in v) {
+            errs.add(e is Map ? hp(Map<String, dynamic>.from(e), ['message', 'error', 'reason'], '$e') : '$e');
+          }
+        }
+      }
+      return (HrmsApi.message(d, 'Payroll generated for ${hrMonths[month - 1]} $year'), errs);
+    } on HrmsOffline {
+      final m = await generatePayroll(month, year, submitForApproval: submitForApproval);
+      return (m, <String>[]);
+    }
+  }
+
+  /// GET payroll/config
+  static Future<Map<String, dynamic>> payrollConfig() async {
+    try {
+      return HrmsApi.obj(await HrmsApi.get(HrmsEndpoints.payrollConfig));
+    } on HrmsOffline {
+      return Map<String, dynamic>.from(_demoConfig);
+    }
+  }
+
+  /// PUT payroll/config
+  static Future<String> savePayrollConfig(Map<String, dynamic> body) =>
+      _write(() => HrmsApi.put(HrmsEndpoints.payrollConfig, body), () => _demoConfig..clear()..addAll(body), 'Payroll rules saved');
+
+  static final Map<String, dynamic> _demoConfig = {'workingDaysMode': 'Calendar', 'lateMarksPerHalfDay': 3, 'halfDayDeductionPercent': 50, 'overtimeRatePerHour': 150, 'overtimeStartTime': '19:30'};
+
+  /// POST payrolls/reconcile-payments
+  static Future<String> reconcilePayments() => _write(() => HrmsApi.post(HrmsEndpoints.payrollReconcile, const <String, dynamic>{}), () {}, 'Payments reconciled');
 
   /// GET payrolls (all runs)
   static Future<HrResult<HrPayrollRun>> payrollHistory() => _load(HrmsEndpoints.payrolls, HrPayrollRun.fromJson, () {
@@ -530,8 +700,8 @@ class HrmsService {
   ];
 
   static final List<HrSalaryStructure> _demoStructures = [
-    HrSalaryStructure(id: 'demo-ss1', employeeName: 'Demo Employee One', employeeCode: 'EMP-100001', effectiveFrom: '2025-04-01', basic: 15000, hra: 6000, conveyance: 1600, special: 2400, pf: 1800, tds: 0, other: 200),
-    HrSalaryStructure(id: 'demo-ss2', employeeName: 'Demo Employee Two', employeeCode: 'EMP-100002', effectiveFrom: '2025-06-15', basic: 18000, hra: 7200, conveyance: 1600, special: 3200, pf: 2160, tds: 500, other: 200),
+    HrSalaryStructure(id: 'demo-ss1', employeeName: 'Demo Employee One', employeeCode: 'EMP-100001', effectiveFrom: '2025-04-01', basic: 15000, hra: 6000, allowances: [HrSalaryLine('Conveyance', 1600), HrSalaryLine('Special Allowance', 2400)], deductionItems: [HrSalaryLine('PF', 1800), HrSalaryLine('Professional Tax', 200)])..employeeId = 'demo-1',
+    HrSalaryStructure(id: 'demo-ss2', employeeName: 'Demo Employee Two', employeeCode: 'EMP-100002', effectiveFrom: '2025-06-15', basic: 18000, hra: 7200, allowances: [HrSalaryLine('Conveyance', 1600), HrSalaryLine('Special Allowance', 3200)], otherEarnings: [HrSalaryLine('Incentive', 1000)], deductionItems: [HrSalaryLine('PF', 2160), HrSalaryLine('TDS', 500)])..employeeId = 'demo-2',
   ];
 
   static final List<HrPayslip> _demoPayroll = [];

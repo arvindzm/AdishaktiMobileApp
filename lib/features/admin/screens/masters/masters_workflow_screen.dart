@@ -4,6 +4,7 @@ import '../../../../core/constants/app_assets.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../common/widgets/admin_drawer.dart';
 import '../../models/masters_models.dart';
+import '../../../../shared/widgets/premium_page_header.dart';
 
 class MastersWorkflowScreen extends StatefulWidget {
   const MastersWorkflowScreen({
@@ -332,7 +333,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
 
   void _showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.red, behavior: SnackBarBehavior.floating),
+      SnackBar(content: Text(msg), backgroundColor: const Color(0xFFB4232C), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -377,7 +378,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
             leading: const CircleAvatar(backgroundColor: AppColors.cream, child: Icon(Icons.domain, color: AppColors.maroon)),
             title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(p.address),
-            trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => setState(() => _projects.remove(p))),
+            trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Color(0xFFB4232C)), onPressed: () => setState(() => _projects.remove(p))),
           )).toList(),
         );
       case 1:
@@ -386,7 +387,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
             leading: const CircleAvatar(backgroundColor: AppColors.cream, child: Icon(Icons.map_outlined, color: AppColors.maroon)),
             title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text('Project: ${s.projectName}'),
-            trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => setState(() => _sectors.remove(s))),
+            trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Color(0xFFB4232C)), onPressed: () => setState(() => _sectors.remove(s))),
           )).toList(),
         );
       case 2:
@@ -395,7 +396,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
             leading: const CircleAvatar(backgroundColor: AppColors.cream, child: Icon(Icons.grid_on, color: AppColors.maroon)),
             title: Text(b.name, style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text('Sector: ${b.sectorName} (${b.projectName})'),
-            trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => setState(() => _blocks.remove(b))),
+            trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Color(0xFFB4232C)), onPressed: () => setState(() => _blocks.remove(b))),
           )).toList(),
         );
       case 3:
@@ -404,7 +405,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
             leading: const CircleAvatar(backgroundColor: AppColors.cream, child: Icon(Icons.aspect_ratio, color: AppColors.maroon)),
             title: Text(sz.displayName, style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text('Width: ${sz.widthFt} ft | Height: ${sz.heightFt} ft'),
-            trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => setState(() => _sizes.remove(sz))),
+            trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Color(0xFFB4232C)), onPressed: () => setState(() => _sizes.remove(sz))),
           )).toList(),
         );
       case 4:
@@ -413,7 +414,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
             leading: const CircleAvatar(backgroundColor: AppColors.cream, child: Icon(Icons.grade_outlined, color: AppColors.maroon)),
             title: Text(plc.name, style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text('Charge: ${plc.chargePercent}%'),
-            trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => setState(() => _plcs.remove(plc))),
+            trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Color(0xFFB4232C)), onPressed: () => setState(() => _plcs.remove(plc))),
           )).toList(),
         );
       case 5:
@@ -510,15 +511,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
           padding: const EdgeInsets.all(18),
           children: [
             // Page Heading
-            const Text(
-              'Masters Setup Workflow',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              '8-Step sequential setup for projects, plots, banks & accounts',
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
+            const PremiumPageHeader(title: 'Masters Setup Workflow', subtitle: '8-Step sequential setup for projects, plots, banks & accounts', icon: Icons.dashboard_customize_rounded),
             const SizedBox(height: 16),
 
             // 8-Step Visual Stepper
@@ -536,13 +529,13 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: isCompleted
-                            ? const Color(0xFFDCFCE7)
+                            ? const Color(0xFFE6F2EA)
                             : isCurrent
                                 ? AppColors.maroon
-                                : const Color(0xFFF1F5F9),
+                                : const Color(0xFFF6F0E8),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isCurrent ? AppColors.maroon : const Color(0xFFE2E8F0),
+                          color: isCurrent ? AppColors.maroon : const Color(0xFFECE3D8),
                         ),
                       ),
                       child: Row(
@@ -550,10 +543,10 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
                           CircleAvatar(
                             radius: 10,
                             backgroundColor: isCompleted
-                                ? const Color(0xFF15803D)
+                                ? const Color(0xFF2F7D52)
                                 : isCurrent
                                     ? Colors.white
-                                    : const Color(0xFF94A3B8),
+                                    : const Color(0xFFB8ABA5),
                             child: isCompleted
                                 ? const Icon(Icons.check, size: 12, color: Colors.white)
                                 : Text(
@@ -572,10 +565,10 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
                               fontSize: 12,
                               fontWeight: isCurrent ? FontWeight.w900 : FontWeight.w600,
                               color: isCompleted
-                                  ? const Color(0xFF15803D)
+                                  ? const Color(0xFF2F7D52)
                                   : isCurrent
                                       ? Colors.white
-                                      : const Color(0xFF64748B),
+                                      : const Color(0xFF7D6E6A),
                             ),
                           ),
                         ],
@@ -592,7 +585,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(18),

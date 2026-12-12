@@ -19,7 +19,7 @@ class ModuleScreen extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: const BoxDecoration(
-              color: Color(0xFFF1F5F9),
+              color: Color(0xFFF6F0E8),
               shape: BoxShape.circle,
             ),
             child: IconButton(

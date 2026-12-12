@@ -229,7 +229,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
       ..showSnackBar(SnackBar(
         content: Text(msg),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: error ? const Color(0xFFDC2626) : const Color(0xFF15803D),
+        backgroundColor: error ? const Color(0xFFB4232C) : const Color(0xFF2F7D52),
       ));
   }
 
@@ -580,7 +580,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB4232C)),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),
@@ -656,7 +656,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       itemCount: _steps.length,
       separatorBuilder: (_, __) => const Center(
-        child: Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFFCBD5E1)),
+        child: Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFFD9CEC6)),
       ),
       itemBuilder: (_, i) {
         final active = i == _step;
@@ -682,12 +682,12 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: active ? const LinearGradient(colors: [_mMaroon, _mDeep]) : null,
-                  color: active ? null : const Color(0xFFF1F5F9),
+                  color: active ? null : const Color(0xFFF6F0E8),
                 ),
                 child: Text('${i + 1}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: active ? _mGoldLight : _mSlate)),
               ),
               const SizedBox(width: 6),
-              Text(_steps[i].$2, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: active ? _mMaroon : const Color(0xFF475569))),
+              Text(_steps[i].$2, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: active ? _mMaroon : const Color(0xFF5E4E4A))),
             ]),
           ),
         );
@@ -860,12 +860,12 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             decoration: BoxDecoration(
-              color: const Color(0xFF0EA5E9).withValues(alpha: 0.08),
+              color: const Color(0xFF3F5E78).withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF0EA5E9).withValues(alpha: 0.3)),
+              border: Border.all(color: const Color(0xFF3F5E78).withValues(alpha: 0.3)),
             ),
             child: Row(children: [
-              const Icon(Icons.tag_rounded, size: 18, color: Color(0xFF0369A1)),
+              const Icon(Icons.tag_rounded, size: 18, color: Color(0xFF3F5E78)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -873,7 +873,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
                       ? 'Enter a valid From / To plot'
                       : 'Plot Series to Generate: $_plotCount Plot${_plotCount > 1 ? 's' : ''} '
                       '(${_plotPrefix.text.trim()}$_plotFromN to ${_plotPrefix.text.trim()}$_plotToN)',
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF0369A1)),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF3F5E78)),
                 ),
               ),
             ]),
@@ -888,7 +888,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: const Color(0xFFECE3D8)),
             ),
             child: Column(children: [
               for (var i = 0; i < _plcs.length; i++) _plcTile(_plcs[i], last: i == _plcs.length - 1),
@@ -929,8 +929,8 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
           if (editing)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: const Color(0xFF0EA5E9).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-              child: const Text('EDIT MODE', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Color(0xFF0369A1))),
+              decoration: BoxDecoration(color: const Color(0xFF3F5E78).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+              child: const Text('EDIT MODE', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Color(0xFF3F5E78))),
             ),
         ]),
         const SizedBox(height: 14),
@@ -943,7 +943,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
                   foregroundColor: _mSlate,
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  side: const BorderSide(color: Color(0xFFECE3D8)),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: _saving ? null : _resetForm,
@@ -1031,20 +1031,20 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
               Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: const Color(0xFFFBEFEF), borderRadius: BorderRadius.circular(12)),
                 child: Row(children: [
-                  const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 18),
+                  const Icon(Icons.error_outline_rounded, color: Color(0xFFB4232C), size: 18),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(_chargesError!, style: const TextStyle(color: Color(0xFF991B1B), fontWeight: FontWeight.w700, fontSize: 12))),
+                  Expanded(child: Text(_chargesError!, style: const TextStyle(color: Color(0xFF8E1B22), fontWeight: FontWeight.w700, fontSize: 12))),
                   TextButton(onPressed: _loadCharges, child: const Text('Retry')),
                 ]),
               ),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: const Color(0xFFFAF6F0),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: const Color(0xFFECE3D8)),
               ),
               child: _chargesLoading
                   ? const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(color: _mMaroon)))
@@ -1087,12 +1087,12 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
                 ]),
                 SizedBox(height: 6),
                 Text('• TDS and Admin Charge are calculated strictly on Gross Designation Commission, NOT on the entire Plot Sale Price.',
-                    style: TextStyle(fontSize: 11.5, color: Color(0xFF334155), fontWeight: FontWeight.w600)),
+                    style: TextStyle(fontSize: 11.5, color: Color(0xFF2B1D1F), fontWeight: FontWeight.w600)),
                 SizedBox(height: 3),
                 Text(
                     '• Updating these percentages applies only to NEW eligible commission transactions. '
                         'Past transactions and existing monthly payout records stay unchanged.',
-                    style: TextStyle(fontSize: 11.5, color: Color(0xFF334155), fontWeight: FontWeight.w600)),
+                    style: TextStyle(fontSize: 11.5, color: Color(0xFF2B1D1F), fontWeight: FontWeight.w600)),
               ]),
             ),
             const SizedBox(height: 14),
@@ -1102,7 +1102,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
                     foregroundColor: _mSlate,
-                    side: const BorderSide(color: Color(0xFFE2E8F0)),
+                    side: const BorderSide(color: Color(0xFFECE3D8)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: _saving
@@ -1177,7 +1177,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: active ? const Color(0xFF16A34A).withValues(alpha: 0.4) : _mGold.withValues(alpha: 0.25)),
+                border: Border.all(color: active ? const Color(0xFF2F7D52).withValues(alpha: 0.4) : _mGold.withValues(alpha: 0.25)),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
@@ -1189,11 +1189,11 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: active ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+                      color: active ? const Color(0xFFE6F2EA) : const Color(0xFFF6F0E8),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(active ? 'Currently Active' : 'Archived',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: active ? const Color(0xFF15803D) : _mSlate)),
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: active ? const Color(0xFF2F7D52) : _mSlate)),
                   ),
                 ]),
                 const SizedBox(height: 6),
@@ -1269,7 +1269,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
           color: on ? _mMaroon.withValues(alpha: 0.05) : null,
-          border: last ? null : const Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+          border: last ? null : const Border(bottom: BorderSide(color: Color(0xFFF6F0E8))),
         ),
         child: Row(children: [
           Checkbox(
@@ -1284,14 +1284,14 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
               const SizedBox(height: 2),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(6)),
+                decoration: BoxDecoration(color: const Color(0xFFE6F2EA), borderRadius: BorderRadius.circular(6)),
                 child: Text('${p.chargePercent.toStringAsFixed(2)}%',
-                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF15803D))),
+                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF2F7D52))),
               ),
             ]),
           ),
           Text(_rs(on ? _plcAmount(p) : 0),
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: on ? _mMaroon : const Color(0xFF94A3B8))),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: on ? _mMaroon : const Color(0xFFB8ABA5))),
           const SizedBox(width: 6),
         ]),
       ),
@@ -1337,7 +1337,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
         .take(6)
         .toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Search Associate (ID / Name / Mobile) *', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155))),
+      const Text('Search Associate (ID / Name / Mobile) *', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF2B1D1F))),
       const SizedBox(height: 2),
       const Text('Enter and select the Associate ID – the bank details will be linked to their account',
           style: TextStyle(fontSize: 11, color: _mSlate, fontWeight: FontWeight.w600)),
@@ -1386,7 +1386,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: const Color(0xFFECE3D8)),
             ),
             child: hits.isEmpty
                 ? Padding(
@@ -1426,9 +1426,9 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
             decoration: BoxDecoration(
               gradient: on ? const LinearGradient(colors: [_mMaroon, _mDeep]) : null,
-              color: on ? null : const Color(0xFFF8FAFC),
+              color: on ? null : const Color(0xFFFAF6F0),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: on ? _mMaroon : const Color(0xFFE2E8F0)),
+              border: Border.all(color: on ? _mMaroon : const Color(0xFFECE3D8)),
             ),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, size: 18, color: on ? _mGoldLight : _mSlate),
@@ -1444,7 +1444,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Measurement Unit *', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155))),
+      const Text('Measurement Unit *', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF2B1D1F))),
       const SizedBox(height: 6),
       Row(children: [
         opt('Sq/Ft', 'Sq. Feet (Sq/Ft)'),
@@ -1660,12 +1660,12 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
         ]),
       ),
       if (r.onEdit != null) ...[
-        _miniBtn(Icons.edit_rounded, const Color(0xFF0EA5E9), 'Edit', () {
+        _miniBtn(Icons.edit_rounded, const Color(0xFF3F5E78), 'Edit', () {
           r.onEdit!();
           _toast('Editing "${r.title}" – change and press Update');
         }),
         const SizedBox(width: 6),
-        _miniBtn(Icons.delete_outline_rounded, const Color(0xFFEF4444), 'Delete', () => _delete(r.id, r.title)),
+        _miniBtn(Icons.delete_outline_rounded, const Color(0xFFB4232C), 'Delete', () => _delete(r.id, r.title)),
       ],
     ]),
   );
@@ -1686,7 +1686,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
   // ───────── small inputs ─────────
   Widget _field(TextEditingController c, String label, String hint, IconData icon, {bool number = false}) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155))),
+        Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF2B1D1F))),
         const SizedBox(height: 6),
         TextField(
           controller: c,
@@ -1720,14 +1720,14 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
 
   InputDecoration _inputDeco(String hint, IconData icon) => InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13.5, fontWeight: FontWeight.w500),
+    hintStyle: const TextStyle(color: Color(0xFFB8ABA5), fontSize: 13.5, fontWeight: FontWeight.w500),
     prefixIcon: Icon(icon, color: _mMaroon, size: 20),
     filled: true,
-    fillColor: const Color(0xFFF8FAFC),
+    fillColor: const Color(0xFFFAF6F0),
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      borderSide: const BorderSide(color: Color(0xFFECE3D8)),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
@@ -1752,10 +1752,10 @@ class _RowData {
 }
 
 const _mMaroon = Color(0xFF6B0F1A);
-const _mDeep = Color(0xFF380808);
-const _mGold = Color(0xFFD4AF37);
-const _mGoldDark = Color(0xFFB8860B);
-const _mGoldLight = Color(0xFFFFE08A);
-const _mInk = Color(0xFF1E293B);
-const _mSlate = Color(0xFF64748B);
-const _mCream = Color(0xFFFBF8F4);
+const _mDeep = Color(0xFF3A0A10);
+const _mGold = Color(0xFFC9A24A);
+const _mGoldDark = Color(0xFF9C7A2E);
+const _mGoldLight = Color(0xFFF3E3B5);
+const _mInk = Color(0xFF2B1D1F);
+const _mSlate = Color(0xFF7D6E6A);
+const _mCream = Color(0xFFFAF6F0);

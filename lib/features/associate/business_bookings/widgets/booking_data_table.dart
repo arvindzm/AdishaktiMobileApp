@@ -67,7 +67,7 @@ class _BookingDataTableState extends State<BookingDataTable> {
               _detailRow('Plot Details', '${b.plotNo} (${b.sector}, ${b.block})'),
               _detailRow('Area (Sq.Ft.)', b.plotAreaSqFt),
               _detailRow('Total Plot Cost', b.totalAmount, isBold: true),
-              _detailRow('Paid Amount', b.paidAmount, isBold: true, color: Colors.green),
+              _detailRow('Paid Amount', b.paidAmount, isBold: true, color: const Color(0xFF2F7D52)),
               _detailRow('Commission Earned', b.commissionEarned, isBold: true, color: AppColors.maroon),
               _detailRow('Booked By', b.associateName),
 
@@ -162,12 +162,12 @@ class _BookingDataTableState extends State<BookingDataTable> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: const BoxDecoration(
-              color: Color(0xFF380808),
+              color: Color(0xFF3A0A10),
               borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
             ),
             child: const Row(
               children: [
-                Expanded(flex: 3, child: Text('Booking & Plot', style: TextStyle(color: Color(0xFFFFD700), fontWeight: FontWeight.bold, fontSize: 12))),
+                Expanded(flex: 3, child: Text('Booking & Plot', style: TextStyle(color: Color(0xFFC9A24A), fontWeight: FontWeight.bold, fontSize: 12))),
                 Expanded(flex: 3, child: Text('Customer Info', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
                 Expanded(flex: 2, child: Text('Amount / Paid', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
                 SizedBox(width: 80, child: Text('Status', textAlign: TextAlign.right, style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
@@ -249,7 +249,7 @@ class _BookingDataTableState extends State<BookingDataTable> {
                             const SizedBox(height: 2),
                             Text(
                               'Paid: ${b.paidAmount}',
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.green),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2F7D52)),
                             ),
                           ],
                         ),
@@ -274,7 +274,7 @@ class _BookingDataTableState extends State<BookingDataTable> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: const Color(0xFFFAF6F0),
               borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
               border: Border(top: BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
             ),

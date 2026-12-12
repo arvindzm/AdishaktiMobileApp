@@ -95,10 +95,10 @@ class _PremiumBottomNavBar extends StatelessWidget {
 
   static int? slideFrom;
 
-  static const _deepMaroon = Color(0xFF380808);
+  static const _deepMaroon = Color(0xFF3A0A10);
   static const _maroon = Color(0xFF6B0F1A);
-  static const _gold = Color(0xFFD4AF37);
-  static const _goldLight = Color(0xFFFFE08A);
+  static const _gold = Color(0xFFC9A24A);
+  static const _goldLight = Color(0xFFF3E3B5);
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +115,7 @@ class _PremiumBottomNavBar extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
           gradient: const LinearGradient(
-            colors: [Color(0xFF4A0E12), _deepMaroon, Color(0xFF240404)],
+            colors: [Color(0xFF4A0E14), _deepMaroon, Color(0xFF2A060A)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),

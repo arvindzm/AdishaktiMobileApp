@@ -106,14 +106,14 @@ class AcUi {
           },
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-            decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14), border: Border.all(color: BkUi.line)),
+            decoration: BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(14), border: Border.all(color: BkUi.line)),
             child: Row(children: [
               Expanded(
                 child: Text(value == null ? 'dd/mm/yyyy' : BkUi.uiDate(value),
                     style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: value == null ? FontWeight.w500 : FontWeight.w700,
-                        color: value == null ? const Color(0xFF94A3B8) : BkUi.ink)),
+                        color: value == null ? const Color(0xFFB8ABA5) : BkUi.ink)),
               ),
               if (value != null && clearable)
                 InkWell(onTap: () => onPick(null), child: const Icon(Icons.close_rounded, size: 18, color: BkUi.slate))

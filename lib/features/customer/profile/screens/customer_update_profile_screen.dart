@@ -73,7 +73,7 @@ class _CustomerUpdateProfileScreenState extends State<CustomerUpdateProfileScree
       if (!mounted) return;
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to load profile details: $e'), backgroundColor: Colors.red),
+        SnackBar(content: Text('Failed to load profile details: $e'), backgroundColor: const Color(0xFFB4232C)),
       );
     }
   }
@@ -109,7 +109,7 @@ class _CustomerUpdateProfileScreenState extends State<CustomerUpdateProfileScree
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isSuccess ? Colors.green : Colors.red,
+        backgroundColor: isSuccess ? const Color(0xFF2F7D52) : const Color(0xFFB4232C),
       ),
     );
 
@@ -197,12 +197,12 @@ class _CustomerUpdateProfileScreenState extends State<CustomerUpdateProfileScree
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                             decoration: BoxDecoration(
-                              color: Colors.green.withValues(alpha: 0.12),
+                              color: const Color(0xFF2F7D52).withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: const Text(
                               'Verified Active Account',
-                              style: TextStyle(color: Colors.green, fontSize: 11, fontWeight: FontWeight.bold),
+                              style: TextStyle(color: Color(0xFF2F7D52), fontSize: 11, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],

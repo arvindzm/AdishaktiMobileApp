@@ -13,7 +13,7 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
   static const _maroon = Color(0xFF6B0F1A);
-  static const _gold = Color(0xFFD4AF37);
+  static const _gold = Color(0xFFC9A24A);
 
   late final AnimationController _intro =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 2800));
@@ -183,7 +183,7 @@ class _SoftSparklesPainter extends CustomPainter {
       final dy = math.sin(t * 2 * math.pi + phase) * 6;
       final p = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height * 0.75 + dy);
       final r = 1.0 + rnd.nextDouble() * 1.8;
-      canvas.drawCircle(p, r, Paint()..color = const Color(0xFFD4AF37).withValues(alpha: (0.25 + rnd.nextDouble() * 0.35) * alpha));
+      canvas.drawCircle(p, r, Paint()..color = const Color(0xFFC9A24A).withValues(alpha: (0.25 + rnd.nextDouble() * 0.35) * alpha));
     }
   }
 
@@ -232,7 +232,7 @@ class _LightSkylinePainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2
-        ..color = const Color(0xFFD4AF37).withValues(alpha: 0.5),
+        ..color = const Color(0xFFC9A24A).withValues(alpha: 0.5),
     );
   }
 

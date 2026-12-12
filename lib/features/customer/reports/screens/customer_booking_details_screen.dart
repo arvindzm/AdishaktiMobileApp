@@ -310,22 +310,22 @@ class _CustomerBookingDetailsScreenState extends State<CustomerBookingDetailsScr
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: DataTable(
-                    headingRowColor: WidgetStateProperty.all(const Color(0xFF380808)),
+                    headingRowColor: WidgetStateProperty.all(const Color(0xFF3A0A10)),
                     headingTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                     dataTextStyle: const TextStyle(fontSize: 12.5, color: AppColors.text, fontWeight: FontWeight.w600),
                     columnSpacing: 18,
                     columns: const [
-                      DataColumn(label: Text('#', style: TextStyle(color: Color(0xFFFFD700)))),
+                      DataColumn(label: Text('#', style: TextStyle(color: Color(0xFFC9A24A)))),
                       DataColumn(label: Text('Customer Info')),
                       DataColumn(label: Text('Associate Info')),
                       DataColumn(label: Text('Plot Info')),
-                      DataColumn(label: Text('Booking No.', style: TextStyle(color: Color(0xFFFFD700)))),
+                      DataColumn(label: Text('Booking No.', style: TextStyle(color: Color(0xFFC9A24A)))),
                       DataColumn(label: Text('Booking Amount')),
                       DataColumn(label: Text('Paid Amount')),
                       DataColumn(label: Text('Plan')),
                       DataColumn(label: Text('Total EMI')),
                       DataColumn(label: Text('Due Amount')),
-                      DataColumn(label: Text('Action', style: TextStyle(color: Color(0xFFFFD700)))),
+                      DataColumn(label: Text('Action', style: TextStyle(color: Color(0xFFC9A24A)))),
                     ],
                     rows: _bookingRecords.map((r) {
                       return DataRow(
@@ -363,10 +363,10 @@ class _CustomerBookingDetailsScreenState extends State<CustomerBookingDetailsScr
                           ),
                           DataCell(Text(r.bookingNo, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
                           DataCell(Text(r.bookingAmount, style: const TextStyle(fontWeight: FontWeight.bold))),
-                          DataCell(Text(r.paidAmount, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green))),
+                          DataCell(Text(r.paidAmount, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2F7D52)))),
                           DataCell(Text(r.plan)),
                           DataCell(Text(r.totalEmi)),
-                          DataCell(Text(r.dueAmount, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red))),
+                          DataCell(Text(r.dueAmount, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB4232C)))),
                           DataCell(
                             IconButton(
                               icon: const Icon(Icons.download_rounded, color: AppColors.maroon, size: 20),

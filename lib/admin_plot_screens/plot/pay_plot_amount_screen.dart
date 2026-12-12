@@ -180,7 +180,7 @@ class _PayPlotAmountScreenState extends State<PayPlotAmountScreen> {
                   ActionChip(
                     label: Text('Full balance ${BkUi.rs(b.balanceAmount)}'),
                     onPressed: () => setState(() => _amount.text = b.balanceAmount.toStringAsFixed(0)),
-                    backgroundColor: const Color(0xFFFFFCF5),
+                    backgroundColor: const Color(0xFFFDFAF5),
                     side: BorderSide(color: BkUi.gold.withValues(alpha: 0.6)),
                     labelStyle: const TextStyle(fontWeight: FontWeight.w800, color: BkUi.goldDark, fontSize: 12),
                   ),

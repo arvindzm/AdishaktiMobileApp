@@ -108,11 +108,22 @@ class _DashboardStatCardState extends State<DashboardStatCard> with TickerProvid
     return (n, m.group(2) ?? '', decimals);
   }
 
+  /// Keep every card in the brand family: gold, wine-maroon or deep burgundy.
+  static List<Color> _brand(List<Color> c) {
+    if (c.isEmpty) return const [Color(0xFF8B1A2B), Color(0xFF6B0F1A), Color(0xFF3A0A10)];
+    final h = HSLColor.fromColor(c.first);
+    if (h.hue >= 25 && h.hue <= 60 && h.saturation > 0.3) return const [Color(0xFFC9A24A), Color(0xFF9C7A2E), Color(0xFF5A3A10)];
+    if (h.hue <= 15 || h.hue >= 330) return const [Color(0xFF8B1A2B), Color(0xFF6B0F1A), Color(0xFF3A0A10)];
+    return const [Color(0xFF5A1420), Color(0xFF3A0A10), Color(0xFF2A060A)];
+  }
+
+  Color get _accent => const Color(0xFFF3E3B5);
+
   bool get _growthUp => !widget.growth.trim().startsWith('-');
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.gradientColors;
+    final c = _brand(widget.gradientColors);
     final base = c.isNotEmpty ? c.first : const Color(0xFF6B0F1A);
 
     return LayoutBuilder(builder: (context, box) {
@@ -179,7 +190,7 @@ class _DashboardStatCardState extends State<DashboardStatCard> with TickerProvid
                           Positioned(
                             left: -30,
                             bottom: -50,
-                            child: _orb(120, widget.accentColor.withValues(alpha: 0.16)),
+                            child: _orb(120, _accent.withValues(alpha: 0.16)),
                           ),
                           Positioned(
                             left: 0,
@@ -312,11 +323,11 @@ class _DashboardStatCardState extends State<DashboardStatCard> with TickerProvid
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-                      size: 12, color: up ? const Color(0xFF86EFAC) : const Color(0xFFFCA5A5)),
+                      size: 12, color: up ? const Color(0xFFA8D5B8) : const Color(0xFFF0B4B4)),
                   const SizedBox(width: 3),
                   Text(widget.growth,
                       style: TextStyle(
-                        color: up ? const Color(0xFF86EFAC) : const Color(0xFFFCA5A5),
+                        color: up ? const Color(0xFFA8D5B8) : const Color(0xFFF0B4B4),
                         fontSize: 10,
                         fontWeight: FontWeight.w900,
                       )),
@@ -392,7 +403,7 @@ class _DashboardStatCardState extends State<DashboardStatCard> with TickerProvid
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(color: widget.accentColor, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: _accent, shape: BoxShape.circle),
           ),
           const SizedBox(width: 5),
           Expanded(

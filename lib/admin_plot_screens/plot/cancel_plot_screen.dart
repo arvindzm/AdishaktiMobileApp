@@ -213,7 +213,7 @@ class _CancelPlotScreenState extends State<CancelPlotScreen> {
                   BkUi.kv('Deduction', '− ${BkUi.rs(double.tryParse(_deduction.text) ?? 0)}', color: BkUi.red),
                   BkUi.kv('Refund to Customer', BkUi.rs(double.tryParse(_refund.text) ?? 0), color: BkUi.green, bold: true),
                 ],
-                color: const Color(0xFF8A5A14)),
+                color: const Color(0xFF8A6420)),
           BkUi.section(
               Icons.edit_note_rounded,
               'Reason for Cancellation',

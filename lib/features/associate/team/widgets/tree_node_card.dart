@@ -32,7 +32,7 @@ class _TreeNodeCardState extends State<TreeNodeCard> {
           decoration: BoxDecoration(
             gradient: widget.isRoot
                 ? const LinearGradient(
-                    colors: [Color(0xFF380808), Color(0xFF781C1C)],
+                    colors: [Color(0xFF3A0A10), Color(0xFF6B0F1A)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   )
@@ -41,7 +41,7 @@ class _TreeNodeCardState extends State<TreeNodeCard> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: widget.isRoot
-                  ? const Color(0xFFFFD700)
+                  ? const Color(0xFFC9A24A)
                   : AppColors.maroon.withValues(alpha: 0.2),
               width: widget.isRoot ? 1.8 : 1.2,
             ),
@@ -89,7 +89,7 @@ class _TreeNodeCardState extends State<TreeNodeCard> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: widget.isRoot ? const Color(0xFFFFD700) : AppColors.maroon,
+                                color: widget.isRoot ? const Color(0xFFC9A24A) : AppColors.maroon,
                               ),
                             ),
                           ],
@@ -101,7 +101,7 @@ class _TreeNodeCardState extends State<TreeNodeCard> {
                       decoration: BoxDecoration(
                         color: widget.isRoot
                             ? Colors.black.withValues(alpha: 0.3)
-                            : (widget.node.status == 'Active' ? Colors.green.withValues(alpha: 0.12) : Colors.orange.withValues(alpha: 0.12)),
+                            : (widget.node.status == 'Active' ? const Color(0xFF2F7D52).withValues(alpha: 0.12) : const Color(0xFFB7832F).withValues(alpha: 0.12)),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -109,7 +109,7 @@ class _TreeNodeCardState extends State<TreeNodeCard> {
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: widget.isRoot ? Colors.white : (widget.node.status == 'Active' ? Colors.green : Colors.orange),
+                          color: widget.isRoot ? Colors.white : (widget.node.status == 'Active' ? const Color(0xFF2F7D52) : const Color(0xFFB7832F)),
                         ),
                       ),
                     ),

@@ -34,6 +34,7 @@ class AttendanceDay {
   String status; // from backend (Present / Half-Day / Absent / Leave …) or '' -> derived
   String inPhotoId = '', outPhotoId = ''; // selfie file ids → GET my-attendance/photo/{id}
   String inAddress = '', outAddress = '';
+  String leaveInfo = ''; // "Paid Leave • Approved • reason" when an approved leave covers this day
   Map? raw; // the server record (for the "Server data" button)
   AttendanceDay(this.date,
       {this.checkIn, this.checkOut, this.inPhoto = '', this.outPhoto = '', this.inLat, this.inLng, this.outLat, this.outLng, this.status = ''});
@@ -533,6 +534,27 @@ class EmployeeAttendanceService {
     }
   }
 
+  /// Approved leaves (GET my-leaves) are shown on the calendar as Leave.
+  static Future<void> applyLeaves(Map<String, AttendanceDay> days, int year, int month) async {
+    try {
+      final o = HrmsApi.obj(await HrmsApi.get(HrmsEndpoints.myLeaves, {'year': year}));
+      final leaves = HrmsApi.list(o['leaves'] ?? o['applications'] ?? o['leaveApplications'] ?? o['items'] ?? o).map(HrLeave.fromJson);
+      for (final l in leaves) {
+        if (!l.status.toLowerCase().contains('approv')) continue;
+        for (var d = DateTime(l.from.year, l.from.month, l.from.day); !d.isAfter(DateTime(l.to.year, l.to.month, l.to.day)); d = d.add(const Duration(days: 1))) {
+          if (d.year != year || d.month != month) continue;
+          final k = _ymd(d);
+          final r = days[k] ?? AttendanceDay(d);
+          r.leaveInfo = '${l.leaveType}${l.days == 1 && l.from == l.to ? '' : ' (${_ymd(l.from)} to ${_ymd(l.to)})'}${l.reason.isEmpty ? '' : '\nReason: ${l.reason}'}${l.remarks.isEmpty ? '' : '\nRemarks: ${l.remarks}'}';
+          if (r.checkIn == null) r.status = 'Leave';
+          days[k] = r;
+        }
+      }
+    } catch (_) {
+      // leaves not reachable → calendar shows attendance only
+    }
+  }
+
   /// Day mark rules (used when backend does not send a status)
   static DayMark mark(DateTime day, AttendanceDay? r) {
     final today = DateTime.now();
@@ -605,6 +627,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
     setState(() => _loading = true);
     try {
       final d = await EmployeeAttendanceService.month(_view.year, _view.month);
+      if (!EmployeeAttendanceService.lastWasLocal) await EmployeeAttendanceService.applyLeaves(d, _view.year, _view.month);
       if (!mounted) return;
       setState(() {
         _days = d;
@@ -668,13 +691,16 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
 
       final ok = await _confirmSheet(checkIn: checkIn, bytes: bytes, pos: pos, locError: locError);
       if (ok != true) return;
+      // place name (e.g. "Lucknow, Uttar Pradesh, India") for locationAddress
+      var place = '';
+      if (pos != null) place = await HrmsApi.placeName(pos.latitude, pos.longitude);
       final msg = await EmployeeAttendanceService.punch(
         checkIn: checkIn,
         photo: photo,
         lat: pos?.latitude,
         lng: pos?.longitude,
         accuracy: pos?.accuracy,
-        address: pos == null ? '' : '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}',
+        address: pos == null ? '' : (place.isNotEmpty ? place : '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}'),
       );
       if (!mounted) return;
       BkUi.toast(context, msg);
@@ -908,10 +934,10 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
         row(Icons.gps_fixed_rounded, 'Accuracy', gpsOk ? '${_gps!.accuracy.toStringAsFixed(0)} m' : '—'),
         const SizedBox(height: 4),
         Row(children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: gpsOk ? const Color(0xFF14B8A6) : BkUi.red)),
+          Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: gpsOk ? const Color(0xFF3F5E78) : BkUi.red)),
           const SizedBox(width: 6),
           Text(gpsOk ? 'Auto GPS Location Active' : 'GPS is off – turn on location and tap Refresh',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: gpsOk ? const Color(0xFF0F766E) : BkUi.red)),
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: gpsOk ? const Color(0xFF3F5E78) : BkUi.red)),
         ]),
       ]),
     );
@@ -982,7 +1008,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
     final checkedIn = r?.checkIn != null;
     final checkedOut = r?.checkOut != null;
     final status = !checkedIn ? 'Not punched in' : (checkedOut ? 'Day completed' : 'Working now');
-    final statusColor = !checkedIn ? const Color(0xFFFCA5A5) : (checkedOut ? BkUi.goldLight : const Color(0xFF86EFAC));
+    final statusColor = !checkedIn ? const Color(0xFFF0B4B4) : (checkedOut ? BkUi.goldLight : const Color(0xFFA8D5B8));
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1036,7 +1062,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
             alignment: Alignment.center,
             decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(16)),
             child: const Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.verified_rounded, color: Color(0xFF86EFAC)),
+              Icon(Icons.verified_rounded, color: Color(0xFFA8D5B8)),
               SizedBox(width: 8),
               Text("Today's attendance is complete", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
             ]),
@@ -1046,7 +1072,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
             height: 58,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: checkedIn ? const Color(0xFFFECACA) : _gold,
+                backgroundColor: checkedIn ? const Color(0xFFF1C9C9) : _gold,
                 foregroundColor: _deep,
                 elevation: 0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1133,13 +1159,13 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
   Widget _localBanner() => Container(
     margin: const EdgeInsets.only(top: 12),
     padding: const EdgeInsets.all(10),
-    decoration: BoxDecoration(color: const Color(0xFFFFF7E6), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFF5D08A))),
+    decoration: BoxDecoration(color: const Color(0xFFFBF3E4), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFF3E3B5))),
     child: const Row(children: [
-      Icon(Icons.info_outline_rounded, color: Color(0xFFB45309), size: 20),
+      Icon(Icons.info_outline_rounded, color: Color(0xFFB7832F), size: 20),
       SizedBox(width: 8),
       Expanded(
         child: Text('Attendance API is not available on the server yet – punches are being saved on this device.',
-            style: TextStyle(fontSize: 11.5, color: Color(0xFF92400E), fontWeight: FontWeight.w700)),
+            style: TextStyle(fontSize: 11.5, color: Color(0xFF8A6420), fontWeight: FontWeight.w700)),
       ),
     ]),
   );
@@ -1213,7 +1239,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
           tile('HALF-DAY', '$half', BkUi.blue, Icons.contrast_rounded),
           tile('ABSENT', '$absent', BkUi.red, Icons.cancel_rounded),
           tile('WORK HOURS', '${worked.inHours}h', _maroon, Icons.timelapse_rounded),
-          tile('LEAVES', '${_leaveCount()}', const Color(0xFF7C3AED), Icons.beach_access_rounded),
+          tile('LEAVES', '${_leaveCount()}', const Color(0xFF7A4A7E), Icons.beach_access_rounded),
         ],
       ),
     );
@@ -1268,7 +1294,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
           _legend('L', 'Late', BkUi.goldDark),
           _legend('H', 'Half-Day', BkUi.blue),
           _legend('A', 'Absent', BkUi.red),
-          _legend('LV', 'Leave', const Color(0xFF7C3AED)),
+          _legend('LV', 'Leave', const Color(0xFF7A4A7E)),
           _legend('WO', 'Week Off', BkUi.slate),
         ]),
         const SizedBox(height: 12),
@@ -1311,7 +1337,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
     DayMark.late => ('L', BkUi.goldDark),
     DayMark.halfDay => ('H', BkUi.blue),
     DayMark.absent => ('A', BkUi.red),
-    DayMark.leave => ('LV', const Color(0xFF7C3AED)),
+    DayMark.leave => ('LV', const Color(0xFF7A4A7E)),
     DayMark.weekOff => ('WO', BkUi.slate),
     DayMark.holiday => ('HL', BkUi.blue),
     _ => null,
@@ -1363,7 +1389,24 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
               if (st != null) BkUi.pill(_markName(m), st.$2),
             ]),
             const SizedBox(height: 12),
-            if (r?.checkIn == null)
+            if ((r?.leaveInfo ?? '').isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFFF6EEF4), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF7A4A7E).withValues(alpha: 0.3))),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.event_available_rounded, color: Color(0xFF7A4A7E), size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Approved Leave', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF7A4A7E))),
+                      const SizedBox(height: 2),
+                      Text(r!.leaveInfo, style: const TextStyle(fontSize: 12.5, color: BkUi.ink, fontWeight: FontWeight.w600, height: 1.35)),
+                    ]),
+                  ),
+                ]),
+              ),
+            if (r?.checkIn == null && (r?.leaveInfo ?? '').isEmpty)
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
@@ -1467,15 +1510,25 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
         Icon(Icons.location_on_rounded, size: 13, color: lat != null && lng != null || address.isNotEmpty ? BkUi.green : BkUi.slate),
         const SizedBox(width: 3),
         Flexible(
-          child: Text(
-              address.isNotEmpty ? address : (lat != null && lng != null ? '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}' : 'No location'),
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 10.5, color: BkUi.slate, fontWeight: FontWeight.w700)),
+          child: (address.isEmpty || HrmsApi.isCoords(address)) && lat != null && lng != null
+              ? FutureBuilder<String>(
+                  future: HrmsApi.placeName(lat, lng),
+                  builder: (c, snap) => Text(
+                      (snap.data ?? '').isNotEmpty ? snap.data! : (snap.connectionState == ConnectionState.done ? '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}' : 'Finding place…'),
+                      textAlign: TextAlign.center,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10.5, color: BkUi.slate, fontWeight: FontWeight.w700)),
+                )
+              : Text(
+                  address.isNotEmpty ? address : (lat != null && lng != null ? '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}' : 'No location'),
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10.5, color: BkUi.slate, fontWeight: FontWeight.w700)),
         ),
       ]),
-      if (lat != null && lng != null && address.isNotEmpty)
+      if (lat != null && lng != null)
         Text('${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}', style: const TextStyle(fontSize: 9.5, color: BkUi.slate)),
     ]),
   );

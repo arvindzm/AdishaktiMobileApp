@@ -22,7 +22,7 @@ class _LiveCameraDialog extends StatefulWidget {
 }
 
 class _LiveCameraDialogState extends State<_LiveCameraDialog> {
-  static const _maroon = Color(0xFF7A1F2B);
+  static const _maroon = Color(0xFF8B1A2B);
   CameraController? _ctrl;
   String _error = '';
   bool _capturing = false;
@@ -99,7 +99,7 @@ class _LiveCameraDialogState extends State<_LiveCameraDialog> {
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: Container(
-                color: const Color(0xFF1E3A8A),
+                color: const Color(0xFF34506A),
                 height: 320,
                 alignment: Alignment.center,
                 child: _error.isNotEmpty
@@ -121,7 +121,7 @@ class _LiveCameraDialogState extends State<_LiveCameraDialog> {
               height: 50,
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFDB2777),
+                  backgroundColor: const Color(0xFF7A4A7E),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),

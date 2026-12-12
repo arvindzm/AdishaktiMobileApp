@@ -321,11 +321,11 @@ class _ReportShellState extends State<ReportShell> {
               ]),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-            child: Text(
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 0, 14, 14),
+            child: const Text(
               'Direct printer / PDF needs the "printing" package (pubspec). For now: copy to Excel and print, or take a screenshot.',
-              style: TextStyle(fontSize: 11, color: Colors.orange.shade900, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 11, color: const Color(0xFF7A5418), fontWeight: FontWeight.w600),
             ),
           ),
         ]),
@@ -549,13 +549,13 @@ class _ReportShellState extends State<ReportShell> {
     margin: const EdgeInsets.only(top: 10),
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
-        color: const Color(0xFFFFF7E6), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFF5D08A))),
+        color: const Color(0xFFFBF3E4), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFF3E3B5))),
     child: const Row(children: [
-      Icon(Icons.info_outline_rounded, color: Color(0xFFB45309), size: 20),
+      Icon(Icons.info_outline_rounded, color: Color(0xFFB7832F), size: 20),
       SizedBox(width: 8),
       Expanded(
         child: Text('Demo data – this report\'s backend API is not ready yet. Real data will show automatically once the API is live.',
-            style: TextStyle(fontSize: 11.8, color: Color(0xFF92400E), fontWeight: FontWeight.w700)),
+            style: TextStyle(fontSize: 11.8, color: Color(0xFF8A6420), fontWeight: FontWeight.w700)),
       ),
     ]),
   );
@@ -681,13 +681,13 @@ class _ReportShellState extends State<ReportShell> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
               decoration:
-              BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14), border: Border.all(color: BkUi.line)),
+              BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(14), border: Border.all(color: BkUi.line)),
               child: Row(children: [
                 Icon(x.icon, size: 19, color: BkUi.goldDark),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(v == null ? 'dd/mm/yyyy' : BkUi.uiDate(v),
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: v == null ? const Color(0xFF94A3B8) : BkUi.ink)),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: v == null ? const Color(0xFFB8ABA5) : BkUi.ink)),
                 ),
                 if (v != null)
                   InkWell(onTap: () => setState(() => _f.remove(x.key)), child: const Icon(Icons.close_rounded, size: 18, color: BkUi.slate)),
@@ -719,9 +719,9 @@ class _ReportShellState extends State<ReportShell> {
   // ── MetricStrip ──
   static const _kpiStyle = [
     (Icons.receipt_long_rounded, Color(0xFF6B0F1A)),
-    (Icons.trending_up_rounded, Color(0xFF1D4ED8)),
-    (Icons.remove_circle_outline_rounded, Color(0xFFB45309)),
-    (Icons.payments_rounded, Color(0xFF15803D)),
+    (Icons.trending_up_rounded, Color(0xFF3F5E78)),
+    (Icons.remove_circle_outline_rounded, Color(0xFFB7832F)),
+    (Icons.payments_rounded, Color(0xFF2F7D52)),
   ];
 
   Widget _metrics() {
@@ -1253,7 +1253,7 @@ class _ReportShellState extends State<ReportShell> {
   }
 
   Widget _pageBtn(IconData icon, VoidCallback? onTap) => Material(
-    color: onTap == null ? const Color(0xFFF1F5F9) : BkUi.maroon,
+    color: onTap == null ? const Color(0xFFF6F0E8) : BkUi.maroon,
     borderRadius: BorderRadius.circular(10),
     child: InkWell(
       borderRadius: BorderRadius.circular(10),

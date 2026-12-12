@@ -91,28 +91,30 @@ class _HrmsEmployeesScreenState extends State<HrmsEmployeesScreen> {
   );
 
   Widget _card(HrEmployee e) => Container(
-    margin: const EdgeInsets.only(bottom: 8),
+    margin: const EdgeInsets.only(bottom: 10),
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: const Color(0xFFFAFBFD), borderRadius: BorderRadius.circular(12), border: Border.all(color: Hr.line)),
+    decoration: Hr.itemDeco(),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      HrPersonHead(e.name, e.code, sub: e.type, size: 46, trailing: Hr.statusPill(e.status)),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: Hr.bg, borderRadius: BorderRadius.circular(12)),
+        child: Column(children: [
+          Hr.meta(Icons.apartment_outlined, '${e.department.isEmpty ? '—' : e.department}${e.designation.isEmpty ? '' : '  •  ${e.designation}'}'),
+          const SizedBox(height: 5),
+          Hr.meta(Icons.location_on_outlined, e.site.isEmpty ? '—' : e.site),
+          if (e.userId.isNotEmpty) ...[const SizedBox(height: 5), Hr.meta(Icons.person_outline_rounded, 'Login: ${e.userId}', color: Hr.blue)],
+          if (e.phone.isNotEmpty) ...[const SizedBox(height: 5), Hr.meta(Icons.call_outlined, e.phone)],
+        ]),
+      ),
+      const SizedBox(height: 10),
       Row(children: [
-        Text(e.code, style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, fontWeight: FontWeight.w700, color: Hr.ink)),
+        hrAct(e.docs > 0 ? 'Docs (${e.docs})' : 'Upload', Icons.upload_rounded, Hr.goldDark, () => _upload(e)),
         const Spacer(),
-        Hr.statusPill(e.status),
-      ]),
-      const SizedBox(height: 6),
-      Text(e.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Hr.ink)),
-      Text(e.type, style: const TextStyle(fontSize: 11, color: Hr.blue, fontWeight: FontWeight.w700)),
-      if (e.userId.isNotEmpty) Text('User: ${e.userId}', style: const TextStyle(fontSize: 10.5, fontFamily: 'monospace', color: Hr.teal)),
-      const SizedBox(height: 6),
-      Text('${e.department.isEmpty ? '—' : e.department} / ${e.site.isEmpty ? '—' : e.site}', style: const TextStyle(fontSize: 11.5, color: Hr.slate, fontWeight: FontWeight.w600)),
-      const Divider(height: 16),
-      Row(children: [
-        TextButton.icon(onPressed: () => _upload(e), icon: const Icon(Icons.upload_rounded, size: 16), label: Text(e.docs > 0 ? 'Upload (${e.docs})' : 'Upload')),
-        const Spacer(),
-        IconButton(tooltip: 'View', onPressed: () => _view(e), icon: const Icon(Icons.visibility_outlined, size: 19, color: Hr.blue)),
-        IconButton(tooltip: 'Edit', onPressed: () => _edit(e), icon: const Icon(Icons.edit_outlined, size: 19, color: Hr.blue)),
-        IconButton(tooltip: 'Delete', onPressed: () => _delete(e), icon: const Icon(Icons.delete_outline_rounded, size: 19, color: Hr.red)),
+        hrAct('View', Icons.visibility_outlined, Hr.blue, () => _view(e)),
+        hrAct('Edit', Icons.edit_outlined, Hr.maroon, () => _edit(e)),
+        hrAct('', Icons.delete_outline_rounded, Hr.red, () => _delete(e)),
       ]),
     ]),
   );
@@ -341,11 +343,11 @@ class _HrmsDepartmentsScreenState extends State<HrmsDepartmentsScreen> {
       onRefresh: _load,
       children: [
         HrStatGrid([
-          HrStat('Departments', '${_depts.length}', '', Icons.corporate_fare_rounded, color: Hr.slate),
-          HrStat('Total Staff', '${_emps.length}', '', Icons.groups_outlined, color: Hr.slate),
-          HrStat('Active', '${_emps.where((e) => e.active).length}', '', Icons.person_add_alt_outlined, color: Hr.green),
-          HrStat('On Leave', '${_emps.where(_onLeave).length}', '', Icons.event_busy_outlined, color: Hr.amber),
-          HrStat('Inactive', '${_emps.where((e) => e.status.toLowerCase() == 'inactive').length}', '', Icons.person_off_outlined, color: Hr.red),
+          HrStat('Departments', '${_depts.length}', '', Icons.corporate_fare_rounded, tone: Hr.slate),
+          HrStat('Total Staff', '${_emps.length}', '', Icons.groups_outlined, tone: Hr.slate),
+          HrStat('Active', '${_emps.where((e) => e.active).length}', '', Icons.person_add_alt_outlined, tone: Hr.green),
+          HrStat('On Leave', '${_emps.where(_onLeave).length}', '', Icons.event_busy_outlined, tone: Hr.amber),
+          HrStat('Inactive', '${_emps.where((e) => e.status.toLowerCase() == 'inactive').length}', '', Icons.person_off_outlined, tone: Hr.red),
         ]),
         const SizedBox(height: 12),
         HrSection(
@@ -360,11 +362,18 @@ class _HrmsDepartmentsScreenState extends State<HrmsDepartmentsScreen> {
             for (final d in shown)
               Container(
                 margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: Hr.line)),
+                decoration: Hr.itemDeco(),
                 child: Theme(
                   data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                   child: ExpansionTile(
-                    leading: const Icon(Icons.business_rounded, color: Hr.purple),
+                    leading: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(gradient: Hr.heroGradient, borderRadius: BorderRadius.circular(12), border: Border.all(color: Hr.gold.withValues(alpha: 0.6))),
+                      child: const Icon(Icons.apartment_rounded, color: Hr.goldLight, size: 20),
+                    ),
+                    iconColor: Hr.maroon,
+                    collapsedIconColor: Hr.maroon,
                     title: Text(d.name, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: Hr.ink)),
                     subtitle: Padding(
                       padding: const EdgeInsets.only(top: 6),

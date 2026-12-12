@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import '../../../shared/widgets/premium_page_header.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../accounts_payout/screens/advance_payment_list_screen.dart';
 import '../accounts_payout/screens/payout_ledger_screen.dart';
@@ -43,7 +44,7 @@ class AssociateModuleScreen extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: const BoxDecoration(
-              color: Color(0xFFF1F5F9),
+              color: Color(0xFFF6F0E8),
               shape: BoxShape.circle,
             ),
             child: IconButton(
@@ -74,32 +75,7 @@ class AssociateModuleScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header category tag
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppColors.cream,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.gold),
-                ),
-                child: Text(
-                  'Associate Portal > $cleanCategory',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.maroon,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                cleanTitle,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.maroon,
-                ),
-              ),
+              PremiumPageHeader(title: cleanTitle, subtitle: 'Associate Portal  •  $cleanCategory', tag: 'ASSOCIATE PORTAL', icon: Icons.dashboard_customize_rounded),
               const SizedBox(height: 16),
 
               // Render corresponding screen view

@@ -148,7 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.red),
+      SnackBar(content: Text(msg), backgroundColor: const Color(0xFFB4232C)),
     );
   }
 
@@ -392,7 +392,7 @@ class _LoginScreenState extends State<LoginScreen> {
           }
 
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(message), backgroundColor: Colors.red),
+            SnackBar(content: Text(message), backgroundColor: const Color(0xFFB4232C)),
           );
         }
       } catch (e) {
@@ -400,7 +400,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Something went wrong. Please try again.'),
-            backgroundColor: Colors.red,
+            backgroundColor: Color(0xFFB4232C),
           ),
         );
       } finally {
@@ -419,7 +419,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Customer login requires a valid Customer ID (e.g. AJIC49363). Email login is not permitted.'),
-            backgroundColor: Colors.red,
+            backgroundColor: Color(0xFFB4232C),
           ),
         );
         return;
@@ -431,7 +431,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Customer login requires a valid Customer ID (e.g. AJIC49363). Mobile number login is not permitted.'),
-            backgroundColor: Colors.red,
+            backgroundColor: Color(0xFFB4232C),
           ),
         );
         return;
@@ -443,7 +443,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Invalid Customer ID. Please enter your generated Customer ID (e.g. AJIC49363).'),
-            backgroundColor: Colors.red,
+            backgroundColor: Color(0xFFB4232C),
           ),
         );
         return;
@@ -522,7 +522,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Your customer account is currently inactive. Please contact support.'),
-                backgroundColor: Colors.red,
+                backgroundColor: Color(0xFFB4232C),
               ),
             );
             return;
@@ -564,21 +564,21 @@ class _LoginScreenState extends State<LoginScreen> {
           }
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
+          SnackBar(content: Text(errorMsg), backgroundColor: const Color(0xFFB4232C)),
         );
       }
     }
   }
 
   // ═══════════════════════ UI ═══════════════════════
-  static const _gold = Color(0xFFD4AF37);
+  static const _gold = Color(0xFFC9A24A);
   static const _maroon = AppColors.maroon;
 
   InputDecoration _fieldDeco(String hint, IconData icon, {Widget? suffix}) => InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w600),
+    hintStyle: const TextStyle(color: Color(0xFFB8ABA5), fontWeight: FontWeight.w600),
     filled: true,
-    fillColor: const Color(0xFFF3F4F6),
+    fillColor: const Color(0xFFF6F0E8),
     contentPadding: const EdgeInsets.symmetric(vertical: 13, horizontal: 10),
     prefixIcon: Padding(
       padding: const EdgeInsets.all(8),
@@ -591,9 +591,9 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
     prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 46),
     suffixIcon: suffix,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5)),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFECE3D8), width: 1.5)),
     enabledBorder:
-    OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5)),
+    OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFECE3D8), width: 1.5)),
     focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _gold, width: 1.6)),
   );
 
@@ -628,9 +628,9 @@ class _LoginScreenState extends State<LoginScreen> {
       Container(
         width: w * 0.86,
         height: h,
-        color: const Color(0xFF1A0505),
+        color: const Color(0xFF2A060A),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-          for (var i = 0; i < 2; i++) Container(width: w * 0.14, height: w * 0.14, color: const Color(0xFFE9C46A).withValues(alpha: 0.85)),
+          for (var i = 0; i < 2; i++) Container(width: w * 0.14, height: w * 0.14, color: const Color(0xFFE9C98A).withValues(alpha: 0.85)),
         ]),
       ),
     ]),
@@ -666,7 +666,7 @@ class _LoginScreenState extends State<LoginScreen> {
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF240404), Color(0xFF3A0A0A), Color(0xFF4A1010), Color(0xFF1A0303)],
+                colors: [Color(0xFF2A060A), Color(0xFF3A0A0A), Color(0xFF4A1010), Color(0xFF2A060A)],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
               ),
@@ -730,13 +730,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             Text(
                               admin ? 'Sign in with your administrator credentials' : 'Sign in to continue to your Adi Shakti account',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF7D6E6A), fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 16),
                             TextField(
                               controller: _userController,
                               textInputAction: TextInputAction.next,
-                              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Color(0xFF1F2937)),
+                              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Color(0xFF2B1D1F)),
                               decoration: _fieldDeco(
                                   admin ? 'Admin User ID' : 'Login ID', admin ? Icons.admin_panel_settings_outlined : Icons.person_outline_rounded),
                             ),
@@ -745,13 +745,13 @@ class _LoginScreenState extends State<LoginScreen> {
                               controller: _passwordController,
                               obscureText: _obscurePassword,
                               onSubmitted: (_) => _isLoading ? null : _login(),
-                              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Color(0xFF1F2937)),
+                              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Color(0xFF2B1D1F)),
                               decoration: _fieldDeco(
                                 'Password',
                                 Icons.lock_outline_rounded,
                                 suffix: IconButton(
                                   icon: Icon(_obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                                      color: const Color(0xFF64748B), size: 21),
+                                      color: const Color(0xFF7D6E6A), size: 21),
                                   onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                                 ),
                               ),
@@ -786,20 +786,20 @@ class _LoginScreenState extends State<LoginScreen> {
                                 onPressed: _isLoading ? null : _login,
                                 icon: _isLoading
                                     ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                    : const Icon(Icons.lock_open_rounded, color: Color(0xFFFFD700), size: 21),
+                                    : const Icon(Icons.lock_open_rounded, color: Color(0xFFC9A24A), size: 21),
                                 label: Text(admin ? 'Login as Admin' : 'Login',
                                     style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, letterSpacing: 0.3)),
                               ),
                             ),
                             const SizedBox(height: 12),
-                            Row(children: [
-                              const Expanded(child: Divider(color: Color(0xFFE5E7EB), thickness: 1)),
-                              const Padding(
+                            const Row(children: [
+                              Expanded(child: Divider(color: Color(0xFFECE3D8), thickness: 1)),
+                              Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 12),
                                 child: Text('OR',
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF64748B), letterSpacing: 1)),
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF7D6E6A), letterSpacing: 1)),
                               ),
-                              const Expanded(child: Divider(color: Color(0xFFE5E7EB), thickness: 1)),
+                              Expanded(child: Divider(color: Color(0xFFECE3D8), thickness: 1)),
                             ]),
                             const SizedBox(height: 12),
                             SizedBox(
@@ -807,7 +807,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: OutlinedButton.icon(
                                 style: OutlinedButton.styleFrom(
                                   side: BorderSide(color: _gold.withValues(alpha: 0.9), width: 1.3),
-                                  backgroundColor: const Color(0xFFFFFCF5),
+                                  backgroundColor: const Color(0xFFFDFAF5),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                                 ),
                                 onPressed: () {
@@ -860,7 +860,7 @@ class _RoofPainter extends CustomPainter {
       ..lineTo(size.width / 2, 0)
       ..lineTo(size.width, size.height)
       ..close();
-    canvas.drawPath(p, Paint()..color = const Color(0xFF150404));
+    canvas.drawPath(p, Paint()..color = const Color(0xFF2A060A));
   }
 
   @override
@@ -876,7 +876,7 @@ class _HillPainter extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(p, Paint()..color = const Color(0xFF120303));
+    canvas.drawPath(p, Paint()..color = const Color(0xFF2A060A));
     final line = Path()
       ..moveTo(0, size.height * 0.55)
       ..quadraticBezierTo(size.width / 2, -size.height * 0.2, size.width, size.height * 0.55);
@@ -885,7 +885,7 @@ class _HillPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4
-        ..color = const Color(0xFFD4AF37).withValues(alpha: 0.6),
+        ..color = const Color(0xFFC9A24A).withValues(alpha: 0.6),
     );
   }
 

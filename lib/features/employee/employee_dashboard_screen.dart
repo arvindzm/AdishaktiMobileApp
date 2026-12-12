@@ -106,6 +106,7 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
     try {
       final n = DateTime.now();
       final m = await EmployeeAttendanceService.month(n.year, n.month);
+      if (!EmployeeAttendanceService.lastWasLocal) await EmployeeAttendanceService.applyLeaves(m, n.year, n.month);
       final k = '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
       final count = <DayMark, int>{};
       for (var d = 1; d <= n.day; d++) {
@@ -189,7 +190,7 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
               const SizedBox(width: 6),
               tile('Absent', c(DayMark.absent), BkUi.red),
               const SizedBox(width: 6),
-              tile('Leave', c(DayMark.leave), const Color(0xFF7C3AED)),
+              tile('Leave', c(DayMark.leave), const Color(0xFF7A4A7E)),
             ]),
           ]),
         ),
@@ -313,14 +314,14 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
     // Associates
     if (_hasGroup('Associate') || _hasGroup('Team')) {
       jobs.add(AssociateService.fetchLevelAssociates().then((a) {
-        stats.add(_Stat('Associates', '${a.length}', Icons.groups_rounded, const Color(0xFF7C3AED),
+        stats.add(_Stat('Associates', '${a.length}', Icons.groups_rounded, const Color(0xFF7A4A7E),
             _pathOf('/admin/associate/level-associate-list') ?? _pathOf('/admin/associate/direct-associate-list')));
       }).catchError((_) {}));
     }
     // Customers
     if (_hasGroup('Customer')) {
       jobs.add(CustomerService.fetchCustomers().then((c) {
-        stats.add(_Stat('Customers', '${c.length}', Icons.people_alt_rounded, const Color(0xFF0891B2), _pathOf('/admin/customers')));
+        stats.add(_Stat('Customers', '${c.length}', Icons.people_alt_rounded, const Color(0xFF3F5E78), _pathOf('/admin/customers')));
       }).catchError((_) {}));
     }
 
@@ -405,62 +406,72 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
     }
     final code = (_me?.empCode ?? '').isNotEmpty ? _me!.empCode : _id;
     final dept = (_me?.userType ?? '').trim();
+    final h = DateTime.now().hour;
+    final greet = h < 12 ? 'Good morning' : (h < 17 ? 'Good afternoon' : 'Good evening');
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       decoration: BoxDecoration(
         gradient: const LinearGradient(colors: [Color(0xFF8B1A2B), _maroon, _deep], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [BoxShadow(color: _maroon.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 8))],
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _gold.withValues(alpha: 0.35)),
+        boxShadow: [BoxShadow(color: _maroon.withValues(alpha: 0.28), blurRadius: 18, offset: const Offset(0, 8))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-              color: _gold.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(20), border: Border.all(color: _gold.withValues(alpha: 0.45))),
-          child: Text('OFFICE USER PORTAL  •  ${code.toUpperCase()}',
-              style: const TextStyle(color: BkUi.goldLight, fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 0.8)),
-        ),
-        const SizedBox(height: 12),
         Row(children: [
           Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _gold, width: 2.5), color: Colors.white),
-            clipBehavior: Clip.antiAlias,
-            child: avatar,
+            width: 56,
+            height: 56,
+            padding: const EdgeInsets.all(2),
+            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFFF3E3B5), _gold, Color(0xFF9C7A2E)])),
+            child: Container(decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white), clipBehavior: Clip.antiAlias, child: avatar),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Welcome back,', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12, fontWeight: FontWeight.w600)),
-              Text('$_name!', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, height: 1.15)),
+              Text('$greet,', style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12, fontWeight: FontWeight.w700)),
+              Text(_name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900, height: 1.15)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 4, children: [
+                _heroChip(Icons.badge_outlined, code.isEmpty ? 'EMPLOYEE' : code.toUpperCase()),
+                _heroChip(Icons.apartment_rounded, dept.isEmpty ? 'Office Staff' : dept),
+              ]),
             ]),
           ),
+          Material(
+            color: Colors.white.withValues(alpha: 0.10),
+            shape: const CircleBorder(),
+            child: IconButton(
+              tooltip: 'Sync access',
+              onPressed: _syncing ? null : _sync,
+              icon: _syncing
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFF3E3B5)))
+                  : const Icon(Icons.sync_rounded, color: Color(0xFFF3E3B5)),
+            ),
+          ),
         ]),
-        const SizedBox(height: 10),
-        Text.rich(
-          TextSpan(children: [
-            const TextSpan(text: 'Department: '),
-            TextSpan(text: dept.isEmpty ? 'Office Staff' : dept, style: const TextStyle(color: BkUi.goldLight, fontWeight: FontWeight.w900)),
-            const TextSpan(text: '. Your workspace shows only the modules and tools authorized by the System Administrator.'),
-          ]),
-          style: TextStyle(color: Colors.white.withValues(alpha: 0.82), fontSize: 12, fontWeight: FontWeight.w600, height: 1.4),
-        ),
         const SizedBox(height: 14),
         Row(children: [
-          _bannerBtn(_syncing ? 'Syncing…' : 'Sync Access', Icons.sync_rounded, _syncing ? null : _sync, outline: true),
+          _bannerBtn('My Attendance', Icons.fingerprint_rounded, () => context.go('/employee/attendance')),
           const SizedBox(width: 8),
-          _bannerBtn('Attendance', Icons.fingerprint_rounded, () => context.go('/employee/attendance')),
-          const SizedBox(width: 8),
-          _bannerBtn('Leaves', Icons.beach_access_rounded, () => context.go('/employee/leaves')),
+          _bannerBtn('My Leaves', Icons.event_available_rounded, () => context.go('/employee/leaves')),
         ]),
       ]),
     );
   }
 
+  Widget _heroChip(IconData i, String t) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(color: _gold.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(20), border: Border.all(color: _gold.withValues(alpha: 0.4))),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(i, size: 12, color: const Color(0xFFF3E3B5)),
+      const SizedBox(width: 4),
+      Text(t, style: const TextStyle(color: Color(0xFFF3E3B5), fontSize: 10.5, fontWeight: FontWeight.w800)),
+    ]),
+  );
+
   Widget _bannerBtn(String t, IconData i, VoidCallback? onTap, {bool outline = false}) => Expanded(
     child: Material(
-      color: outline ? Colors.white.withValues(alpha: 0.10) : _gold,
+      color: outline ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFF3E3B5),
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -481,51 +492,44 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
     ),
   );
 
-  // ── 4 info cards ──
+  // ── Profile strip (4 facts in one card) ──
   Widget _infoGrid() {
-    final code = (_me?.empCode ?? '').isNotEmpty ? _me!.empCode : _id;
     final jd = DateTime.tryParse(_me?.joiningDate ?? '');
     final join = jd == null ? ((_me?.joiningDate ?? '').isEmpty ? '—' : _me!.joiningDate) : BkUi.uiDate(jd.toLocal());
-    Widget card(String k, String v, String sub, IconData i, Color c) => Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [BoxShadow(color: Color(0x10000000), blurRadius: 10, offset: Offset(0, 4))],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Row(children: [
-          Expanded(child: Text(k, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9.5, letterSpacing: 0.6, fontWeight: FontWeight.w900, color: BkUi.slate))),
-          Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(color: c.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-            child: Icon(i, size: 14, color: c),
-          ),
-        ]),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(v, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: BkUi.ink)),
+    final desig = (_me?.userType ?? '').trim();
+    Widget fact(IconData i, String k, String v) => Expanded(
+      child: Row(children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(color: BkUi.cream, shape: BoxShape.circle, border: Border.all(color: _gold.withValues(alpha: 0.35))),
+          child: Icon(i, size: 16, color: _maroon),
         ),
-        Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: BkUi.slate, fontWeight: FontWeight.w600)),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(k, style: const TextStyle(fontSize: 9.5, letterSpacing: 0.6, fontWeight: FontWeight.w900, color: BkUi.slate)),
+            const SizedBox(height: 2),
+            Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: BkUi.ink)),
+          ]),
+        ),
       ]),
     );
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 1.75,
-        children: [
-          card('EMPLOYEE CODE', code.isEmpty ? '—' : code.toUpperCase(), 'System Login ID', Icons.badge_rounded, _maroon),
-          card('DEPARTMENT', (_me?.userType ?? '').isEmpty ? '—' : _me!.userType, 'Assigned Designation', Icons.work_rounded, BkUi.blue),
-          card('JOINING DATE', join, 'Service Record', Icons.event_available_rounded, BkUi.green),
-          card('ACTIVE PERMISSIONS', '$_allowedActions Granted', 'Admin Controlled Access', Icons.verified_user_rounded, BkUi.goldDark),
-        ],
-      ),
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BkUi.card(),
+      child: Column(children: [
+        Row(children: [
+          fact(Icons.work_outline_rounded, 'DESIGNATION', desig.isEmpty ? '—' : desig),
+          fact(Icons.event_available_outlined, 'JOINED ON', join),
+        ]),
+        const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Divider(height: 1, color: BkUi.line)),
+        Row(children: [
+          fact(Icons.verified_user_outlined, 'PERMISSIONS', '$_allowedActions granted'),
+          fact(Icons.apps_rounded, 'MODULES', '$_moduleCount authorized'),
+        ]),
+      ]),
     );
   }
 
@@ -540,40 +544,81 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
 
     final done = a?.checkOut != null;
     final inn = a?.checkIn != null;
-    final color = !inn ? BkUi.red : (done ? BkUi.green : BkUi.blue);
-    final label = !inn ? 'Not checked in today' : (done ? 'Day completed' : 'Checked in – working');
-    return InkWell(
-      borderRadius: BorderRadius.circular(18),
-      onTap: () => context.go('/employee/attendance'),
+    final color = !inn ? BkUi.red : (done ? BkUi.green : BkUi.goldDark);
+    final label = !inn ? 'Not punched in' : (done ? 'Day completed' : 'Working now');
+    String worked() {
+      if (a?.checkIn == null) return '0h 00m';
+      final d = a!.worked;
+      return '${d.inHours}h ${(d.inMinutes % 60).toString().padLeft(2, '0')}m';
+    }
+
+    Widget time(String k, String v, IconData i) => Expanded(
       child: Container(
-        margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BkUi.card().copyWith(border: Border(left: BorderSide(color: color, width: 4))),
-        child: Row(children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
-            child: Icon(inn ? Icons.how_to_reg_rounded : Icons.photo_camera_front_rounded, color: color),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text("Today's Attendance", style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: BkUi.ink)),
-              const SizedBox(height: 2),
-              Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: color)),
-              const SizedBox(height: 2),
-              Text('In ${hm(a?.checkIn)}   •   Out ${hm(a?.checkOut)}', style: const TextStyle(fontSize: 11.5, color: BkUi.slate, fontWeight: FontWeight.w700)),
-            ]),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: done ? BkUi.cream : _maroon, borderRadius: BorderRadius.circular(12)),
-            child: Text(!inn ? 'Check-In' : (done ? 'View' : 'Check-Out'),
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: done ? _maroon : Colors.white)),
-          ),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+        decoration: BoxDecoration(color: BkUi.cream, borderRadius: BorderRadius.circular(14), border: Border.all(color: BkUi.line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(i, size: 13, color: _maroon),
+            const SizedBox(width: 4),
+            Text(k, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.5, color: BkUi.slate)),
+          ]),
+          const SizedBox(height: 4),
+          Text(v, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: BkUi.ink)),
         ]),
       ),
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BkUi.card(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.fingerprint_rounded, color: _maroon, size: 20),
+          const SizedBox(width: 8),
+          const Expanded(child: Text("Today's Attendance", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: BkUi.ink))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(20), border: Border.all(color: color.withValues(alpha: 0.3))),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+              const SizedBox(width: 5),
+              Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: color)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          time('PUNCH IN', hm(a?.checkIn), Icons.login_rounded),
+          const SizedBox(width: 8),
+          time('PUNCH OUT', hm(a?.checkOut), Icons.logout_rounded),
+          const SizedBox(width: 8),
+          time('WORKED', worked(), Icons.timelapse_rounded),
+        ]),
+        const SizedBox(height: 12),
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => context.go('/employee/attendance'),
+            child: Ink(
+              height: 46,
+              decoration: BoxDecoration(
+                gradient: done ? null : const LinearGradient(colors: [Color(0xFF8B1A2B), _maroon, _deep]),
+                color: done ? BkUi.cream : null,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: done ? _gold.withValues(alpha: 0.5) : _maroon),
+              ),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(!inn ? Icons.photo_camera_front_rounded : (done ? Icons.calendar_month_rounded : Icons.logout_rounded), size: 18, color: done ? _maroon : const Color(0xFFF3E3B5)),
+                const SizedBox(width: 8),
+                Text(!inn ? 'Punch In with Selfie' : (done ? 'View My Attendance' : 'Punch Out'),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: done ? _maroon : Colors.white)),
+              ]),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 
@@ -670,7 +715,7 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
               decoration:
-              BoxDecoration(color: const Color(0xFFFBF5F2), borderRadius: BorderRadius.circular(12), border: Border.all(color: BkUi.line)),
+              BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(12), border: Border.all(color: BkUi.line)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(i.icon, size: 16, color: _maroon),
                 const SizedBox(width: 6),

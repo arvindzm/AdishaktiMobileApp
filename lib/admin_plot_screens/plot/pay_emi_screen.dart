@@ -219,7 +219,7 @@ class _PayEmiScreenState extends State<PayEmiScreen> {
               else ...[
                   const SizedBox(height: 14),
                   Row(children: [
-                    Text('Installments', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: BkUi.ink)),
+                    const Text('Installments', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: BkUi.ink)),
                     const Spacer(),
                     BkUi.pill('$paid / ${_emis.length} paid', BkUi.green, icon: Icons.check_circle_rounded),
                   ]),
@@ -229,7 +229,7 @@ class _PayEmiScreenState extends State<PayEmiScreen> {
                     child: LinearProgressIndicator(
                       value: _emis.isEmpty ? 0 : paid / _emis.length,
                       minHeight: 7,
-                      backgroundColor: const Color(0xFFF1F5F9),
+                      backgroundColor: const Color(0xFFF6F0E8),
                       valueColor: const AlwaysStoppedAnimation(BkUi.green),
                     ),
                   ),

@@ -171,7 +171,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                     (item.password != null && item.password!.isNotEmpty) ? item.password! : 'Not Available',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: (item.password != null && item.password!.isNotEmpty) ? const Color(0xFFC2410C) : AppColors.text,
+                      color: (item.password != null && item.password!.isNotEmpty) ? const Color(0xFFB7832F) : AppColors.text,
                     ),
                   ),
                   subtitle: const Text('Backend credentials for account access'),
@@ -198,7 +198,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -359,7 +359,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
       suffixIcon: suffix,
       isDense: true,
       filled: true,
-      fillColor: const Color(0xFFFBF8F4),
+      fillColor: const Color(0xFFFAF6F0),
       contentPadding: const EdgeInsets.symmetric(vertical: 14),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -463,7 +463,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
               : Padding(
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
                   child: Column(children: [
-                    Container(height: 1, color: const Color(0xFFF1EAE4)),
+                    Container(height: 1, color: const Color(0xFFECE3D8)),
                     const SizedBox(height: 14),
                     Row(children: [
                       Expanded(child: field(_loginIdCtrl, 'Customer ID', Icons.badge_outlined)),
@@ -533,7 +533,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
     Widget bar(double w, double h) => Container(
           width: w,
           height: h,
-          decoration: BoxDecoration(color: const Color(0xFFF1EAE4), borderRadius: BorderRadius.circular(8)),
+          decoration: BoxDecoration(color: const Color(0xFFECE3D8), borderRadius: BorderRadius.circular(8)),
         );
     return Column(
       children: List.generate(
@@ -544,10 +544,10 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFF1EAE4)),
+            border: Border.all(color: const Color(0xFFECE3D8)),
           ),
           child: Row(children: [
-            Container(width: 48, height: 48, decoration: const BoxDecoration(color: Color(0xFFF1EAE4), shape: BoxShape.circle)),
+            Container(width: 48, height: 48, decoration: const BoxDecoration(color: Color(0xFFECE3D8), shape: BoxShape.circle)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -568,7 +568,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBF8F4),
+        color: const Color(0xFFFAF6F0),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _clGold.withValues(alpha: 0.18)),
       ),
@@ -593,8 +593,8 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
     final s = item.status.toLowerCase();
     final inactive = s == 'inactive' || s == 'cancelled';
     final sc = inactive
-        ? const Color(0xFFDC2626)
-        : (s == 'pending' ? const Color(0xFFD97706) : const Color(0xFF16A34A));
+        ? const Color(0xFFB4232C)
+        : (s == 'pending' ? const Color(0xFFB7832F) : const Color(0xFF2F7D52));
     final name = item.fullName.trim().isEmpty ? 'Customer' : item.fullName.trim();
     final initials = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2).map((p) => p[0].toUpperCase()).join();
     final hasPassword = item.password != null && item.password!.trim().isNotEmpty;
@@ -620,7 +620,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                   padding: const EdgeInsets.all(2),
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: SweepGradient(colors: [_clGold, _clGoldLight, _clGold, Color(0xFF8B6914), _clGold]),
+                    gradient: SweepGradient(colors: [_clGold, _clGoldLight, _clGold, Color(0xFF9C7A2E), _clGold]),
                   ),
                   child: Container(
                     width: 46,
@@ -628,7 +628,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: [Color(0xFFFFF9EE), Color(0xFFF6E7C8)]),
+                      gradient: LinearGradient(colors: [Color(0xFFFFFCF7), Color(0xFFF6E7C8)]),
                     ),
                     child: Text(initials.isEmpty ? 'C' : initials,
                         style: const TextStyle(color: _clMaroon, fontSize: 16, fontWeight: FontWeight.w900)),
@@ -702,14 +702,14 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                 const SizedBox(width: 5),
                 if (hasPassword) ...[
                   Text(item.password!,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFC2410C))),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFB7832F))),
                   const SizedBox(width: 4),
                   InkWell(
                     onTap: () {
                       Clipboard.setData(ClipboardData(text: item.password!));
                       _showSnackBar('Password copied to clipboard!');
                     },
-                    child: const Icon(Icons.copy_rounded, size: 14, color: Color(0xFFC2410C)),
+                    child: const Icon(Icons.copy_rounded, size: 14, color: Color(0xFFB7832F)),
                   ),
                 ] else
                   const Text('Password hidden', style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _clSlate)),
@@ -728,9 +728,9 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                         height: 32,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: const Color(0xFF16A34A).withValues(alpha: 0.10),
+                          color: const Color(0xFF2F7D52).withValues(alpha: 0.10),
                         ),
-                        child: const Icon(Icons.call_rounded, size: 16, color: Color(0xFF16A34A)),
+                        child: const Icon(Icons.call_rounded, size: 16, color: Color(0xFF2F7D52)),
                       ),
                     ),
                   ),
@@ -774,7 +774,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
               height: 40,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: onTap == null ? const Color(0xFFF1EAE4) : Colors.white,
+                color: onTap == null ? const Color(0xFFECE3D8) : Colors.white,
                 border: Border.all(color: _clGold.withValues(alpha: 0.35)),
               ),
               child: Icon(icon, color: onTap == null ? _clSlate : _clMaroon, size: 20),
@@ -921,8 +921,8 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
 }
 
 const _clMaroon = Color(0xFF6B0F1A);
-const _clDeep = Color(0xFF380808);
-const _clGold = Color(0xFFD4AF37);
-const _clGoldLight = Color(0xFFFFE08A);
-const _clInk = Color(0xFF1E293B);
-const _clSlate = Color(0xFF64748B);
+const _clDeep = Color(0xFF3A0A10);
+const _clGold = Color(0xFFC9A24A);
+const _clGoldLight = Color(0xFFF3E3B5);
+const _clInk = Color(0xFF2B1D1F);
+const _clSlate = Color(0xFF7D6E6A);

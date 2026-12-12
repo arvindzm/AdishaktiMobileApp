@@ -74,7 +74,7 @@ class _TrialBalanceScreenState extends State<TrialBalanceScreen> {
             for (var i = 0; i < list.length; i++) _card(i + 1, list[i]),
             AcUi.totals([
               ('Gross Comm.', BkUi.rs(gross), Colors.white),
-              ('TDS + Admin', '-${BkUi.rs(ded)}', const Color(0xFFFCA5A5)),
+              ('TDS + Admin', '-${BkUi.rs(ded)}', const Color(0xFFF0B4B4)),
               ('Net Payout', BkUi.rs(net), BkUi.goldLight),
             ]),
           ],

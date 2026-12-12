@@ -299,9 +299,9 @@ class _ReceiptPage extends StatelessWidget {
   final String address;
 
   static const _maroon = Color(0xFF7A1C2B);
-  static const _gold = Color(0xFFC9A227);
-  static const _label = Color(0xFF3B4556);
-  static const _value = Color(0xFF111827);
+  static const _gold = Color(0xFFC9A24A);
+  static const _label = Color(0xFF2B1D1F);
+  static const _value = Color(0xFF2B1D1F);
 
   static String _rs(double v) => 'Rs. ${BkUi.rs(v).replaceAll('₹', '').trim()}';
   static String _or(String v) => v.trim().isEmpty ? '—' : v.trim();
@@ -426,20 +426,20 @@ class _ReceiptPage extends StatelessWidget {
       const SizedBox(height: 4),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        decoration: BoxDecoration(color: const Color(0xFFF7F9FC), border: Border.all(color: _gold, width: 1.2)),
+        decoration: BoxDecoration(color: const Color(0xFFFAF6F0), border: Border.all(color: _gold, width: 1.2)),
         child: Text('Amount Received (In Words): ${amountInWords(r.amount)}',
             style: const TextStyle(fontSize: 8.4, fontWeight: FontWeight.w800, color: _value)),
       ),
       const SizedBox(height: 34),
       Row(children: [
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(width: 138, height: 1, color: Colors.blueGrey.shade300),
+          Container(width: 138, height: 1, color: const Color(0xFFB8ABA5)),
           const SizedBox(height: 4),
           const Text('Customer Signature', style: TextStyle(fontSize: 7.8, fontWeight: FontWeight.w800, color: _value)),
         ]),
         const Spacer(),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Container(width: 138, height: 1, color: Colors.blueGrey.shade300),
+          Container(width: 138, height: 1, color: const Color(0xFFB8ABA5)),
           const SizedBox(height: 4),
           const Text('Authorized Signatory & Stamp', style: TextStyle(fontSize: 7.8, fontWeight: FontWeight.w800, color: _value)),
         ]),

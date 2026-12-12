@@ -25,7 +25,7 @@ class _PlotStatusScreenState extends State<PlotStatusScreen> {
     if (l.isEmpty || l == 'available') return BkUi.green;
     if (l.contains('book')) return BkUi.blue;
     if (l.contains('hold')) return BkUi.goldDark;
-    if (l.contains('regist')) return const Color(0xFF7C3AED);
+    if (l.contains('regist')) return const Color(0xFF7A4A7E);
     return BkUi.slate;
   }
 
@@ -197,4 +197,4 @@ class _PlotStatusScreenState extends State<PlotStatusScreen> {
       ),
     );
   }
-}
+}

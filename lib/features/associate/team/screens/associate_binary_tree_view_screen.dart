@@ -85,16 +85,16 @@ class _AssociateBinaryTreeViewScreenState extends State<AssociateBinaryTreeViewS
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.blue.withValues(alpha: 0.1),
+                            color: const Color(0xFF3F5E78).withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
+                            border: Border.all(color: const Color(0xFF3F5E78).withValues(alpha: 0.3)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('LEFT LEG VOLUME', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.blue)),
+                              const Text('LEFT LEG VOLUME', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF3F5E78))),
                               const SizedBox(height: 2),
-                              Text(_binaryTreeRoot.leftBV, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.blue)),
+                              Text(_binaryTreeRoot.leftBV, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF3F5E78))),
                             ],
                           ),
                         ),
@@ -104,16 +104,16 @@ class _AssociateBinaryTreeViewScreenState extends State<AssociateBinaryTreeViewS
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.green.withValues(alpha: 0.1),
+                            color: const Color(0xFF2F7D52).withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
+                            border: Border.all(color: const Color(0xFF2F7D52).withValues(alpha: 0.3)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('RIGHT LEG VOLUME', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.green)),
+                              const Text('RIGHT LEG VOLUME', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF2F7D52))),
                               const SizedBox(height: 2),
-                              Text(_binaryTreeRoot.rightBV, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.green)),
+                              Text(_binaryTreeRoot.rightBV, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2F7D52))),
                             ],
                           ),
                         ),

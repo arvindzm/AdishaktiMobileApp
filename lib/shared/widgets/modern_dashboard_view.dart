@@ -65,7 +65,7 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
                   width: 8,
                   height: 8,
                   decoration: const BoxDecoration(
-                    color: Colors.red,
+                    color: Color(0xFFB4232C),
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -101,7 +101,7 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
                   width: 10,
                   height: 10,
                   decoration: BoxDecoration(
-                    color: Colors.green,
+                    color: const Color(0xFF2F7D52),
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 1.8),
                   ),
@@ -209,7 +209,7 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
                       growth: '+12%',
                       icon: Icons.home_rounded,
                       iconColor: AppColors.maroon,
-                      iconBg: const Color(0xFFFFEAD2),
+                      iconBg: const Color(0xFFF3E3B5),
                       cardBg: const Color(0xFFFFF8EE),
                       onTap: () => context.go('/admin/plots'),
                     ),
@@ -218,9 +218,9 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
                       title: 'Total Clients',
                       growth: '+8%',
                       icon: Icons.people_rounded,
-                      iconColor: const Color(0xFF3B82F6),
-                      iconBg: const Color(0xFFDBEAFE),
-                      cardBg: const Color(0xFFF5F3FF),
+                      iconColor: const Color(0xFF3F5E78),
+                      iconBg: const Color(0xFFE6ECF2),
+                      cardBg: const Color(0xFFFBF3E4),
                       onTap: () => context.go('/admin/customers'),
                     ),
                     _metricCard(
@@ -228,9 +228,9 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
                       title: 'Total Bookings',
                       growth: '+18%',
                       icon: Icons.article_rounded,
-                      iconColor: const Color(0xFF059669),
-                      iconBg: const Color(0xFFD1FAE5),
-                      cardBg: const Color(0xFFECFDF5),
+                      iconColor: const Color(0xFF2F7D52),
+                      iconBg: const Color(0xFFE6F2EA),
+                      cardBg: const Color(0xFFE6F2EA),
                       onTap: () => context.go('/module/Reports'),
                     ),
                     _metricCard(
@@ -238,9 +238,9 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
                       title: 'Total Revenue',
                       growth: '+22%',
                       icon: Icons.currency_rupee,
-                      iconColor: const Color(0xFF047857),
-                      iconBg: const Color(0xFFDCFCE7),
-                      cardBg: const Color(0xFFF0FDF4),
+                      iconColor: const Color(0xFF2F7D52),
+                      iconBg: const Color(0xFFE6F2EA),
+                      cardBg: const Color(0xFFEEF6F0),
                       onTap: () => context.go('/module/Accounts'),
                     ),
                   ],
@@ -362,7 +362,7 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
                               [
                                 _LegendItem('Available', '60', const Color(0xFFC9A24A)),
                                 _LegendItem('Sold', '35', AppColors.maroon),
-                                _LegendItem('Booked', '15', const Color(0xFFE87932)),
+                                _LegendItem('Booked', '15', const Color(0xFFB7832F)),
                                 _LegendItem('Under Review', '10', Colors.grey),
                               ],
                             ),
@@ -376,8 +376,8 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
                               [
                                 _LegendItem('Walk-in', '80', const Color(0xFFC9A24A)),
                                 _LegendItem('Online', '50', AppColors.maroon),
-                                _LegendItem('Reference', '30', const Color(0xFF3B82F6)),
-                                _LegendItem('Other', '20', const Color(0xFF8B5CF6)),
+                                _LegendItem('Reference', '30', const Color(0xFF3F5E78)),
+                                _LegendItem('Other', '20', const Color(0xFF7A4A7E)),
                               ],
                             ),
                           ),
@@ -392,7 +392,7 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
                             [
                               _LegendItem('Available', '60', const Color(0xFFC9A24A)),
                               _LegendItem('Sold', '35', AppColors.maroon),
-                              _LegendItem('Booked', '15', const Color(0xFFE87932)),
+                              _LegendItem('Booked', '15', const Color(0xFFB7832F)),
                               _LegendItem('Under Review', '10', Colors.grey),
                             ],
                           ),
@@ -404,8 +404,8 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
                             [
                               _LegendItem('Walk-in', '80', const Color(0xFFC9A24A)),
                               _LegendItem('Online', '50', AppColors.maroon),
-                              _LegendItem('Reference', '30', const Color(0xFF3B82F6)),
-                              _LegendItem('Other', '20', const Color(0xFF8B5CF6)),
+                              _LegendItem('Reference', '30', const Color(0xFF3F5E78)),
+                              _LegendItem('Other', '20', const Color(0xFF7A4A7E)),
                             ],
                           ),
                         ],
@@ -507,19 +507,19 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.north_east_rounded, color: Colors.green, size: 12),
+                      const Icon(Icons.north_east_rounded, color: Color(0xFF2F7D52), size: 12),
                       const SizedBox(width: 2),
                       Text(
                         growth,
                         style: const TextStyle(
-                          color: Colors.green,
+                          color: Color(0xFF2F7D52),
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                     ],
                   ),
-                  const Icon(Icons.bar_chart_rounded, color: Colors.green, size: 14),
+                  const Icon(Icons.bar_chart_rounded, color: Color(0xFF2F7D52), size: 14),
                 ],
               ),
             ],
@@ -645,8 +645,8 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
               children: [
                 _barItem('50', 'Residential', 70, AppColors.maroon),
                 _barItem('30', 'Commercial', 45, const Color(0xFFC9A24A)),
-                _barItem('25', 'Plots', 38, const Color(0xFF3B82F6)),
-                _barItem('15', 'Others', 24, const Color(0xFF8B5CF6)),
+                _barItem('25', 'Plots', 38, const Color(0xFF3F5E78)),
+                _barItem('15', 'Others', 24, const Color(0xFF7A4A7E)),
               ],
             ),
           ],
@@ -697,18 +697,18 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
             const SizedBox(height: 14),
             Row(
               children: [
-                const Icon(Icons.analytics_rounded, color: Colors.green, size: 36),
+                const Icon(Icons.analytics_rounded, color: Color(0xFF2F7D52), size: 36),
                 const SizedBox(width: 10),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.north_east, color: Colors.green, size: 16),
+                        const Icon(Icons.north_east, color: Color(0xFF2F7D52), size: 16),
                         const SizedBox(width: 4),
                         const Text(
                           '+22%',
-                          style: TextStyle(color: Colors.green, fontWeight: FontWeight.w900, fontSize: 16),
+                          style: TextStyle(color: Color(0xFF2F7D52), fontWeight: FontWeight.w900, fontSize: 16),
                         ),
                         const SizedBox(width: 4),
                         Text('This Month', style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
@@ -722,14 +722,14 @@ class _ModernDashboardViewState extends State<ModernDashboardView> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFDCFCE7),
+                color: const Color(0xFFE6F2EA),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Total Revenue:', style: TextStyle(fontSize: 12, color: Color(0xFF15803D), fontWeight: FontWeight.w600)),
-                  Text('₹ 2,40,000', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF15803D))),
+                  Text('Total Revenue:', style: TextStyle(fontSize: 12, color: Color(0xFF2F7D52), fontWeight: FontWeight.w600)),
+                  Text('₹ 2,40,000', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF2F7D52))),
                 ],
               ),
             ),

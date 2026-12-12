@@ -42,7 +42,7 @@ class _AssociateChangePasswordScreenState extends State<AssociateChangePasswordS
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('New password and confirm password do not match.'),
-          backgroundColor: Colors.red,
+          backgroundColor: Color(0xFFB4232C),
         ),
       );
       return;
@@ -52,7 +52,7 @@ class _AssociateChangePasswordScreenState extends State<AssociateChangePasswordS
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('New password cannot be identical to your current password.'),
-          backgroundColor: Colors.red,
+          backgroundColor: Color(0xFFB4232C),
         ),
       );
       return;
@@ -81,7 +81,7 @@ class _AssociateChangePasswordScreenState extends State<AssociateChangePasswordS
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isSuccess ? Colors.green : Colors.red,
+        backgroundColor: isSuccess ? const Color(0xFF2F7D52) : const Color(0xFFB4232C),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../shared/presentation/notifications_screen.dart' show NotificationStore;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -272,7 +273,7 @@ class _EmployeeLeavesScreenState extends State<EmployeeLeavesScreen> {
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-                  decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14), border: Border.all(color: BkUi.line)),
+                  decoration: BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(14), border: Border.all(color: BkUi.line)),
                   child: Row(children: [
                     const Icon(Icons.event_rounded, size: 18, color: BkUi.goldDark),
                     const SizedBox(width: 8),
@@ -349,11 +350,11 @@ class _EmployeeLeavesScreenState extends State<EmployeeLeavesScreen> {
                   Container(
                     margin: const EdgeInsets.only(top: 12),
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFCA5A5))),
+                    decoration: BoxDecoration(color: const Color(0xFFFBEFEF), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFF0B4B4))),
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const Icon(Icons.error_outline_rounded, color: BkUi.red, size: 18),
                       const SizedBox(width: 8),
-                      Expanded(child: SelectableText(error, style: const TextStyle(color: Color(0xFF991B1B), fontWeight: FontWeight.w700, fontSize: 12.5))),
+                      Expanded(child: SelectableText(error, style: const TextStyle(color: Color(0xFF8E1B22), fontWeight: FontWeight.w700, fontSize: 12.5))),
                     ]),
                   ),
                 const SizedBox(height: 16),
@@ -412,6 +413,7 @@ class _EmployeeLeavesScreenState extends State<EmployeeLeavesScreen> {
     if (ok != true) return;
     try {
       final m = await EmployeeLeaveService.cancel(l);
+      NotificationStore.load(force: true);
       if (!mounted) return;
       BkUi.toast(context, m);
       _load();
@@ -447,13 +449,13 @@ class _EmployeeLeavesScreenState extends State<EmployeeLeavesScreen> {
               Container(
                 margin: const EdgeInsets.only(top: 12),
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: const Color(0xFFFFF7E6), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFF5D08A))),
+                decoration: BoxDecoration(color: const Color(0xFFFBF3E4), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFF3E3B5))),
                 child: const Row(children: [
-                  Icon(Icons.info_outline_rounded, color: Color(0xFFB45309), size: 20),
+                  Icon(Icons.info_outline_rounded, color: Color(0xFFB7832F), size: 20),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text('Leave API is not available on the server yet – requests are being saved on this device.',
-                        style: TextStyle(fontSize: 11.5, color: Color(0xFF92400E), fontWeight: FontWeight.w700)),
+                        style: TextStyle(fontSize: 11.5, color: Color(0xFF8A6420), fontWeight: FontWeight.w700)),
                   ),
                 ]),
               ),

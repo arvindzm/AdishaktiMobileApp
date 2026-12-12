@@ -67,7 +67,7 @@ class _PayoutRequestScreenState extends State<PayoutRequestScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Requested amount exceeds available balance (₹ ${_walletBalance.toStringAsFixed(2)}).'),
-          backgroundColor: Colors.red,
+          backgroundColor: const Color(0xFFB4232C),
         ),
       );
       return;
@@ -99,7 +99,7 @@ class _PayoutRequestScreenState extends State<PayoutRequestScreen> {
         title: Row(
           children: [
             Icon(isSuccess ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-                color: isSuccess ? Colors.green : Colors.red, size: 28),
+                color: isSuccess ? const Color(0xFF2F7D52) : const Color(0xFFB4232C), size: 28),
             const SizedBox(width: 10),
             Text(isSuccess ? 'Request Submitted' : 'Request Failed'),
           ],
@@ -144,7 +144,7 @@ class _PayoutRequestScreenState extends State<PayoutRequestScreen> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF380808), Color(0xFF781C1C), Color(0xFFB45309)],
+                  colors: [Color(0xFF3A0A10), Color(0xFF6B0F1A), Color(0xFFB7832F)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -189,7 +189,7 @@ class _PayoutRequestScreenState extends State<PayoutRequestScreen> {
                         const SizedBox(height: 2),
                         Text(
                           'Session: $_loginId • $_associateName',
-                          style: const TextStyle(color: Color(0xFFFFD700), fontSize: 11.5, fontWeight: FontWeight.bold),
+                          style: const TextStyle(color: Color(0xFFC9A24A), fontSize: 11.5, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -341,7 +341,7 @@ class _PayoutRequestScreenState extends State<PayoutRequestScreen> {
             style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 13,
-              color: isGreen ? Colors.green : AppColors.text,
+              color: isGreen ? const Color(0xFF2F7D52) : AppColors.text,
             ),
           ),
         ],

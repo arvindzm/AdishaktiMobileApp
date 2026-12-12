@@ -1,4 +1,5 @@
 // HRMS: Leaves, Holidays, Overtime
+import '../../shared/presentation/notifications_screen.dart' show NotificationStore;
 import 'package:material_ui/material_ui.dart';
 
 import 'hrms_api.dart';
@@ -7,7 +8,9 @@ import 'hrms_widgets.dart';
 
 // ═════════════════════════ LEAVES ═════════════════════════
 class HrmsLeavesScreen extends StatefulWidget {
-  const HrmsLeavesScreen({super.key});
+  const HrmsLeavesScreen({super.key, this.focusId = ''});
+  /// leave id opened from a notification: shown first and highlighted
+  final String focusId;
   @override
   State<HrmsLeavesScreen> createState() => _HrmsLeavesScreenState();
 }
@@ -35,7 +38,14 @@ class _HrmsLeavesScreenState extends State<HrmsLeavesScreen> {
       if (!mounted) return;
       setState(() {
         _emps = r[0].items.cast();
-        _leaves = r[1].items.cast<HrLeave>()..sort((a, b) => (b.appliedOn ?? b.from).compareTo(a.appliedOn ?? a.from));
+        _leaves = r[1].items.cast<HrLeave>()
+          ..sort((a, b) {
+            if (widget.focusId.isNotEmpty) {
+              if (a.id == widget.focusId) return -1;
+              if (b.id == widget.focusId) return 1;
+            }
+            return (b.appliedOn ?? b.from).compareTo(a.appliedOn ?? a.from);
+          });
         _bal = r[2].items.cast();
         _types = r[3].items.cast();
         _demo = r.any((x) => x.demo);
@@ -64,9 +74,9 @@ class _HrmsLeavesScreenState extends State<HrmsLeavesScreen> {
     onRefresh: _load,
     children: [
       HrStatGrid([
-        HrStat('Pending Applications', '${_leaves.where((l) => l.status.toLowerCase() == 'pending').length}', '', Icons.schedule_rounded, color: Hr.slate),
-        HrStat('Approved Leaves', '${_leaves.where((l) => l.status.toLowerCase() == 'approved').length}', '', Icons.check_circle_outline, color: Hr.green),
-        HrStat('Leave Types', '${_types.length}', '', Icons.tune_rounded, color: Hr.blue),
+        HrStat('Pending Applications', '${_leaves.where((l) => l.status.toLowerCase() == 'pending').length}', '', Icons.schedule_rounded, tone: Hr.slate),
+        HrStat('Approved Leaves', '${_leaves.where((l) => l.status.toLowerCase() == 'approved').length}', '', Icons.check_circle_outline, tone: Hr.green),
+        HrStat('Leave Types', '${_types.length}', '', Icons.tune_rounded, tone: Hr.blue),
       ]),
       const SizedBox(height: 12),
       Container(
@@ -166,36 +176,51 @@ class _HrmsLeavesScreenState extends State<HrmsLeavesScreen> {
 
   Widget _leaveCard(HrLeave l) {
     final st = l.status.toLowerCase();
+    final focus = widget.focusId.isNotEmpty && l.id == widget.focusId;
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
-      decoration: Hr.card(),
+      decoration: focus ? Hr.card().copyWith(border: Border.all(color: Hr.gold, width: 2)) : Hr.card(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Text.rich(TextSpan(children: [
-              TextSpan(text: l.employeeName, style: const TextStyle(fontWeight: FontWeight.w900, color: Hr.ink)),
-              TextSpan(text: '  (${l.employeeCode})', style: const TextStyle(fontSize: 11, color: Hr.blue)),
-            ])),
-          ),
-          Hr.statusPill(l.status),
-        ]),
-        if (l.department.isNotEmpty) Text(l.department, style: const TextStyle(fontSize: 11, color: Hr.slate)),
-        const SizedBox(height: 6),
-        hrKv('Type / Balance', '${l.leaveType}  (Bal: ${_n(l.balance)})', color: Hr.blue),
-        hrKv('Dates', '${Hr.date(l.from)} → ${Hr.date(l.to)}  •  ${l.days} day(s)'),
+        HrPersonHead(l.employeeName, l.employeeCode, sub: l.department, trailing: Hr.statusPill(l.status)),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(gradient: const LinearGradient(colors: [Hr.goldSoft, Colors.white]), borderRadius: BorderRadius.circular(12), border: Border.all(color: Hr.gold.withValues(alpha: 0.35))),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(l.leaveType.isEmpty ? 'Leave' : l.leaveType, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Hr.maroon)),
+                const SizedBox(height: 3),
+                Hr.meta(Icons.date_range_rounded, '${Hr.nice(l.from)}  →  ${Hr.nice(l.to)}'),
+                const SizedBox(height: 2),
+                Text('Balance: ${_n(l.balance)}', style: const TextStyle(fontSize: 10.5, color: Hr.slate, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+            Container(
+              width: 52,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: BoxDecoration(gradient: Hr.heroGradient, borderRadius: BorderRadius.circular(12)),
+              child: Column(children: [
+                Text('${l.days}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
+                Text(l.days == 1 ? 'DAY' : 'DAYS', style: const TextStyle(fontSize: 8.5, letterSpacing: 0.8, fontWeight: FontWeight.w900, color: Hr.gold)),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 10),
         hrKv('Reason', l.reason),
         if (l.remarks.isNotEmpty) hrKv('Remarks', l.remarks),
         hrKv('Applied / Reviewed', '${Hr.nice(l.appliedOn)}${l.reviewedBy.isEmpty ? '' : '  •  ${l.reviewedBy} ${Hr.nice(l.reviewedOn)}'}'),
         if (st == 'pending' || st == 'approved')
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             if (st == 'pending') ...[
-              TextButton.icon(onPressed: () => _act(l, 'approve'), icon: const Icon(Icons.check_rounded, color: Hr.green, size: 18), label: const Text('Approve', style: TextStyle(color: Hr.green))),
-              TextButton.icon(onPressed: () => _act(l, 'reject'), icon: const Icon(Icons.close_rounded, color: Hr.red, size: 18), label: const Text('Reject', style: TextStyle(color: Hr.red))),
+              hrAct('Reject', Icons.close_rounded, Hr.red, () => _act(l, 'reject')),
+              hrAct('Approve', Icons.check_rounded, Hr.green, () => _act(l, 'approve'), solid: true),
             ],
             if (st == 'approved') ...[
-              TextButton(onPressed: () => _act(l, 'cancel-request'), child: const Text('Req Cancel')),
-              TextButton.icon(onPressed: () => _act(l, 'cancel'), icon: const Icon(Icons.block_rounded, size: 18, color: Hr.red), label: const Text('Cancel', style: TextStyle(color: Hr.red))),
+              hrAct('Request Cancel', Icons.undo_rounded, Hr.amber, () => _act(l, 'cancel-request')),
+              hrAct('Cancel', Icons.block_rounded, Hr.red, () => _act(l, 'cancel')),
             ],
           ]),
       ]),
@@ -223,6 +248,7 @@ class _HrmsLeavesScreenState extends State<HrmsLeavesScreen> {
     if (ok != true) return;
     try {
       final m = await HrmsService.leaveAction(l, a, note: note.text.trim());
+      NotificationStore.load(force: true); // update the bell
       if (!mounted) return;
       Hr.toast(context, m);
       _load();
@@ -399,7 +425,8 @@ class _HrmsHolidaysScreenState extends State<HrmsHolidaysScreen> {
     }
   }
 
-  List<HrHoliday> get _shown => _list.where((h) => _site == 'All Sites + Common' || h.site == _site || h.site == 'Common').toList();
+  List<HrHoliday> get _shown => _list.where((h) => _site == 'All Sites + Common' || h.site == _site || (_site != 'Common' && h.site == 'Common')).toList();
+  List<HrHoliday> get _activeShown => _shown.where((h) => h.active).toList();
 
   @override
   Widget build(BuildContext context) => HrmsScaffold(
@@ -420,7 +447,7 @@ class _HrmsHolidaysScreenState extends State<HrmsHolidaysScreen> {
               _load();
             }),
             HrDrop(value: _site, items: ['All Sites + Common', 'Common', ..._sites], width: 170, onChanged: (v) => setState(() => _site = v)),
-            HrButton('Add Holiday', Icons.add_rounded, _add),
+            HrButton('Add Holiday', Icons.add_rounded, () => _edit(null)),
           ]),
         ]),
       ),
@@ -439,20 +466,28 @@ class _HrmsHolidaysScreenState extends State<HrmsHolidaysScreen> {
                   Container(
                     width: 48,
                     padding: const EdgeInsets.symmetric(vertical: 6),
-                    decoration: BoxDecoration(color: Hr.purple.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(gradient: Hr.heroGradient, borderRadius: BorderRadius.circular(12), border: Border.all(color: Hr.gold.withValues(alpha: 0.6))),
                     child: Column(children: [
-                      Text('${h.date.day}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Hr.purple)),
-                      Text(hrMonths[h.date.month - 1].substring(0, 3), style: const TextStyle(fontSize: 10, color: Hr.purple, fontWeight: FontWeight.w700)),
+                      Text('${h.date.day}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Colors.white)),
+                      Text(hrMonths[h.date.month - 1].substring(0, 3).toUpperCase(), style: const TextStyle(fontSize: 9, letterSpacing: 0.8, color: Hr.gold, fontWeight: FontWeight.w900)),
                     ]),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(h.name, style: const TextStyle(fontWeight: FontWeight.w900, color: Hr.ink)),
-                      Text('${const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][h.date.weekday - 1]} • ${h.type} • ${h.site}', style: const TextStyle(fontSize: 11, color: Hr.slate)),
+                      Text(h.name, style: TextStyle(fontWeight: FontWeight.w900, color: h.active ? Hr.ink : Hr.slate)),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${ymd(h.date)} • ${const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][h.date.weekday - 1]} • ${h.site == 'Common' ? 'All Sites (Common)' : h.site}',
+                        style: const TextStyle(fontSize: 11, color: Hr.slate),
+                      ),
+                      if (h.type.isNotEmpty) Text(h.type, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Hr.slate, fontStyle: FontStyle.italic)),
+                      const SizedBox(height: 4),
+                      Hr.statusPill(h.active ? 'Active' : 'Inactive'),
                     ]),
                   ),
-                  IconButton(onPressed: () => _delete(h), icon: const Icon(Icons.delete_outline_rounded, color: Hr.red, size: 20)),
+                  IconButton(tooltip: 'Edit', onPressed: () => _edit(h), icon: const Icon(Icons.edit_outlined, color: Hr.blue, size: 20)),
+                  if (h.active) IconButton(tooltip: 'Deactivate', onPressed: () => _delete(h), icon: const Icon(Icons.event_busy_outlined, color: Hr.red, size: 20)),
                 ]),
               ),
           ]),
@@ -466,7 +501,7 @@ class _HrmsHolidaysScreenState extends State<HrmsHolidaysScreen> {
     final first = DateTime(_year, _calMonth, 1);
     final days = DateTime(_year, _calMonth + 1, 0).day;
     final lead = first.weekday % 7; // Sunday first
-    final hol = {for (final h in _shown.where((h) => h.date.month == _calMonth)) h.date.day: h};
+    final hol = {for (final h in _activeShown.where((h) => h.date.month == _calMonth)) h.date.day: h};
     return HrSection(
       title: '${hrMonths[_calMonth - 1]} $_year',
       child: Column(children: [
@@ -507,7 +542,7 @@ class _HrmsHolidaysScreenState extends State<HrmsHolidaysScreen> {
   }
 
   Future<void> _delete(HrHoliday h) async {
-    if (!await Hr.confirm(context, 'Delete holiday?', '${h.name} on ${Hr.nice(h.date)} will be removed.', ok: 'Delete')) return;
+    if (!await Hr.confirm(context, 'Deactivate holiday?', '${h.name} on ${Hr.nice(h.date)} will be marked inactive.', ok: 'Deactivate')) return;
     try {
       final m = await HrmsService.deleteHoliday(h);
       if (!mounted) return;
@@ -518,32 +553,40 @@ class _HrmsHolidaysScreenState extends State<HrmsHolidaysScreen> {
     }
   }
 
-  Future<void> _add() async {
-    final name = TextEditingController();
-    var date = DateTime(_year, DateTime.now().month, DateTime.now().day);
-    var site = 'Common', type = 'Public';
-    await hrSheet(context, 'Add Holiday', (c, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  /// Add: POST holidays · Edit: PUT holidays/{id} (HolidayRequest {name, date, siteId, description, isActive})
+  Future<void> _edit(HrHoliday? old) async {
+    final name = TextEditingController(text: old?.name ?? '');
+    final desc = TextEditingController(text: old?.type ?? '');
+    var date = old?.date ?? DateTime(_year, DateTime.now().month, DateTime.now().day);
+    var site = old == null || !['Common', ..._sites].contains(old.site) ? 'Common' : old.site;
+    var active = old?.active ?? true;
+    await hrSheet(context, old == null ? 'Add Holiday' : 'Edit Holiday', (c, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TextField(controller: name, decoration: Hr.deco('Holiday name *', Icons.celebration_outlined)),
       const SizedBox(height: 10),
-      OutlinedButton.icon(
-        onPressed: () async {
+      InkWell(
+        onTap: () async {
           final d = await Hr.pickDate(c, date);
           if (d != null) set(() => date = d);
         },
-        icon: const Icon(Icons.event_outlined),
-        label: Text('Date: ${Hr.nice(date)}'),
+        child: InputDecorator(decoration: Hr.deco('Date *', Icons.event_outlined), child: Text('${ymd(date)}  (${Hr.nice(date)})')),
       ),
       const SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: HrDrop(value: site, items: ['Common', ..._sites], onChanged: (v) => set(() => site = v))),
-        const SizedBox(width: 8),
-        Expanded(child: HrDrop(value: type, items: const ['Public', 'Restricted', 'Company'], onChanged: (v) => set(() => type = v))),
-      ]),
+      const Text('Applicable site', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Hr.slate)),
+      const SizedBox(height: 4),
+      HrDrop(value: site, items: ['Common', ..._sites], width: double.infinity, onChanged: (v) => set(() => site = v)),
+      const SizedBox(height: 10),
+      TextField(controller: desc, maxLines: 2, decoration: Hr.deco('Description', Icons.notes_rounded)),
+      if (old != null) ...[
+        const SizedBox(height: 6),
+        SwitchListTile(contentPadding: EdgeInsets.zero, value: active, onChanged: (v) => set(() => active = v), title: const Text('Active', style: TextStyle(fontWeight: FontWeight.w800))),
+      ],
       const SizedBox(height: 14),
       HrButton('Save Holiday', Icons.save_outlined, () async {
         if (name.text.trim().isEmpty) return Hr.toast(c, 'Please enter the holiday name.', error: true);
         try {
-          final m = await HrmsService.addHoliday(name.text.trim(), date, site, type);
+          final m = old == null
+              ? await HrmsService.addHoliday(name.text.trim(), date, site, desc.text.trim())
+              : await HrmsService.updateHoliday(old, name.text.trim(), date, site, desc.text.trim(), active);
           if (c.mounted) Navigator.pop(c, true);
           if (mounted) Hr.toast(context, m);
           _load();
@@ -564,9 +607,11 @@ class HrmsOvertimeScreen extends StatefulWidget {
 
 class _HrmsOvertimeScreenState extends State<HrmsOvertimeScreen> {
   bool _loading = true, _demo = false;
+  int _tab = 0;
   List<HrOvertime> _list = [];
   List<HrEmployee> _emps = [];
-  String _status = 'All Statuses';
+  String _status = 'All Statuses', _emp = 'All Employees';
+  DateTime? _from, _to;
 
   @override
   void initState() {
@@ -592,10 +637,43 @@ class _HrmsOvertimeScreenState extends State<HrmsOvertimeScreen> {
     }
   }
 
+  bool _is(HrOvertime o, String s) => o.status.toLowerCase() == s;
+  double _apprH(HrOvertime o) => o.approvedHours > 0 ? o.approvedHours : (_is(o, 'approved') ? o.hours : 0);
+
+  List<HrOvertime> get _shown => _list.where((o) {
+    if (_status != 'All Statuses' && o.status.toLowerCase() != _status.toLowerCase()) return false;
+    if (_emp != 'All Employees' && '${o.employeeName} (${o.employeeCode})' != _emp) return false;
+    final d = DateTime(o.date.year, o.date.month, o.date.day);
+    if (_from != null && d.isBefore(_from!)) return false;
+    if (_to != null && d.isAfter(_to!)) return false;
+    return true;
+  }).toList();
+
+  Widget _dateChip(String label, DateTime? v, ValueChanged<DateTime?> on) => InkWell(
+    borderRadius: BorderRadius.circular(12),
+    onTap: () async {
+      final d = await Hr.pickDate(context, v);
+      on(d);
+    },
+    child: Container(
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(color: const Color(0xFFFFFCF7), borderRadius: BorderRadius.circular(12), border: Border.all(color: Hr.line)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.event_outlined, size: 16, color: Hr.maroon),
+        const SizedBox(width: 6),
+        Text(v == null ? label : ymd(v), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: v == null ? Hr.slate : Hr.ink)),
+        if (v != null) ...[
+          const SizedBox(width: 4),
+          InkWell(onTap: () => on(null), child: const Icon(Icons.close_rounded, size: 15, color: Hr.slate)),
+        ],
+      ]),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final shown = _list.where((o) => _status == 'All Statuses' || o.status.toLowerCase() == _status.toLowerCase()).toList();
-    final approved = _list.where((o) => o.status.toLowerCase() == 'approved');
+    final shown = _shown;
     return HrmsScaffold(
       page: 'Overtime',
       demo: _demo,
@@ -603,81 +681,157 @@ class _HrmsOvertimeScreenState extends State<HrmsOvertimeScreen> {
       onRefresh: _load,
       children: [
         HrStatGrid([
-          HrStat('Pending', '${_list.where((o) => o.status.toLowerCase() == 'pending').length}', '', Icons.hourglass_empty_rounded, color: Hr.amber),
-          HrStat('Approved Hours', approved.fold<double>(0, (s, o) => s + o.hours).toStringAsFixed(1), '', Icons.more_time_rounded, color: Hr.green),
-          HrStat('Approved Amount', rs(approved.fold<double>(0, (s, o) => s + o.amount)), '', Icons.currency_rupee_rounded, color: Hr.blue),
+          HrStat('Pending Requests', '${_list.where((o) => _is(o, 'pending')).length}', '', Icons.hourglass_empty_rounded, tone: Hr.amber),
+          HrStat('Approved Requests', '${_list.where((o) => _is(o, 'approved')).length}', '', Icons.check_circle_outline, tone: Hr.green),
+          HrStat('Requested Hours', '${_list.fold<double>(0, (s, o) => s + o.hours).toStringAsFixed(1)}h', '', Icons.schedule_rounded, tone: Hr.blue),
+          HrStat('Approved Hours', '${_list.fold<double>(0, (s, o) => s + _apprH(o)).toStringAsFixed(1)}h', rs(_list.where((o) => _is(o, 'approved')).fold<double>(0, (s, o) => s + o.amount)), Icons.more_time_rounded, tone: Hr.teal),
         ]),
         const SizedBox(height: 12),
-        HrSection(
-          title: 'Overtime Requests',
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: Hr.card(),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              HrDrop(value: _status, items: const ['All Statuses', 'Pending', 'Approved', 'Rejected'], width: 140, onChanged: (v) => setState(() => _status = v)),
-              HrButton('Add Overtime', Icons.add_rounded, _add),
+            Row(children: [
+              Expanded(child: HrTabs(tabs: ['Overtime Requests (${_list.length})', 'Employee Summary'], index: _tab, onChanged: (i) => setState(() => _tab = i))),
             ]),
             const SizedBox(height: 10),
-            if (shown.isEmpty) const HrEmpty('No overtime requests.'),
-            for (final o in shown)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: const Color(0xFFFAFBFD), borderRadius: BorderRadius.circular(12), border: Border.all(color: Hr.line)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Expanded(child: Text('${o.employeeName} (${o.employeeCode})', style: const TextStyle(fontWeight: FontWeight.w900))),
-                    Hr.statusPill(o.status),
-                  ]),
-                  const SizedBox(height: 4),
-                  Text('${Hr.date(o.date)} • ${o.hours}h • ${rs(o.amount)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                  if (o.reason.isNotEmpty) Text(o.reason, style: const TextStyle(fontSize: 11.5, color: Hr.slate)),
-                  if (o.status.toLowerCase() == 'pending')
-                    Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      TextButton(onPressed: () => _act(o, true), child: const Text('Approve', style: TextStyle(color: Hr.green))),
-                      TextButton(onPressed: () => _act(o, false), child: const Text('Reject', style: TextStyle(color: Hr.red))),
-                    ]),
-                ]),
-              ),
+            Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              HrDrop(value: _emp, items: ['All Employees', for (final e in _emps) '${e.name} (${e.code})'], width: 200, onChanged: (v) => setState(() => _emp = v)),
+              HrDrop(value: _status, items: const ['All Statuses', 'Pending', 'Approved', 'Rejected'], width: 130, onChanged: (v) => setState(() => _status = v)),
+              _dateChip('From date', _from, (d) => setState(() => _from = d)),
+              _dateChip('To date', _to, (d) => setState(() => _to = d)),
+              HrButton('Apply Overtime', Icons.add_rounded, _add),
+            ]),
           ]),
         ),
+        const SizedBox(height: 12),
+        if (_tab == 0)
+          HrSection(
+            title: 'Overtime Requests (${shown.length})',
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (shown.isEmpty) const HrEmpty('No overtime requests found.'),
+              for (final o in shown) _card(o),
+            ]),
+          )
+        else
+          _summary(shown),
       ],
     );
   }
 
-  Future<void> _act(HrOvertime o, bool ok) async {
-    try {
-      final m = await HrmsService.overtimeAction(o, ok);
-      if (!mounted) return;
-      Hr.toast(context, m);
-      _load();
-    } catch (x) {
-      if (mounted) Hr.toast(context, Hr.err(x), error: true);
+  Widget _card(HrOvertime o) => Container(
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.all(10),
+    decoration: Hr.itemDeco(),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      HrPersonHead(o.employeeName, o.employeeCode, sub: '${ymd(o.date)} • ${const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][o.date.weekday - 1]}', trailing: Hr.statusPill(o.status)),
+      const SizedBox(height: 10),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        Hr.pill('Requested ${o.hours}h', Hr.maroon),
+        if (o.calculatedHours > 0) Hr.pill('Calculated ${o.calculatedHours}h', Hr.blue),
+        if (_apprH(o) > 0) Hr.pill('Approved ${_apprH(o)}h', Hr.green),
+        if (o.amount > 0) Hr.pill(rs(o.amount), Hr.green),
+      ]),
+      if (o.reason.isNotEmpty) ...[const SizedBox(height: 8), Hr.meta(Icons.notes_rounded, o.reason, lines: 2)],
+      if (o.reviewRemarks.isNotEmpty) ...[const SizedBox(height: 4), Hr.meta(Icons.rate_review_outlined, o.reviewRemarks, lines: 2)],
+      if (_is(o, 'pending')) ...[
+        const SizedBox(height: 8),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          hrAct('Reject', Icons.close_rounded, Hr.red, () => _review(o, false)),
+          hrAct('Approve', Icons.check_rounded, Hr.green, () => _review(o, true), solid: true),
+        ]),
+      ],
+    ]),
+  );
+
+  Widget _summary(List<HrOvertime> list) {
+    final m = <String, List<HrOvertime>>{};
+    for (final o in list) {
+      m.putIfAbsent('${o.employeeName}|${o.employeeCode}', () => []).add(o);
     }
+    return HrSection(
+      title: 'Employee Summary',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (m.isEmpty) const HrEmpty('No overtime data for this filter.'),
+        for (final e in m.entries)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(10),
+            decoration: Hr.itemDeco(),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              HrPersonHead(e.key.split('|').first, e.key.split('|').last, sub: '${e.value.length} requests'),
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                Hr.pill('Pending ${e.value.where((o) => _is(o, 'pending')).length}', Hr.amber),
+                Hr.pill('Requested ${e.value.fold<double>(0, (s, o) => s + o.hours).toStringAsFixed(1)}h', Hr.maroon),
+                Hr.pill('Approved ${e.value.fold<double>(0, (s, o) => s + _apprH(o)).toStringAsFixed(1)}h', Hr.green),
+                Hr.pill(rs(e.value.where((o) => _is(o, 'approved')).fold<double>(0, (s, o) => s + o.amount)), Hr.blue),
+              ]),
+            ]),
+          ),
+      ]),
+    );
   }
 
+  /// PUT overtime/{id}/review {decision, approvedHours, reviewRemarks}
+  Future<void> _review(HrOvertime o, bool ok) async {
+    final hrs = TextEditingController(text: '${o.hours}');
+    final note = TextEditingController();
+    await hrSheet(context, ok ? 'Approve Overtime' : 'Reject Overtime', (c, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      HrPersonHead(o.employeeName, o.employeeCode, sub: '${ymd(o.date)} • requested ${o.hours}h'),
+      const SizedBox(height: 12),
+      if (ok) ...[
+        TextField(controller: hrs, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: Hr.deco('Approved hours *', Icons.timer_outlined)),
+        const SizedBox(height: 10),
+      ],
+      TextField(controller: note, decoration: Hr.deco('Review remarks', Icons.notes_rounded)),
+      const SizedBox(height: 14),
+      HrButton(ok ? 'Approve' : 'Reject', ok ? Icons.check_rounded : Icons.close_rounded, () async {
+        final h = double.tryParse(hrs.text.trim()) ?? 0;
+        if (ok && (h <= 0 || h > o.hours)) return Hr.toast(c, 'Approved hours must be between 0 and ${o.hours}.', error: true);
+        try {
+          final m = await HrmsService.overtimeAction(o, ok, hours: h, note: note.text.trim());
+          if (c.mounted) Navigator.pop(c, true);
+          if (mounted) Hr.toast(context, m);
+          _load();
+        } catch (x) {
+          if (c.mounted) Hr.toast(c, Hr.err(x), error: true);
+        }
+      }),
+    ]));
+  }
+
+  /// POST overtime (OvertimeCreateRequest)
   Future<void> _add() async {
     if (_emps.isEmpty) return Hr.toast(context, 'No employees found.', error: true);
     var emp = _emps.first;
     var date = DateTime.now();
-    final hrs = TextEditingController(text: '2'), reason = TextEditingController();
-    await hrSheet(context, 'Add Overtime', (c, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final hrs = TextEditingController(text: '1'), reason = TextEditingController();
+    await hrSheet(context, 'Apply Overtime', (c, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       HrDrop(value: '${emp.name} (${emp.code})', items: [for (final e in _emps) '${e.name} (${e.code})'], width: double.infinity, onChanged: (v) => set(() => emp = _emps.firstWhere((e) => '${e.name} (${e.code})' == v))),
       const SizedBox(height: 10),
-      OutlinedButton.icon(
-        onPressed: () async {
+      InkWell(
+        onTap: () async {
           final d = await Hr.pickDate(c, date);
           if (d != null) set(() => date = d);
         },
-        icon: const Icon(Icons.event_outlined),
-        label: Text('Date: ${Hr.nice(date)}'),
+        child: InputDecorator(decoration: Hr.deco('Work date *', Icons.event_outlined), child: Text(ymd(date))),
       ),
       const SizedBox(height: 10),
-      TextField(controller: hrs, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: Hr.deco('Hours *', Icons.timer_outlined)),
+      TextField(controller: hrs, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: Hr.deco('Requested hours *', Icons.timer_outlined)),
       const SizedBox(height: 10),
-      TextField(controller: reason, decoration: Hr.deco('Reason', Icons.notes_rounded)),
+      TextField(controller: reason, decoration: Hr.deco('Reason *', Icons.notes_rounded)),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: Hr.goldSoft, borderRadius: BorderRadius.circular(12)),
+        child: const Text('Overtime counts only after 7:30 PM. The check-out on this date must be after 7:30 PM.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Hr.ink)),
+      ),
       const SizedBox(height: 14),
-      HrButton('Save', Icons.save_outlined, () async {
+      HrButton('Submit Overtime', Icons.send_rounded, () async {
         final h = double.tryParse(hrs.text.trim()) ?? 0;
         if (h <= 0) return Hr.toast(c, 'Please enter valid hours.', error: true);
+        if (reason.text.trim().isEmpty) return Hr.toast(c, 'Please enter the reason.', error: true);
         try {
           final m = await HrmsService.addOvertime(emp, date, h, reason.text.trim());
           if (c.mounted) Navigator.pop(c, true);

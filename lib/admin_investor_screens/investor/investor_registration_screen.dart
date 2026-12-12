@@ -5,6 +5,7 @@ import '../../admin_investor_services/investor_service.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../shared/widgets/premium_page_header.dart';
 
 class InvestorRegistrationScreen extends StatefulWidget {
   const InvestorRegistrationScreen({super.key});
@@ -135,7 +136,7 @@ class _InvestorRegistrationScreenState extends State<InvestorRegistrationScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -196,15 +197,7 @@ class _InvestorRegistrationScreenState extends State<InvestorRegistrationScreen>
             padding: const EdgeInsets.all(18),
             children: [
               // Page Heading
-              const Text(
-                'Investor Registration',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Register new individual or corporate project investors & equity shares',
-                style: TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
+              const PremiumPageHeader(title: 'Investor Registration', subtitle: 'Register new individual or corporate project investors & equity shares', icon: Icons.savings_rounded),
               const SizedBox(height: 16),
 
               // 1. Section 1: Personal & Company Details (Maroon Header)
@@ -212,7 +205,7 @@ class _InvestorRegistrationScreenState extends State<InvestorRegistrationScreen>
                 elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  side: const BorderSide(color: Color(0xFFECE3D8)),
                 ),
                 child: Column(
                   children: [
@@ -302,7 +295,7 @@ class _InvestorRegistrationScreenState extends State<InvestorRegistrationScreen>
                 elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  side: const BorderSide(color: Color(0xFFECE3D8)),
                 ),
                 child: Column(
                   children: [

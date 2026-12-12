@@ -93,8 +93,8 @@ class _DayBookScreenState extends State<DayBookScreen> {
             for (var i = 0; i < rows.length; i++) _row(i + 1, rows[i]),
             if (s != null)
               AcUi.totals([
-                ('Total Credit', BkUi.rs(s.credit), const Color(0xFF86EFAC)),
-                ('Total Debit', BkUi.rs(s.debit), const Color(0xFFFCA5A5)),
+                ('Total Credit', BkUi.rs(s.credit), const Color(0xFFA8D5B8)),
+                ('Total Debit', BkUi.rs(s.debit), const Color(0xFFF0B4B4)),
                 ('Closing', BkUi.rs(s.closing), BkUi.goldLight),
               ]),
           ],

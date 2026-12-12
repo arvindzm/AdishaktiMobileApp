@@ -372,11 +372,11 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
   late final Future<DrawerIdentity> _identity = widget.loadIdentity().catchError((_) => const DrawerIdentity());
 
   static const _maroon = Color(0xFF6B0F1A);
-  static const _deepMaroon = Color(0xFF380808);
-  static const _gold = Color(0xFFD4AF37);
-  static const _goldLight = Color(0xFFFFE08A);
-  static const _ink = Color(0xFF261042);
-  static const _slate = Color(0xFF64748B);
+  static const _deepMaroon = Color(0xFF3A0A10);
+  static const _gold = Color(0xFFC9A24A);
+  static const _goldLight = Color(0xFFF3E3B5);
+  static const _ink = Color(0xFF2B1D1F);
+  static const _slate = Color(0xFF7D6E6A);
 
   /// Single-open accordion
   String? _expandedMenu;
@@ -416,7 +416,7 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: const Color(0xFFFCFAF9),
+      backgroundColor: const Color(0xFFFAF6F0),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.horizontal(right: Radius.circular(28)),
       ),
@@ -438,7 +438,7 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
       width: double.infinity,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF4A0E12), _deepMaroon, Color(0xFF240404)],
+          colors: [Color(0xFF4A0E14), _deepMaroon, Color(0xFF2A060A)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -485,7 +485,7 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
                       ),
                       child: Image.asset(
                         AppAssets.logo,
-                        height: 62,
+                        height: 50,
                         fit: BoxFit.contain,
                         errorBuilder: (_, __, ___) => const Icon(Icons.admin_panel_settings, color: _deepMaroon, size: 44),
                       ),
@@ -627,6 +627,11 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+          child: Text(widget.dashboardPath == '/employee' ? 'MY WORKSPACE' : 'OVERVIEW',
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: _slate)),
+        ),
         // Dashboard (highlighted)
         Material(
           color: Colors.transparent,
@@ -639,7 +644,7 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
                 gradient: onDashboard ? const LinearGradient(colors: [_maroon, _deepMaroon]) : null,
                 color: onDashboard ? null : Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: onDashboard ? _gold.withValues(alpha: 0.5) : const Color(0xFFF0E9E7)),
+                border: Border.all(color: onDashboard ? _gold.withValues(alpha: 0.5) : const Color(0xFFECE3D8)),
                 boxShadow: onDashboard ? [BoxShadow(color: _maroon.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 4))] : null,
               ),
               child: Row(children: [
@@ -670,6 +675,16 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
               style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: _slate)),
         ),
         for (final g in widget.groups) _group(context, g),
+        if (widget.groups.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFECE3D8))),
+            child: const Row(children: [
+              Icon(Icons.lock_clock_outlined, color: _maroon, size: 20),
+              SizedBox(width: 10),
+              Expanded(child: Text('No modules assigned yet. Admin can give access from Permission.', style: TextStyle(fontSize: 12, color: _slate, fontWeight: FontWeight.w700))),
+            ]),
+          ),
       ],
     );
   }
@@ -688,7 +703,7 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
             gradient: active ? const LinearGradient(colors: [_maroon, _deepMaroon]) : null,
             color: active ? null : Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: active ? _gold.withValues(alpha: 0.5) : const Color(0xFFF0E9E7)),
+            border: Border.all(color: active ? _gold.withValues(alpha: 0.5) : const Color(0xFFECE3D8)),
           ),
           child: Row(children: [
             _iconTile(icon, active: active),
@@ -729,9 +744,9 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: open ? Colors.white : Colors.transparent,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: open ? const Color(0xFFF0E6E3) : Colors.transparent),
+          border: Border.all(color: open || hasActive ? _gold.withValues(alpha: 0.55) : const Color(0xFFECE3D8)),
           boxShadow: open ? [BoxShadow(color: _maroon.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4))] : null,
         ),
         child: Column(
@@ -767,7 +782,7 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
-                        color: open ? _maroon : const Color(0xFFF3EEEC),
+                        color: open ? _maroon : const Color(0xFFF6F0E8),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text('${g.items.length}',
@@ -817,7 +832,7 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
           child: Ink(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             decoration: BoxDecoration(
-              color: active ? const Color(0xFFFBEFEC) : Colors.transparent,
+              color: active ? const Color(0xFFFBF3E4) : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(children: [
@@ -878,7 +893,7 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0xFFF0E9E7))),
+        border: Border(top: BorderSide(color: Color(0xFFECE3D8))),
       ),
       child: SafeArea(
         top: false,
@@ -986,12 +1001,12 @@ class _PremiumProfileSheet extends StatefulWidget {
 
 class _PremiumProfileSheetState extends State<_PremiumProfileSheet> {
   static const _maroon = Color(0xFF6B0F1A);
-  static const _deep = Color(0xFF380808);
-  static const _gold = Color(0xFFD4AF37);
-  static const _goldLight = Color(0xFFFFE08A);
-  static const _ink = Color(0xFF1E293B);
-  static const _slate = Color(0xFF64748B);
-  static const _red = Color(0xFFDC2626);
+  static const _deep = Color(0xFF3A0A10);
+  static const _gold = Color(0xFFC9A24A);
+  static const _goldLight = Color(0xFFF3E3B5);
+  static const _ink = Color(0xFF2B1D1F);
+  static const _slate = Color(0xFF7D6E6A);
+  static const _red = Color(0xFFB4232C);
 
   late final Future<List<String?>> _info = Future.wait([
     SessionStorage.getUserName(),
@@ -1018,7 +1033,7 @@ class _PremiumProfileSheetState extends State<_PremiumProfileSheet> {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFFF7F4F1),
+        color: Color(0xFFFAF6F0),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -1040,7 +1055,7 @@ class _PremiumProfileSheetState extends State<_PremiumProfileSheet> {
                 ),
                 child: Column(children: [
                   for (var i = 0; i < widget.actions.length; i++) ...[
-                    if (i > 0) const Divider(height: 1, indent: 66, endIndent: 16, color: Color(0xFFF1EAE4)),
+                    if (i > 0) const Divider(height: 1, indent: 66, endIndent: 16, color: Color(0xFFECE3D8)),
                     _actionRow(widget.actions[i]),
                   ],
                 ]),
@@ -1149,7 +1164,7 @@ class _PremiumProfileSheetState extends State<_PremiumProfileSheet> {
                         padding: const EdgeInsets.all(2.5),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: const SweepGradient(colors: [_gold, _goldLight, _gold, Color(0xFF8B6914), _gold]),
+                          gradient: const SweepGradient(colors: [_gold, _goldLight, _gold, Color(0xFF9C7A2E), _gold]),
                           boxShadow: [BoxShadow(color: _gold.withValues(alpha: 0.4), blurRadius: 14)],
                         ),
                         child: Container(
@@ -1158,7 +1173,7 @@ class _PremiumProfileSheetState extends State<_PremiumProfileSheet> {
                           alignment: Alignment.center,
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
-                            gradient: LinearGradient(colors: [Color(0xFFFFF9EE), Color(0xFFF6E7C8)]),
+                            gradient: LinearGradient(colors: [Color(0xFFFFFCF7), Color(0xFFF6E7C8)]),
                           ),
                           child: Text(initials.isEmpty ? 'U' : initials,
                               style: const TextStyle(color: _maroon, fontSize: 22, fontWeight: FontWeight.w900)),
@@ -1171,7 +1186,7 @@ class _PremiumProfileSheetState extends State<_PremiumProfileSheet> {
                           width: 15,
                           height: 15,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF22C55E),
+                            color: const Color(0xFF2F7D52),
                             shape: BoxShape.circle,
                             border: Border.all(color: _deep, width: 2.5),
                           ),
@@ -1206,7 +1221,7 @@ class _PremiumProfileSheetState extends State<_PremiumProfileSheet> {
                           Container(
                             width: 7,
                             height: 7,
-                            decoration: const BoxDecoration(color: Color(0xFF22C55E), shape: BoxShape.circle),
+                            decoration: const BoxDecoration(color: Color(0xFF2F7D52), shape: BoxShape.circle),
                           ),
                           const SizedBox(width: 6),
                           Text('Active session',
@@ -1317,10 +1332,10 @@ class AdminBottomNavBar extends StatelessWidget {
   static const _icons = [Icons.dashboard_outlined, Icons.home_work_outlined, Icons.groups_outlined, Icons.people_outline_rounded];
   static const _activeIcons = [Icons.dashboard_rounded, Icons.home_work_rounded, Icons.groups_rounded, Icons.people_rounded];
 
-  static const _deepMaroon = Color(0xFF380808);
+  static const _deepMaroon = Color(0xFF3A0A10);
   static const _maroon = Color(0xFF6B0F1A);
-  static const _gold = Color(0xFFD4AF37);
-  static const _goldLight = Color(0xFFFFE08A);
+  static const _gold = Color(0xFFC9A24A);
+  static const _goldLight = Color(0xFFF3E3B5);
 
   /// Tab that was active when the user tapped – the next page's bar
   /// starts its gold pill here and glides to the new tab.
@@ -1353,7 +1368,7 @@ class AdminBottomNavBar extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
           gradient: const LinearGradient(
-            colors: [Color(0xFF4A0E12), _deepMaroon, Color(0xFF240404)],
+            colors: [Color(0xFF4A0E14), _deepMaroon, Color(0xFF2A060A)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -1496,11 +1511,11 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
   final String portalLabel;
 
   static const _pMaroon = Color(0xFF6B0F1A);
-  static const _pDeep = Color(0xFF380808);
-  static const _pGold = Color(0xFFD4AF37);
-  static const _pGoldDark = Color(0xFFB8860B);
-  static const _pGoldLight = Color(0xFFFFE08A);
-  static const _pCream = Color(0xFFFBF5F2);
+  static const _pDeep = Color(0xFF3A0A10);
+  static const _pGold = Color(0xFFC9A24A);
+  static const _pGoldDark = Color(0xFF9C7A2E);
+  static const _pGoldLight = Color(0xFFF3E3B5);
+  static const _pCream = Color(0xFFFAF6F0);
 
   @override
   Size get preferredSize => const Size.fromHeight(72);
@@ -1615,7 +1630,7 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEF4444),
+                              color: const Color(0xFFB4232C),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(color: Colors.white, width: 2),
                             ),
@@ -1662,7 +1677,7 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
                           width: 11,
                           height: 11,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF22C55E),
+                            color: const Color(0xFF2F7D52),
                             shape: BoxShape.circle,
                             border: Border.all(color: Colors.white, width: 2),
                           ),
@@ -1700,9 +1715,9 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
 //  LOGOUT CONFIRMATION (same popup for Drawer + Profile sheet,
 //  Admin / Associate / Customer)
 // ════════════════════════════════════════════════════════════════════
-const _lgRed = Color(0xFFDC2626);
-const _lgInk = Color(0xFF1E293B);
-const _lgSlate = Color(0xFF64748B);
+const _lgRed = Color(0xFFB4232C);
+const _lgInk = Color(0xFF2B1D1F);
+const _lgSlate = Color(0xFF7D6E6A);
 
 /// Shows "Logout? Are you sure…" and returns true only when the user taps Logout.
 Future<bool> showPremiumLogoutDialog(BuildContext context) async {
@@ -1736,7 +1751,7 @@ Future<bool> showPremiumLogoutDialog(BuildContext context) async {
               style: OutlinedButton.styleFrom(
                 foregroundColor: _lgInk,
                 minimumSize: const Size.fromHeight(46),
-                side: const BorderSide(color: Color(0xFFE5DED8)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
               child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w800)),

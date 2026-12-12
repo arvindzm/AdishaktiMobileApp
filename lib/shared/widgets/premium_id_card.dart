@@ -32,7 +32,7 @@ class PremiumIdCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         gradient: const LinearGradient(
           colors: [
-            Color(0xFF380808),
+            Color(0xFF3A0A10),
             Color(0xFF551414),
           ],
           begin: Alignment.topCenter,
@@ -108,7 +108,7 @@ class PremiumIdCard extends StatelessWidget {
                     displayId,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      color: Color(0xFFD4AF37),
+                      color: Color(0xFFC9A24A),
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
                     ),
@@ -139,7 +139,7 @@ class PremiumIdCard extends StatelessWidget {
                   bottomSubtitle,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: Color(0xFFD4AF37),
+                    color: Color(0xFFC9A24A),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),

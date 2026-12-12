@@ -5,6 +5,7 @@ import '../../../admin_team_services/team_service.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../features/admin/common/widgets/admin_drawer.dart';
+import '../../shared/widgets/premium_page_header.dart';
 
 class DirectAssociatesScreen extends StatefulWidget {
   const DirectAssociatesScreen({super.key});
@@ -184,15 +185,7 @@ class _DirectAssociatesScreenState extends State<DirectAssociatesScreen> {
           padding: const EdgeInsets.all(18),
           children: [
             // Page Heading
-            const Text(
-              'Direct Associates',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Directly sponsored team members and frontline associate list',
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
+            const PremiumPageHeader(title: 'Direct Associates', subtitle: 'Directly sponsored team members and frontline associate list', icon: Icons.groups_rounded),
             const SizedBox(height: 16),
 
             // Search Card
@@ -200,7 +193,7 @@ class _DirectAssociatesScreenState extends State<DirectAssociatesScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -233,9 +226,9 @@ class _DirectAssociatesScreenState extends State<DirectAssociatesScreen> {
                               hintText: 'Enter Associate ID (e.g. AS-10001)',
                               prefixIcon: const Icon(Icons.badge_outlined, color: AppColors.maroon),
                               filled: true,
-                              fillColor: const Color(0xFFF8FAFC),
+                              fillColor: const Color(0xFFFAF6F0),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFECE3D8))),
                             ),
                           ),
                         ),
@@ -270,8 +263,8 @@ class _DirectAssociatesScreenState extends State<DirectAssociatesScreen> {
                     ? IconButton(icon: const Icon(Icons.clear, size: 18), onPressed: () => setState(() => _searchCtrl.clear()))
                     : null,
                 filled: true,
-                fillColor: const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                fillColor: const Color(0xFFFAF6F0),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFECE3D8))),
               ),
             ),
             const SizedBox(height: 16),
@@ -283,7 +276,7 @@ class _DirectAssociatesScreenState extends State<DirectAssociatesScreen> {
               Container(
                 padding: const EdgeInsets.all(28),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(16)),
                 child: Column(
                   children: [
                     const Icon(Icons.group_off_rounded, size: 48, color: AppColors.muted),
@@ -294,15 +287,15 @@ class _DirectAssociatesScreenState extends State<DirectAssociatesScreen> {
               )
             else
               ...filtered.map((item) {
-                final statusBg = item.status == 'Active' ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
-                final statusTextColor = item.status == 'Active' ? const Color(0xFF15803D) : const Color(0xFFB91C1C);
+                final statusBg = item.status == 'Active' ? const Color(0xFFE6F2EA) : const Color(0xFFFBEFEF);
+                final statusTextColor = item.status == 'Active' ? const Color(0xFF2F7D52) : const Color(0xFFB4232C);
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 12),
                   elevation: 1,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
-                    side: const BorderSide(color: Color(0xFFE2E8F0)),
+                    side: const BorderSide(color: Color(0xFFECE3D8)),
                   ),
                   child: ListTile(
                     contentPadding: const EdgeInsets.all(14),

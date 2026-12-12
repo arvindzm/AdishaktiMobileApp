@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/storage/session_storage.dart';
 import '../../admin/hrms/hrms_api.dart';
+import '../../../app/app.dart' show appMessengerKey;
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -14,12 +17,12 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   static const _maroon = Color(0xFF6B0F1A);
-  static const _deep = Color(0xFF380808);
-  static const _gold = Color(0xFFD4AF37);
-  static const _goldLight = Color(0xFFFFE08A);
-  static const _ink = Color(0xFF1E293B);
-  static const _slate = Color(0xFF64748B);
-  static const _bg = Color(0xFFF7F4F1);
+  static const _deep = Color(0xFF3A0A10);
+  static const _gold = Color(0xFFC9A24A);
+  static const _goldLight = Color(0xFFF3E3B5);
+  static const _ink = Color(0xFF2B1D1F);
+  static const _slate = Color(0xFF7D6E6A);
+  static const _bg = Color(0xFFFAF6F0);
 
   String _activeFilter = 'All';
 
@@ -137,6 +140,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     setState(() {});
   }
 
+  /// Tap: open the related page directly (e.g. Leaves with the request highlighted), else show details.
+  void _tap(Map<String, dynamic> n) {
+    final r = n['route'] as String?;
+    if (r == null || r.isEmpty) return _openDetails(n);
+    if (n['isUnread'] == true) setState(() => NotificationStore.setRead(n, true));
+    context.go(r);
+  }
+
   void _openDetails(Map<String, dynamic> n) {
     if (n['isUnread'] == true) setState(() => NotificationStore.setRead(n, true));
     final color = n['color'] as Color;
@@ -160,7 +171,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 child: Container(
                   width: 42,
                   height: 4,
-                  decoration: BoxDecoration(color: const Color(0xFFE5DED8), borderRadius: BorderRadius.circular(4)),
+                  decoration: BoxDecoration(color: const Color(0xFFECE3D8), borderRadius: BorderRadius.circular(4)),
                 ),
               ),
               const SizedBox(height: 20),
@@ -195,7 +206,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFBF8F4),
+                  color: const Color(0xFFFAF6F0),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: _gold.withValues(alpha: 0.25)),
                 ),
@@ -211,9 +222,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       _delete(n);
                     },
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFDC2626),
+                      foregroundColor: _slate,
+                      backgroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(48),
-                      side: BorderSide(color: const Color(0xFFDC2626).withValues(alpha: 0.35)),
+                      side: const BorderSide(color: Color(0xFFECE3D8)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
@@ -226,16 +238,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     color: Colors.transparent,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(14),
-                      onTap: () => Navigator.pop(ctx),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        final r = n['route'] as String?;
+                        if (r != null && r.isNotEmpty) context.go(r);
+                      },
                       child: Ink(
                         height: 48,
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(colors: [_maroon, _deep]),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Center(
-                          child: Text('Got it',
-                              style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                        child: Center(
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text(n['route'] == null ? 'Got it' : 'Open Page',
+                                style: const TextStyle(color: Color(0xFFF3E3B5), fontSize: 14, fontWeight: FontWeight.w900)),
+                            if (n['route'] != null) ...[const SizedBox(width: 6), const Icon(Icons.arrow_forward_rounded, size: 17, color: Color(0xFFF3E3B5))],
+                          ]),
                         ),
                       ),
                     ),
@@ -249,6 +268,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
+  /// Approve / Reject (or cancel) right from the notification
   @override
   Widget build(BuildContext context) {
     final filtered = _notifications.where((n) => _matches(n, _activeFilter)).toList();
@@ -296,9 +316,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 Container(
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFDBA74))),
-                  child: const Text('Demo notifications: the server notifications route is not available yet.',
-                      style: TextStyle(fontSize: 11.5, color: Color(0xFF9A3412), fontWeight: FontWeight.w700)),
+                  decoration: BoxDecoration(color: const Color(0xFFFBF3E4), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE9C98A))),
+                  child: const Text('Sample notifications: the HRMS server could not be reached. Pull down to refresh.',
+                      style: TextStyle(fontSize: 11.5, color: Color(0xFF8A6420), fontWeight: FontWeight.w700)),
                 ),
               _filterBar(),
               const SizedBox(height: 8),
@@ -313,7 +333,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           style: const TextStyle(
                               color: _slate, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                       const SizedBox(width: 10),
-                      Expanded(child: Container(height: 1, color: const Color(0xFFEDE4DC))),
+                      Expanded(child: Container(height: 1, color: const Color(0xFFECE3D8))),
                     ]),
                   ),
                   for (final n in groups[g]!) _tile(n),
@@ -360,7 +380,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444),
+                  color: const Color(0xFFB4232C),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: _deep, width: 2),
                 ),
@@ -472,13 +492,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         key: ValueKey('notif_${n['id']}'),
         background: _swipeBg(
           alignment: Alignment.centerLeft,
-          color: const Color(0xFF2563EB),
+          color: const Color(0xFF3F5E78),
           icon: unread ? Icons.drafts_outlined : Icons.mark_email_unread_outlined,
           label: unread ? 'Mark read' : 'Mark unread',
         ),
         secondaryBackground: _swipeBg(
           alignment: Alignment.centerRight,
-          color: const Color(0xFFDC2626),
+          color: const Color(0xFFB4232C),
           icon: Icons.delete_outline_rounded,
           label: 'Delete',
         ),
@@ -494,13 +514,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
-            onTap: () => _openDetails(n),
+            onTap: () => _tap(n),
             onLongPress: () => _toggleRead(n),
             child: Ink(
               decoration: BoxDecoration(
-                color: unread ? const Color(0xFFFFFBF5) : Colors.white,
+                color: unread ? const Color(0xFFFDFAF5) : Colors.white,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: unread ? _gold.withValues(alpha: 0.55) : const Color(0xFFEDE4DC)),
+                border: Border.all(color: unread ? _gold.withValues(alpha: 0.55) : const Color(0xFFECE3D8)),
                 boxShadow: [
                   BoxShadow(
                     color: _maroon.withValues(alpha: unread ? 0.08 : 0.04),
@@ -554,10 +574,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   width: 9,
                                   height: 9,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFEF4444),
+                                    color: const Color(0xFFB4232C),
                                     shape: BoxShape.circle,
                                     boxShadow: [
-                                      BoxShadow(color: const Color(0xFFEF4444).withValues(alpha: 0.4), blurRadius: 6),
+                                      BoxShadow(color: const Color(0xFFB4232C).withValues(alpha: 0.4), blurRadius: 6),
                                     ],
                                   ),
                                 ),
@@ -715,28 +735,61 @@ class NotificationStore {
     List<Map<String, dynamic>> list;
     fromServer = false;
     isDemo = false;
-    try {
-      final d = await HrmsApi.get(listPath, {'page': 1, 'limit': 100});
-      list = HrmsApi.list(d).map(_fromApi).toList();
-      fromServer = true;
-    } catch (_) {
-      final live = await _derived();
-      if (live != null) {
-        list = live;
-      } else {
-        list = _demo(role);
-        isDemo = true;
-      }
+    // Leave notifications come from the real HRMS routes (my-leaves for employees, leaves for admin).
+    final live = await _derived();
+    if (live != null) {
+      list = live;
+    } else {
+      list = _demo(role);
+      isDemo = true;
     }
     list.removeWhere((n) => _deleted.contains(n['id']));
     for (final n in list) {
       if (_readLocal.contains(n['id'])) n['isUnread'] = false;
     }
     list.sort((a, b) => (b['at'] as DateTime).compareTo(a['at'] as DateTime));
+    final before = {for (final n in _items) n['id']};
+    final firstLoad = _items.isEmpty && !_seenOnce;
     _items
       ..clear()
       ..addAll(list);
     _refreshCount();
+    _seenOnce = true;
+    // pop-up for anything new that arrived since the last check
+    if (!firstLoad && !isDemo) {
+      final fresh = list.where((n) => n['isUnread'] == true && !before.contains(n['id'])).toList();
+      if (fresh.isNotEmpty) _popup(fresh.first, fresh.length);
+    }
+    _startPolling();
+  }
+
+  static bool _seenOnce = false;
+  static Timer? _poll;
+
+  /// Checks for new notifications every 45 seconds while the app is open.
+  static void _startPolling() {
+    _poll ??= Timer.periodic(const Duration(seconds: 45), (_) async {
+      if (((await SessionStorage.getToken()) ?? '').isEmpty) return; // logged out
+      await load(force: true);
+    });
+  }
+
+  static void _popup(Map<String, dynamic> n, int count) {
+    final m = appMessengerKey.currentState;
+    if (m == null) return;
+    m.showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xFF6B0F1A),
+      duration: const Duration(seconds: 5),
+      content: Row(children: [
+        const Icon(Icons.notifications_active_rounded, color: Color(0xFFF3E3B5)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(count > 1 ? '${n['title']} (+${count - 1} more)' : '${n['title']}',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+        ),
+      ]),
+    ));
   }
 
   // ── mapping ──
@@ -752,13 +805,13 @@ class NotificationStore {
   }
 
   static const _style = <String, (IconData, Color)>{
-    'leave': (Icons.event_busy_outlined, Color(0xFF7C3AED)),
-    'attendance': (Icons.how_to_reg_outlined, Color(0xFF0E7490)),
-    'booking': (Icons.home_work_outlined, Color(0xFF6B0F1A)),
-    'payout': (Icons.payments_outlined, Color(0xFF16A34A)),
-    'team': (Icons.person_add_alt_1_outlined, Color(0xFFB8860B)),
-    'kyc': (Icons.verified_user_outlined, Color(0xFF2563EB)),
-    'system': (Icons.notifications_active_outlined, Color(0xFF64748B)),
+    'leave': (Icons.event_busy_outlined, Color(0xFF6B0F1A)),
+    'attendance': (Icons.how_to_reg_outlined, Color(0xFF9C7A2E)),
+    'booking': (Icons.home_work_outlined, Color(0xFF8B1A2B)),
+    'payout': (Icons.payments_outlined, Color(0xFF2F7D52)),
+    'team': (Icons.person_add_alt_1_outlined, Color(0xFF9C7A2E)),
+    'kyc': (Icons.verified_user_outlined, Color(0xFF3F5E78)),
+    'system': (Icons.notifications_active_outlined, Color(0xFF7D6E6A)),
   };
 
   static Map<String, dynamic> _make(String id, String title, String msg, String type, DateTime at, bool unread) {
@@ -795,25 +848,70 @@ class NotificationStore {
   /// Live updates from real HRMS data when there is no notifications route.
   /// null = no live source reachable (→ demo).
   static Future<List<Map<String, dynamic>>?> _derived() async {
-    if (role != 'employee' && role != 'admin') return null;
+    final isAdmin = role.contains('admin') || role == 'hr' || role.contains('super');
+    if (role != 'employee' && !isAdmin) return null;
     final out = <Map<String, dynamic>>[];
     String ds(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+    String nice(String s) => s.isEmpty ? s : s.split(RegExp(r'[_\s]+')).map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}').join(' ');
+    final week = DateTime.now().subtract(const Duration(days: 7));
     try {
       if (role == 'employee') {
+        // GET my-leaves → leaves (+ server notifications if sent)
         final o = HrmsApi.obj(await HrmsApi.get(HrmsEndpoints.myLeaves));
-        for (final l in HrmsApi.list(o['leaves'] ?? o['applications'] ?? o['items'] ?? o).map(HrLeave.fromJson)) {
+        final server = HrmsApi.list(o['notifications'] ?? o['leaveNotifications'] ?? const []);
+        for (final j in server) {
+          out.add(_fromApi(j)..['route'] = '/employee/leaves');
+        }
+        if (server.isEmpty) {
+          for (final l in HrmsApi.list(o['leaves'] ?? o['applications'] ?? o['leaveApplications'] ?? o['items'] ?? o).map(HrLeave.fromJson)) {
+            final st = l.status.toLowerCase();
+            if (st.contains('pending')) continue;
+            final at = l.reviewedOn ?? l.appliedOn ?? l.from;
+            final title = st.contains('approv')
+                ? 'Leave Approved'
+                : st.contains('reject')
+                ? 'Leave Rejected'
+                : st.contains('cancel')
+                ? (st.contains('request') ? 'Leave Cancellation Requested' : 'Leave Cancelled')
+                : 'Leave ${nice(l.status)}';
+            out.add(_make('leave-${l.id}-$st', title,
+                'Your ${l.leaveType} (${ds(l.from)} – ${ds(l.to)}) is ${nice(l.status).toLowerCase()}.${l.remarks.isEmpty ? '' : '\nRemarks: ${l.remarks}'}${l.reviewedBy.isEmpty ? '' : '\nBy: ${l.reviewedBy}'}',
+                'leave', at, at.isAfter(week))
+              ..['route'] = '/employee/leaves');
+          }
+        }
+      } else {
+        // GET leaves → new requests and cancellation requests from employees
+        final d = await HrmsApi.get(HrmsEndpoints.leaves, {'page': 1, 'limit': 100});
+        for (final l in HrmsApi.list(d).map(HrLeave.fromJson)) {
           final st = l.status.toLowerCase();
-          if (st.contains('pending')) continue;
-          final at = l.reviewedOn ?? l.appliedOn ?? l.from;
-          out.add(_make('leave-${l.id}-$st', 'Leave ${l.status[0].toUpperCase()}${l.status.substring(1).toLowerCase()}',
-              '${l.leaveType} • ${ds(l.from)} – ${ds(l.to)}${l.remarks.isEmpty ? '' : '\nRemarks: ${l.remarks}'}', 'leave', at, at.isAfter(DateTime.now().subtract(const Duration(days: 3)))));
-        }
-      } else if (role == 'admin') {
-        final d = await HrmsApi.get(HrmsEndpoints.leaves, {'status': 'PENDING', 'page': 1, 'limit': 50});
-        for (final l in HrmsApi.list(d).map(HrLeave.fromJson).where((l) => l.status.toLowerCase().contains('pending'))) {
           final at = l.appliedOn ?? l.from;
-          out.add(_make('leave-req-${l.id}', 'Leave Request: ${l.employeeName}', '${l.leaveType} • ${ds(l.from)} – ${ds(l.to)} (${l.days} day(s))\n${l.reason}', 'leave', at, true));
+          if (st.contains('pending')) {
+            out.add(_make('leave-req-${l.id}', 'New Leave Request: ${l.employeeName.isEmpty ? 'Employee' : l.employeeName}',
+                '${l.leaveType} • ${ds(l.from)} – ${ds(l.to)} (${l.days} day(s))${l.reason.isEmpty ? '' : '\nReason: ${l.reason}'}', 'leave', at, true)
+              ..['leave'] = l
+              ..['action'] = 'leave'
+              ..['route'] = '/admin/hrms/leaves?id=${l.id}');
+          } else if (st.contains('cancel') && st.contains('request')) {
+            final at2 = l.reviewedOn ?? at;
+            out.add(_make('leave-cancel-${l.id}', 'Leave Cancellation Request: ${l.employeeName.isEmpty ? 'Employee' : l.employeeName}',
+                '${l.leaveType} • ${ds(l.from)} – ${ds(l.to)}', 'leave', at2, true)
+              ..['leave'] = l
+              ..['action'] = 'leave-cancel'
+              ..['route'] = '/admin/hrms/leaves?id=${l.id}');
+          }
         }
+        // pending attendance regularizations
+        try {
+          final r = await HrmsApi.get(HrmsEndpoints.attendance, {'regularizationStatus': 'Pending', 'page': 1, 'limit': 50});
+          for (final a in HrmsApi.list(r).map(HrAttendance.fromJson).where((a) => a.regularization.toLowerCase().contains('pend'))) {
+            out.add(_make('reg-${a.id}', 'Regularization Request: ${a.employeeName.isEmpty ? 'Employee' : a.employeeName}',
+                'Attendance correction for ${ds(a.date)}.', 'attendance', a.date, true)
+              ..['regId'] = a.id
+              ..['action'] = 'regularize'
+              ..['route'] = '/admin/hrms/attendance');
+          }
+        } catch (_) {}
       }
     } catch (_) {
       return null;
@@ -861,7 +959,6 @@ class NotificationStore {
       _readLocal.add(n['id'] as String);
     }
     _save();
-    if (fromServer) HrmsApi.patch(readAllPath).ignore();
     if (role == 'employee') HrmsApi.patch(HrmsEndpoints.myLeaveNotificationsRead).ignore();
   }
 

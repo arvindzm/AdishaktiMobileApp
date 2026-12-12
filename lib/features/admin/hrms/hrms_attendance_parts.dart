@@ -16,7 +16,7 @@ Color hrCodeColor(String code) => switch (code) {
   'L' => Hr.amber,
   'H' => Hr.blue,
   'A' => Hr.red,
-  'LEAVE' => const Color(0xFFB91C1C),
+  'LEAVE' => const Color(0xFFB4232C),
   'WO' => Hr.slate,
   'HL' => Hr.purple,
   _ => Hr.slate,
@@ -29,13 +29,13 @@ class HrLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget item(String c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         decoration: BoxDecoration(
-          color: c == 'LEAVE' ? hrCodeColor(c) : hrCodeColor(c).withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(5),
+          color: (c == 'LEAVE' || c == 'P') ? hrCodeColor(c) : hrCodeColor(c).withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(7),
           border: Border.all(color: hrCodeColor(c).withValues(alpha: 0.35)),
         ),
-        child: Text(c == 'P' ? 'P / L' : c, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: c == 'LEAVE' ? Colors.white : hrCodeColor(c))),
+        child: Text(c == 'P' ? 'P / L' : c, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: (c == 'LEAVE' || c == 'P') ? Colors.white : hrCodeColor(c))),
       ),
       const SizedBox(width: 4),
       Text(t, style: const TextStyle(fontSize: 11, color: Hr.slate, fontWeight: FontWeight.w600)),
@@ -75,11 +75,18 @@ class HrMonthGrid extends StatelessWidget {
     Widget head(int d) {
       final dt = DateTime(year, month, d);
       final red = dt.weekday == DateTime.sunday || dt.weekday == DateTime.saturday;
-      return SizedBox(
+      final isToday = dt.year == today.year && dt.month == today.month && dt.day == today.day;
+      return Container(
         width: cell,
-        child: Column(children: [
-          Text('$d', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: red ? Hr.red : Hr.ink)),
-          Text(_days2[dt.weekday - 1], style: const TextStyle(fontSize: 9, color: Hr.slate)),
+        margin: const EdgeInsets.symmetric(vertical: 2),
+        decoration: BoxDecoration(
+          gradient: isToday ? Hr.heroGradient : null,
+          color: isToday ? null : (red ? Hr.red.withValues(alpha: 0.05) : null),
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text('$d', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: isToday ? Colors.white : (red ? Hr.red : Hr.ink))),
+          Text(_days2[dt.weekday - 1], style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w700, color: isToday ? Hr.gold : Hr.slate)),
         ]),
       );
     }
@@ -111,48 +118,73 @@ class HrMonthGrid extends StatelessWidget {
             borderRadius: BorderRadius.circular(6),
             onTap: () => showHrAttendanceDetails(context, r ?? HrAttendance(employeeId: e.id, employeeCode: e.code, employeeName: e.name, date: dt, status: _codeName(code)), holiday: hol[d]?.name),
             child: Container(
-              width: code == 'LEAVE' || code == 'WO' || code == 'HL' ? 31 : 24,
-              height: 24,
+              width: 28,
+              height: 26,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: code == 'LEAVE' ? c : c.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: c.withValues(alpha: 0.4)),
+                gradient: code == 'LEAVE' || code == 'P' ? LinearGradient(colors: [c, Color.lerp(c, Colors.black, 0.2)!], begin: Alignment.topLeft, end: Alignment.bottomRight) : null,
+                color: code == 'LEAVE' || code == 'P' ? null : c.withValues(alpha: code == 'WO' ? 0.06 : 0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: c.withValues(alpha: code == 'LEAVE' || code == 'P' ? 0.9 : 0.35)),
+                boxShadow: code == 'LEAVE' || code == 'P' ? [BoxShadow(color: c.withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(0, 2))] : null,
               ),
-              child: Text(code == 'LEAVE' ? 'LV' : code, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: code == 'LEAVE' ? Colors.white : c)),
+              child: Text(code == 'LEAVE' ? 'LV' : code, style: TextStyle(fontSize: code.length > 1 ? 8.5 : 10, fontWeight: FontWeight.w900, color: code == 'LEAVE' || code == 'P' ? Colors.white : c)),
             ),
           ),
         ),
       );
     }
 
-    if (employees.isEmpty) return const HrEmpty('No employees found.');
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      // fixed name column
-      SizedBox(
-        width: 140,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const SizedBox(height: 32, child: Align(alignment: Alignment.centerLeft, child: Text('Employee (Code)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Hr.slate)))),
-          for (final e in employees)
-            SizedBox(
-              height: 40,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Hr.ink)),
-                Text('(${e.code})', style: const TextStyle(fontSize: 9.5, color: Hr.slate, fontFamily: 'monospace')),
-              ]),
-            ),
-        ]),
-      ),
-      Expanded(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+    if (employees.isEmpty) return const HrEmpty('No employees found.', icon: Icons.groups_outlined);
+    const rowH = 46.0;
+    Color zebra(int i) => i.isOdd ? Hr.bg : Colors.white;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: Hr.line)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // fixed name column
+        Container(
+          width: 150,
+          decoration: BoxDecoration(border: const Border(right: BorderSide(color: Hr.line)), boxShadow: [BoxShadow(color: Hr.deep.withValues(alpha: 0.06), blurRadius: 6, offset: const Offset(2, 0))]),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(height: 32, child: Row(children: [for (var d = 1; d <= last; d++) head(d)])),
-            for (final e in employees) SizedBox(height: 40, child: Row(children: [for (var d = 1; d <= last; d++) badge(e, d)])),
+            Container(
+              height: 40,
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              alignment: Alignment.centerLeft,
+              color: Hr.goldSoft,
+              child: const Text('EMPLOYEE', style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w900, color: Hr.goldDark)),
+            ),
+            for (var i = 0; i < employees.length; i++)
+              Container(
+                height: rowH,
+                color: zebra(i),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(children: [
+                  Hr.avatar(employees[i].name, size: 28),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text(employees[i].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Hr.ink)),
+                      Text(employees[i].code, maxLines: 1, style: const TextStyle(fontSize: 9, color: Hr.goldDark, fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+                ]),
+              ),
           ]),
         ),
-      ),
-    ]);
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(height: 40, color: Hr.goldSoft, padding: const EdgeInsets.symmetric(horizontal: 4), child: Row(children: [for (var d = 1; d <= last; d++) head(d)])),
+              for (var i = 0; i < employees.length; i++)
+                Container(height: rowH, color: zebra(i), padding: const EdgeInsets.symmetric(horizontal: 4), child: Row(children: [for (var d = 1; d <= last; d++) badge(employees[i], d)])),
+            ]),
+          ),
+        ),
+      ]),
+    );
   }
 
   static String _codeName(String c) => switch (c) {
@@ -190,11 +222,11 @@ Widget hrPhoto(String p, double size) {
   final url = hrPhotoUrl(p);
   Widget img;
   if (url.isEmpty) {
-    img = Container(color: const Color(0xFFF1F5F9), child: const Icon(Icons.no_photography_outlined, color: Hr.slate));
+    img = Container(color: const Color(0xFFF6F0E8), child: const Icon(Icons.no_photography_outlined, color: Hr.slate));
   } else if (url.startsWith('data:')) {
     img = Image.memory(base64Decode(url.split(',').last), fit: BoxFit.cover);
   } else {
-    img = Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFF1F5F9), child: const Icon(Icons.broken_image_outlined, color: Hr.slate)));
+    img = Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFF6F0E8), child: const Icon(Icons.broken_image_outlined, color: Hr.slate)));
   }
   return ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: size, height: size, child: img));
 }
@@ -204,7 +236,7 @@ void showHrAttendanceDetails(BuildContext context, HrAttendance r, {String? holi
   Widget punch(String label, DateTime? t, String photo, String photoId, String addr, double? lat, double? lng) => Expanded(
     child: Container(
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14), border: Border.all(color: Hr.line)),
+      decoration: BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(14), border: Border.all(color: Hr.line)),
       child: Column(children: [
         GestureDetector(
           onTap: photo.isEmpty && photoId.isEmpty
@@ -223,10 +255,14 @@ void showHrAttendanceDetails(BuildContext context, HrAttendance r, {String? holi
           Icon(Icons.location_on_rounded, size: 13, color: addr.isNotEmpty || lat != null ? Hr.green : Hr.slate),
           const SizedBox(width: 2),
           Flexible(
-            child: Text(
-              [if (addr.isNotEmpty) addr, if (lat != null && lng != null) '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}'].join('\n').ifEmpty('No location'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 10.5, color: Hr.slate, fontWeight: FontWeight.w600),
+            child: FutureBuilder<String>(
+              // no place name from the server → find it from the GPS point
+              future: (addr.isEmpty || HrmsApi.isCoords(addr)) && lat != null && lng != null ? HrmsApi.placeName(lat, lng) : Future.value(HrmsApi.isCoords(addr) ? '' : addr),
+              builder: (c, snap) => Text(
+                [if ((snap.data ?? '').isNotEmpty) snap.data!, if (lat != null && lng != null) '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}'].join('\n').ifEmpty(addr.isEmpty ? 'No location' : addr),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 10.5, color: Hr.slate, fontWeight: FontWeight.w600),
+              ),
             ),
           ),
         ]),
@@ -253,7 +289,18 @@ void showHrAttendanceDetails(BuildContext context, HrAttendance r, {String? holi
             Hr.statusPill(holiday ?? r.status),
           ]),
           const SizedBox(height: 14),
-          if (r.checkIn == null && r.checkOut == null)
+          if (r.note.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Hr.purple.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(14), border: Border.all(color: Hr.purple.withValues(alpha: 0.3))),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.event_available_rounded, color: Hr.purple, size: 20),
+                const SizedBox(width: 10),
+                Expanded(child: Text(r.note, style: const TextStyle(fontSize: 12.5, color: Hr.ink, fontWeight: FontWeight.w600, height: 1.35))),
+              ]),
+            ),
+          if (r.checkIn == null && r.checkOut == null && r.note.isEmpty)
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(holiday != null ? 'Holiday: $holiday' : 'No punch recorded for this day', textAlign: TextAlign.center, style: const TextStyle(color: Hr.slate, fontWeight: FontWeight.w700)),
@@ -292,7 +339,7 @@ void showHrApiDetails(BuildContext context, String path) {
       const SizedBox(height: 8),
       Container(
         padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10), border: Border.all(color: Hr.line)),
+        decoration: BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(10), border: Border.all(color: Hr.line)),
         child: SelectableText(r.$2, style: const TextStyle(fontSize: 10.5, fontFamily: 'monospace')),
       ),
       const SizedBox(height: 6),

@@ -5,6 +5,7 @@ import '../../admin_investor_services/investor_service.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../shared/widgets/premium_page_header.dart';
 
 class InvestorLedgerScreen extends StatefulWidget {
   const InvestorLedgerScreen({
@@ -65,7 +66,7 @@ class _InvestorLedgerScreenState extends State<InvestorLedgerScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -133,15 +134,7 @@ class _InvestorLedgerScreenState extends State<InvestorLedgerScreen> {
           padding: const EdgeInsets.all(18),
           children: [
             // Page Heading
-            const Text(
-              'Investor Financial Ledger',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Inspect capital investment statements, equity share payouts, credits, and debits',
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
+            const PremiumPageHeader(title: 'Investor Financial Ledger', subtitle: 'Inspect capital investment statements, equity share payouts, credits, and debits', icon: Icons.account_balance_wallet_rounded),
             const SizedBox(height: 16),
 
             // Search Card
@@ -149,7 +142,7 @@ class _InvestorLedgerScreenState extends State<InvestorLedgerScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -213,7 +206,7 @@ class _InvestorLedgerScreenState extends State<InvestorLedgerScreen> {
                 elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  side: const BorderSide(color: Color(0xFFECE3D8)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(18),
@@ -234,8 +227,8 @@ class _InvestorLedgerScreenState extends State<InvestorLedgerScreen> {
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(8)),
-                            child: Text('${_investorDetails!.investorPercentage}% Equity', style: const TextStyle(color: Color(0xFF15803D), fontWeight: FontWeight.bold, fontSize: 12)),
+                            decoration: BoxDecoration(color: const Color(0xFFE6F2EA), borderRadius: BorderRadius.circular(8)),
+                            child: Text('${_investorDetails!.investorPercentage}% Equity', style: const TextStyle(color: Color(0xFF2F7D52), fontWeight: FontWeight.bold, fontSize: 12)),
                           ),
                         ],
                       ),
@@ -254,8 +247,8 @@ class _InvestorLedgerScreenState extends State<InvestorLedgerScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _summaryCol('TOTAL CREDITS', '₹ ${totalCredit.toStringAsFixed(0)}', Colors.green.shade800),
-                            _summaryCol('TOTAL DEBITS', '₹ ${totalDebit.toStringAsFixed(0)}', Colors.red.shade800),
+                            _summaryCol('TOTAL CREDITS', '₹ ${totalCredit.toStringAsFixed(0)}', const Color(0xFF1F5A3A)),
+                            _summaryCol('TOTAL DEBITS', '₹ ${totalDebit.toStringAsFixed(0)}', const Color(0xFF8E1B22)),
                             _summaryCol('NET BALANCE', '₹ ${netBalance.toStringAsFixed(0)}', AppColors.maroon),
                           ],
                         ),
@@ -271,7 +264,7 @@ class _InvestorLedgerScreenState extends State<InvestorLedgerScreen> {
                 elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  side: const BorderSide(color: Color(0xFFECE3D8)),
                 ),
                 child: Column(
                   children: [
@@ -299,7 +292,7 @@ class _InvestorLedgerScreenState extends State<InvestorLedgerScreen> {
                           ? Container(
                               padding: const EdgeInsets.all(28),
                               alignment: Alignment.center,
-                              decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(16)),
+                              decoration: BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(16)),
                               child: const Column(
                                 children: [
                                   Icon(Icons.receipt_long_outlined, size: 48, color: AppColors.muted),
@@ -311,14 +304,14 @@ class _InvestorLedgerScreenState extends State<InvestorLedgerScreen> {
                           : SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               child: DataTable(
-                                headingRowColor: WidgetStateProperty.all(const Color(0xFFFFF9EE)),
+                                headingRowColor: WidgetStateProperty.all(const Color(0xFFFFFCF7)),
                                 columnSpacing: 18,
                                 columns: const [
                                   DataColumn(label: Text('#', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
                                   DataColumn(label: Text('Txn Date', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
                                   DataColumn(label: Text('Particulars', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                  DataColumn(label: Text('Credit (₹)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green))),
-                                  DataColumn(label: Text('Debit (₹)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red))),
+                                  DataColumn(label: Text('Credit (₹)', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2F7D52)))),
+                                  DataColumn(label: Text('Debit (₹)', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB4232C)))),
                                   DataColumn(label: Text('Mode', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
                                   DataColumn(label: Text('Narration', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
                                 ],
@@ -328,8 +321,8 @@ class _InvestorLedgerScreenState extends State<InvestorLedgerScreen> {
                                     DataCell(Text('${idx + 1}')),
                                     DataCell(Text(txn.transactionDate)),
                                     DataCell(Text(txn.particular, style: const TextStyle(fontWeight: FontWeight.bold))),
-                                    DataCell(Text(txn.creditAmount > 0 ? '₹ ${txn.creditAmount.toStringAsFixed(0)}' : '-', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green))),
-                                    DataCell(Text(txn.debitAmount > 0 ? '₹ ${txn.debitAmount.toStringAsFixed(0)}' : '-', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red))),
+                                    DataCell(Text(txn.creditAmount > 0 ? '₹ ${txn.creditAmount.toStringAsFixed(0)}' : '-', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2F7D52)))),
+                                    DataCell(Text(txn.debitAmount > 0 ? '₹ ${txn.debitAmount.toStringAsFixed(0)}' : '-', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB4232C)))),
                                     DataCell(Text(txn.mode)),
                                     DataCell(Text(txn.narration)),
                                   ]);

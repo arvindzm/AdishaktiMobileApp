@@ -220,7 +220,7 @@ class _TreeScreenState extends State<TreeScreen> {
                 prefixIcon: const Icon(Icons.search_rounded, color: _trMaroon),
                 isDense: true,
                 filled: true,
-                fillColor: const Color(0xFFFBF8F4),
+                fillColor: const Color(0xFFFAF6F0),
                 contentPadding: const EdgeInsets.symmetric(vertical: 15),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -351,7 +351,7 @@ class _TreeScreenState extends State<TreeScreen> {
               padding: const EdgeInsets.all(2.5),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const SweepGradient(colors: [_trGold, _trGoldLight, _trGold, Color(0xFF8B6914), _trGold]),
+                gradient: const SweepGradient(colors: [_trGold, _trGoldLight, _trGold, Color(0xFF9C7A2E), _trGold]),
                 boxShadow: [BoxShadow(color: _trGold.withValues(alpha: 0.4), blurRadius: 12)],
               ),
               child: Container(
@@ -487,7 +487,7 @@ class _TreeScreenState extends State<TreeScreen> {
     final lead = a.designation.toLowerCase().contains('president') ||
         a.designation.toLowerCase().contains('vice') ||
         a.designation.toLowerCase().contains('general');
-    final badge = lead ? const Color(0xFFB0213A) : const Color(0xFF15803D);
+    final badge = lead ? const Color(0xFFB0213A) : const Color(0xFF2F7D52);
     final typeStr = lead ? 'Leadership' : 'Direct Associate';
     final nameStr = a.fullName.trim().isEmpty ? 'Associate' : a.fullName.trim();
     final initialsStr = nameStr.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2).map((p) => p[0].toUpperCase()).join();
@@ -502,7 +502,7 @@ class _TreeScreenState extends State<TreeScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFFFBF8F4),
+              color: const Color(0xFFFAF6F0),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: _trGold.withValues(alpha: 0.2)),
             ),
@@ -554,7 +554,7 @@ class _TreeScreenState extends State<TreeScreen> {
                   padding: const EdgeInsets.all(2),
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: SweepGradient(colors: [_trGold, _trGoldLight, _trGold, Color(0xFF8B6914), _trGold]),
+                    gradient: SweepGradient(colors: [_trGold, _trGoldLight, _trGold, Color(0xFF9C7A2E), _trGold]),
                   ),
                   child: Container(
                     width: 44,
@@ -694,12 +694,12 @@ class _TreeScreenState extends State<TreeScreen> {
             decoration: BoxDecoration(
               color: const Color(0xFFF7F1EB),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFF1EAE4)),
+              border: Border.all(color: const Color(0xFFECE3D8)),
             ),
           ),
         )
       else if (_custError != null)
-        _custMessage(Icons.wifi_off_rounded, _custError!, const Color(0xFFDC2626), retry: () => _loadCustomers(code, force: true))
+        _custMessage(Icons.wifi_off_rounded, _custError!, const Color(0xFFB4232C), retry: () => _loadCustomers(code, force: true))
       else if (_customers.isEmpty)
         _custMessage(Icons.person_off_rounded, 'No customers registered under $code yet.', _trSlate)
       else
@@ -710,8 +710,8 @@ class _TreeScreenState extends State<TreeScreen> {
   Widget _customerTile(CustomerRecord c, {bool last = false}) {
     final s = c.status.toLowerCase();
     final sc = (s == 'inactive' || s == 'cancelled')
-        ? const Color(0xFFDC2626)
-        : (s == 'pending' ? const Color(0xFFD97706) : const Color(0xFF16A34A));
+        ? const Color(0xFFB4232C)
+        : (s == 'pending' ? const Color(0xFFB7832F) : const Color(0xFF2F7D52));
     final name = c.fullName.trim().isEmpty ? 'Customer' : c.fullName.trim();
     final initials = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2).map((p) => p[0].toUpperCase()).join();
 
@@ -761,7 +761,7 @@ class _TreeScreenState extends State<TreeScreen> {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: const LinearGradient(colors: [Color(0xFFFFF9EE), Color(0xFFF6E7C8)]),
+                          gradient: const LinearGradient(colors: [Color(0xFFFFFCF7), Color(0xFFF6E7C8)]),
                           border: Border.all(color: _trGold.withValues(alpha: 0.7), width: 1.5),
                         ),
                         child: Text(initials.isEmpty ? 'C' : initials,
@@ -840,7 +840,7 @@ class _TreeScreenState extends State<TreeScreen> {
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Center(
-              child: Container(width: 42, height: 4, decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(4))),
+              child: Container(width: 42, height: 4, decoration: BoxDecoration(color: const Color(0xFFECE3D8), borderRadius: BorderRadius.circular(4))),
             ),
             const SizedBox(height: 14),
             Text(c.fullName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _trMaroon)),
@@ -891,12 +891,12 @@ class _TreeScreenState extends State<TreeScreen> {
     Widget bar(double w, double h) => Container(
           width: w,
           height: h,
-          decoration: BoxDecoration(color: const Color(0xFFF1EAE4), borderRadius: BorderRadius.circular(8)),
+          decoration: BoxDecoration(color: const Color(0xFFECE3D8), borderRadius: BorderRadius.circular(8)),
         );
     return Column(children: [
       Container(
         height: 150,
-        decoration: BoxDecoration(color: const Color(0xFFF1EAE4), borderRadius: BorderRadius.circular(24)),
+        decoration: BoxDecoration(color: const Color(0xFFECE3D8), borderRadius: BorderRadius.circular(24)),
       ),
       const SizedBox(height: 16),
       for (var i = 0; i < 3; i++)
@@ -906,10 +906,10 @@ class _TreeScreenState extends State<TreeScreen> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFF1EAE4)),
+            border: Border.all(color: const Color(0xFFECE3D8)),
           ),
           child: Row(children: [
-            Container(width: 46, height: 46, decoration: const BoxDecoration(color: Color(0xFFF1EAE4), shape: BoxShape.circle)),
+            Container(width: 46, height: 46, decoration: const BoxDecoration(color: Color(0xFFECE3D8), shape: BoxShape.circle)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -930,14 +930,14 @@ class _TreeScreenState extends State<TreeScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0xFFDC2626).withValues(alpha: 0.3)),
+          border: Border.all(color: const Color(0xFFB4232C).withValues(alpha: 0.3)),
         ),
         child: Column(children: [
           Container(
             width: 64,
             height: 64,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFDC2626).withValues(alpha: 0.10)),
-            child: const Icon(Icons.wifi_off_rounded, size: 30, color: Color(0xFFDC2626)),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFB4232C).withValues(alpha: 0.10)),
+            child: const Icon(Icons.wifi_off_rounded, size: 30, color: Color(0xFFB4232C)),
           ),
           const SizedBox(height: 12),
           Text(_errorMessage ?? 'Error',
@@ -1063,8 +1063,8 @@ class _TreeScreenState extends State<TreeScreen> {
 }
 
 const _trMaroon = Color(0xFF6B0F1A);
-const _trDeep = Color(0xFF380808);
-const _trGold = Color(0xFFD4AF37);
-const _trGoldLight = Color(0xFFFFE08A);
-const _trInk = Color(0xFF1E293B);
-const _trSlate = Color(0xFF64748B);
+const _trDeep = Color(0xFF3A0A10);
+const _trGold = Color(0xFFC9A24A);
+const _trGoldLight = Color(0xFFF3E3B5);
+const _trInk = Color(0xFF2B1D1F);
+const _trSlate = Color(0xFF7D6E6A);

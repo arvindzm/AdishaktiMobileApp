@@ -5,6 +5,7 @@ import '../../admin_kisan_services/kisan_service.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../shared/widgets/premium_page_header.dart';
 
 class KisanRegistrationScreen extends StatefulWidget {
   const KisanRegistrationScreen({super.key});
@@ -186,7 +187,7 @@ class _KisanRegistrationScreenState extends State<KisanRegistrationScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -247,15 +248,7 @@ class _KisanRegistrationScreenState extends State<KisanRegistrationScreen> {
             padding: const EdgeInsets.all(18),
             children: [
               // Page Heading
-              const Text(
-                'Kisan Registration',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Register land acquisition details, Khasra numbers, and initial payment agreements',
-                style: TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
+              const PremiumPageHeader(title: 'Kisan Registration', subtitle: 'Register land acquisition details, Khasra numbers, and initial payment agreements', icon: Icons.agriculture_rounded),
               const SizedBox(height: 16),
 
               // 1. Section 1: Kisan & Land Details (Maroon Header)
@@ -263,7 +256,7 @@ class _KisanRegistrationScreenState extends State<KisanRegistrationScreen> {
                 elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  side: const BorderSide(color: Color(0xFFECE3D8)),
                 ),
                 child: Column(
                   children: [
@@ -365,7 +358,7 @@ class _KisanRegistrationScreenState extends State<KisanRegistrationScreen> {
                 elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  side: const BorderSide(color: Color(0xFFECE3D8)),
                 ),
                 child: Column(
                   children: [

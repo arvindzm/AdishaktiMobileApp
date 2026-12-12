@@ -70,7 +70,7 @@ class CustomerProfileFormField extends StatelessWidget {
                 : null,
             suffixIcon: suffixIcon,
             filled: true,
-            fillColor: enabled ? Colors.white : const Color(0xFFF8FAFC),
+            fillColor: enabled ? Colors.white : const Color(0xFFFAF6F0),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
@@ -86,7 +86,7 @@ class CustomerProfileFormField extends StatelessWidget {
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Colors.red, width: 1.2),
+              borderSide: const BorderSide(color: Color(0xFFB4232C), width: 1.2),
             ),
             disabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),

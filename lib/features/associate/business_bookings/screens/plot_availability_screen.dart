@@ -193,7 +193,7 @@ class _PlotAvailabilityScreenState extends State<PlotAvailabilityScreen> {
                   PlotSummaryCard(
                     title: 'Total Plots',
                     count: _countByStatus('All'),
-                    color: const Color(0xFF475569),
+                    color: const Color(0xFF5E4E4A),
                     icon: Icons.apps_rounded,
                     isSelected: _activeStatusFilter == 'All',
                     onTap: () => _filterBySummaryCard('All'),
@@ -201,7 +201,7 @@ class _PlotAvailabilityScreenState extends State<PlotAvailabilityScreen> {
                   PlotSummaryCard(
                     title: 'Available',
                     count: _countByStatus('Available'),
-                    color: const Color(0xFF16A34A),
+                    color: const Color(0xFF2F7D52),
                     icon: Icons.check_circle_outline_rounded,
                     isSelected: _activeStatusFilter == 'Available',
                     onTap: () => _filterBySummaryCard('Available'),
@@ -209,7 +209,7 @@ class _PlotAvailabilityScreenState extends State<PlotAvailabilityScreen> {
                   PlotSummaryCard(
                     title: 'Booked',
                     count: _countByStatus('Booked'),
-                    color: const Color(0xFF781C1C),
+                    color: const Color(0xFF6B0F1A),
                     icon: Icons.home_rounded,
                     isSelected: _activeStatusFilter == 'Booked',
                     onTap: () => _filterBySummaryCard('Booked'),
@@ -217,7 +217,7 @@ class _PlotAvailabilityScreenState extends State<PlotAvailabilityScreen> {
                   PlotSummaryCard(
                     title: 'On Hold',
                     count: _countByStatus('On Hold'),
-                    color: const Color(0xFFD97706),
+                    color: const Color(0xFFB7832F),
                     icon: Icons.pause_circle_outline_rounded,
                     isSelected: _activeStatusFilter == 'On Hold',
                     onTap: () => _filterBySummaryCard('On Hold'),
@@ -225,7 +225,7 @@ class _PlotAvailabilityScreenState extends State<PlotAvailabilityScreen> {
                   PlotSummaryCard(
                     title: 'Registered',
                     count: _countByStatus('Registered'),
-                    color: const Color(0xFF0284C7),
+                    color: const Color(0xFF3F5E78),
                     icon: Icons.verified_rounded,
                     isSelected: _activeStatusFilter == 'Registered',
                     onTap: () => _filterBySummaryCard('Registered'),
@@ -233,7 +233,7 @@ class _PlotAvailabilityScreenState extends State<PlotAvailabilityScreen> {
                   PlotSummaryCard(
                     title: 'Cancelled',
                     count: _countByStatus('Cancelled'),
-                    color: const Color(0xFFDC2626),
+                    color: const Color(0xFFB4232C),
                     icon: Icons.cancel_outlined,
                     isSelected: _activeStatusFilter == 'Cancelled',
                     onTap: () => _filterBySummaryCard('Cancelled'),
@@ -255,11 +255,11 @@ class _PlotAvailabilityScreenState extends State<PlotAvailabilityScreen> {
                 runSpacing: 8,
                 alignment: WrapAlignment.spaceAround,
                 children: [
-                  _legendChip('Available', const Color(0xFF16A34A)),
-                  _legendChip('Booked', const Color(0xFF781C1C)),
-                  _legendChip('On Hold', const Color(0xFFD97706)),
-                  _legendChip('Registered', const Color(0xFF0284C7)),
-                  _legendChip('Cancelled', const Color(0xFFDC2626)),
+                  _legendChip('Available', const Color(0xFF2F7D52)),
+                  _legendChip('Booked', const Color(0xFF6B0F1A)),
+                  _legendChip('On Hold', const Color(0xFFB7832F)),
+                  _legendChip('Registered', const Color(0xFF3F5E78)),
+                  _legendChip('Cancelled', const Color(0xFFB4232C)),
                 ],
               ),
             ),

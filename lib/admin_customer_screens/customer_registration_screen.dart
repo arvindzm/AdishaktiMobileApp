@@ -157,7 +157,7 @@ class _CustomerRegistrationScreenState extends State<CustomerRegistrationScreen>
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: const Row(
             children: [
-              Icon(Icons.check_circle_rounded, color: Colors.green, size: 28),
+              Icon(Icons.check_circle_rounded, color: Color(0xFF2F7D52), size: 28),
               SizedBox(width: 10),
               Text('Registration Successful'),
             ],
@@ -243,7 +243,7 @@ class _CustomerRegistrationScreenState extends State<CustomerRegistrationScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -265,16 +265,16 @@ class _CustomerRegistrationScreenState extends State<CustomerRegistrationScreen>
       prefixText: prefixText,
       labelStyle: const TextStyle(color: _crSlate, fontSize: 13.5, fontWeight: FontWeight.w600),
       floatingLabelStyle: const TextStyle(color: _crMaroon, fontWeight: FontWeight.w800),
-      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+      hintStyle: const TextStyle(color: Color(0xFFB8ABA5), fontSize: 13),
       prefixIcon: Icon(icon, color: _crMaroon, size: 20),
       suffixIcon: suffix,
       filled: true,
-      fillColor: const Color(0xFFFBF8F4),
+      fillColor: const Color(0xFFFAF6F0),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       enabledBorder: b(_crGold.withValues(alpha: 0.30), 1),
       focusedBorder: b(_crMaroon, 1.5),
-      errorBorder: b(const Color(0xFFDC2626), 1),
-      focusedErrorBorder: b(const Color(0xFFDC2626), 1.5),
+      errorBorder: b(const Color(0xFFB4232C), 1),
+      focusedErrorBorder: b(const Color(0xFFB4232C), 1.5),
       border: b(_crGold.withValues(alpha: 0.30), 1),
     );
   }
@@ -314,7 +314,7 @@ class _CustomerRegistrationScreenState extends State<CustomerRegistrationScreen>
           ),
         ]),
         const SizedBox(height: 14),
-        Container(height: 1, color: const Color(0xFFF1EAE4)),
+        Container(height: 1, color: const Color(0xFFECE3D8)),
         const SizedBox(height: 16),
         child,
       ]),
@@ -432,24 +432,24 @@ class _CustomerRegistrationScreenState extends State<CustomerRegistrationScreen>
           height: 54,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: verified ? const Color(0xFF16A34A).withValues(alpha: 0.10) : _crMaroon,
+            color: verified ? const Color(0xFF2F7D52).withValues(alpha: 0.10) : _crMaroon,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: verified ? const Color(0xFF16A34A).withValues(alpha: 0.35) : _crMaroon),
+            border: Border.all(color: verified ? const Color(0xFF2F7D52).withValues(alpha: 0.35) : _crMaroon),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (_isVerifyingAssociate)
               SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: verified ? const Color(0xFF16A34A) : Colors.white),
+                child: CircularProgressIndicator(strokeWidth: 2, color: verified ? const Color(0xFF2F7D52) : Colors.white),
               )
             else
               Icon(verified ? Icons.verified_rounded : Icons.search_rounded,
-                  size: 18, color: verified ? const Color(0xFF16A34A) : Colors.white),
+                  size: 18, color: verified ? const Color(0xFF2F7D52) : Colors.white),
             const SizedBox(width: 6),
             Text(verified ? 'Verified' : 'Verify',
                 style: TextStyle(
-                    color: verified ? const Color(0xFF16A34A) : Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+                    color: verified ? const Color(0xFF2F7D52) : Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
           ]),
         ),
       ),
@@ -466,21 +466,21 @@ class _CustomerRegistrationScreenState extends State<CustomerRegistrationScreen>
     }
     if (_isAssociateVerified) {
       return Row(children: [
-        const Icon(Icons.check_circle_rounded, size: 15, color: Color(0xFF16A34A)),
+        const Icon(Icons.check_circle_rounded, size: 15, color: Color(0xFF2F7D52)),
         const SizedBox(width: 6),
         Expanded(
           child: Text('Associate found: ${_associateNameCtrl.text} ($_verifiedCode)',
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFF16A34A), fontWeight: FontWeight.w700)),
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFF2F7D52), fontWeight: FontWeight.w700)),
         ),
       ]);
     }
     if (_associateError != null) {
       return Row(children: [
-        const Icon(Icons.error_outline_rounded, size: 15, color: Color(0xFFDC2626)),
+        const Icon(Icons.error_outline_rounded, size: 15, color: Color(0xFFB4232C)),
         const SizedBox(width: 6),
         Expanded(
           child: Text(_associateError!,
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFFDC2626), fontWeight: FontWeight.w700)),
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFFB4232C), fontWeight: FontWeight.w700)),
         ),
       ]);
     }
@@ -591,7 +591,7 @@ class _CustomerRegistrationScreenState extends State<CustomerRegistrationScreen>
                       hint: 'Will appear after the code is found',
                       floatAlways: true,
                       suffix: _isAssociateVerified
-                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 20)
+                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF2F7D52), size: 20)
                           : null,
                     ),
                   ),
@@ -642,7 +642,7 @@ class _CustomerRegistrationScreenState extends State<CustomerRegistrationScreen>
                       prefixText: '+91  ',
                       hint: '9876543210',
                       suffix: _mobileCtrl.text.length == 10
-                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 20)
+                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF2F7D52), size: 20)
                           : null,
                     ),
                     validator: (val) {
@@ -779,8 +779,8 @@ class _CustomerRegistrationScreenState extends State<CustomerRegistrationScreen>
 }
 
 const _crMaroon = Color(0xFF6B0F1A);
-const _crDeep = Color(0xFF380808);
-const _crGold = Color(0xFFD4AF37);
-const _crGoldLight = Color(0xFFFFE08A);
-const _crInk = Color(0xFF1E293B);
-const _crSlate = Color(0xFF64748B);
+const _crDeep = Color(0xFF3A0A10);
+const _crGold = Color(0xFFC9A24A);
+const _crGoldLight = Color(0xFFF3E3B5);
+const _crInk = Color(0xFF2B1D1F);
+const _crSlate = Color(0xFF7D6E6A);

@@ -109,29 +109,42 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
       children: [
         HrStatGrid([
           HrStat('Total Employees', '$totalEmp', '$activeEmp Active', Icons.people_alt_outlined),
-          HrStat("Today's Attendance", '$marked', '$late Late • $onLeave On Leave • $unmarked Unmarked', Icons.schedule_rounded, color: Hr.slate),
-          HrStat('Pending Approvals', '${(pendLCount >= 0 ? pendLCount : pendL.length) + pendO.length}', '${pendLCount >= 0 ? pendLCount : pendL.length} Leave • ${pendO.length} Overtime', Icons.hourglass_empty_rounded, color: Hr.amber),
-          HrStat('Org Structure', '${_depts.length} / ${_sites.length}', '${_shifts.where((s) => s.active).length} Active Shifts', Icons.corporate_fare_rounded, color: Hr.purple),
+          HrStat("Today's Attendance", '$marked', '$late Late • $onLeave On Leave • $unmarked Unmarked', Icons.schedule_rounded, tone: Hr.green),
+          HrStat('Pending Approvals', '${(pendLCount >= 0 ? pendLCount : pendL.length) + pendO.length}', '${pendLCount >= 0 ? pendLCount : pendL.length} Leave • ${pendO.length} Overtime', Icons.hourglass_empty_rounded, tone: Hr.amber),
+          HrStat('Org Structure', '${_depts.length} / ${_sites.length}', '${_shifts.where((s) => s.active).length} Active Shifts', Icons.corporate_fare_rounded, tone: Hr.purple),
         ]),
         const SizedBox(height: 12),
         HrSection(
-          title: "Today's Attendance Snapshot (${ymd(now)})",
+          title: "Today's Attendance Snapshot",
+          subtitle: ymd(now),
+          icon: Icons.insights_rounded,
           action: 'Open Attendance →',
           onAction: () => context.go('/admin/hrms/attendance'),
           child: LayoutBuilder(builder: (ctx, box) {
-            final items = [('Present', present, Hr.green), ('Late', late, Hr.amber), ('Half-Day', half, Hr.blue), ('On Leave', onLeave, Hr.purple), ('Absent / Unmarked', unmarked, Hr.red)];
+            final items = [('Present', present, Hr.green, Icons.check_circle_rounded), ('Late', late, Hr.amber, Icons.timer_outlined), ('Half-Day', half, Hr.blue, Icons.timelapse_rounded), ('On Leave', onLeave, Hr.purple, Icons.beach_access_rounded), ('Absent', unmarked, Hr.red, Icons.person_off_outlined)];
             final per = box.maxWidth > 640 ? 5 : 3;
             final w = (box.maxWidth - (per - 1) * 8) / per;
             return Wrap(spacing: 8, runSpacing: 8, children: [
               for (final i in items)
                 Container(
                   width: w,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: i.$3.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12), border: Border.all(color: i.$3.withValues(alpha: 0.2))),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(i.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: i.$3, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Text('${i.$2}', style: TextStyle(fontSize: 18, color: i.$3, fontWeight: FontWeight.w900)),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [i.$3.withValues(alpha: 0.10), i.$3.withValues(alpha: 0.03)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: i.$3.withValues(alpha: 0.22)),
+                  ),
+                  child: Column(children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(color: i.$3, shape: BoxShape.circle, boxShadow: [BoxShadow(color: i.$3.withValues(alpha: 0.3), blurRadius: 6, offset: const Offset(0, 2))]),
+                      child: Icon(i.$4, size: 16, color: Colors.white),
+                    ),
+                    const SizedBox(height: 6),
+                    Text('${i.$2}', style: TextStyle(fontSize: 20, height: 1, color: i.$3, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 3),
+                    Text(i.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: Hr.slate, fontWeight: FontWeight.w800)),
                   ]),
                 ),
             ]);
@@ -172,7 +185,7 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
             onAction: () => context.go('/admin/hrms/departments'),
             child: _depts.isEmpty
                 ? const HrEmpty('No active departments.')
-                : Column(children: [for (final d in _depts) _row(d.name, '${d.staff.length} staff', '${d.staff.where((e) => e.active).length} active')]),
+                : Column(children: [for (final d in _depts) _row(d.name, '${d.staff.length} staff', '${d.staff.where((e) => e.active).length} active', icon: Icons.apartment_outlined)]),
           ),
           HrSection(
             title: 'Site-Wise Employee Summary',
@@ -181,7 +194,7 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
             onAction: () => context.go('/admin/hrms/employees'),
             child: _sites.isEmpty
                 ? const HrEmpty('No active sites.')
-                : Column(children: [for (final s in _sites) _row(s, '${_emps.where((e) => e.site == s).length} staff', '')]),
+                : Column(children: [for (final s in _sites) _row(s, '${_emps.where((e) => e.site == s).length} staff', '', icon: Icons.location_on_outlined)]),
           ),
         ),
         _two(
@@ -192,7 +205,7 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
             onAction: () => context.go('/admin/hrms/leaves'),
             child: pendL.isEmpty
                 ? const HrEmpty('No pending leave applications.')
-                : Column(children: [for (final l in pendL.take(5)) _row(l.employeeName, '${l.leaveType} • ${l.days} day(s)', '${Hr.date(l.from)} → ${Hr.date(l.to)}')]),
+                : Column(children: [for (final l in pendL.take(5)) _row(l.employeeName, '${l.leaveType} • ${l.days} day(s)', '${Hr.nice(l.from)} → ${Hr.nice(l.to)}', person: true)]),
           ),
           HrSection(
             title: 'Pending Overtime Approvals',
@@ -201,7 +214,7 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
             onAction: () => context.go('/admin/hrms/overtime'),
             child: pendO.isEmpty
                 ? const HrEmpty('No pending overtime requests.')
-                : Column(children: [for (final o in pendO.take(5)) _row(o.employeeName, '${o.hours}h on ${Hr.date(o.date)}', o.reason)]),
+                : Column(children: [for (final o in pendO.take(5)) _row(o.employeeName, '${o.hours}h on ${Hr.nice(o.date)}', o.reason, person: true)]),
           ),
         ),
         LayoutBuilder(builder: (ctx, box) {
@@ -213,7 +226,7 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
               onAction: () => _shiftsSheet(),
               child: _shifts.where((s) => s.active).isEmpty
                   ? const HrEmpty('No active shifts.')
-                  : Column(children: [for (final s in _shifts.where((s) => s.active)) _row(s.name, '${s.start} – ${s.end}', 'Grace ${s.graceMinutes}m')]),
+                  : Column(children: [for (final s in _shifts.where((s) => s.active)) _row(s.name, '${s.start} – ${s.end}', 'Grace ${s.graceMinutes}m', icon: Icons.schedule_rounded)]),
             ),
             HrSection(
               title: 'Upcoming Holidays',
@@ -222,7 +235,7 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
               onAction: () => context.go('/admin/hrms/holidays'),
               child: upcoming.isEmpty
                   ? const HrEmpty('No upcoming holidays.')
-                  : Column(children: [for (final h in upcoming.take(5)) _row(h.name, Hr.date(h.date), h.site)]),
+                  : Column(children: [for (final h in upcoming.take(5)) _row(h.name, Hr.nice(h.date), h.site, icon: Icons.celebration_outlined)]),
             ),
             HrSection(
               title: 'Recent Activities',
@@ -258,10 +271,20 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
         : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)]),
   );
 
-  Widget _row(String a, String b, String c) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 8),
+  Widget _row(String a, String b, String c, {IconData? icon, bool person = false}) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 9),
     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Hr.line))),
     child: Row(children: [
+      if (person)
+        Hr.avatar(a, size: 32)
+      else
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(color: Hr.goldSoft, borderRadius: BorderRadius.circular(10), border: Border.all(color: Hr.gold.withValues(alpha: 0.4))),
+          child: Icon(icon ?? Icons.circle_outlined, size: 16, color: Hr.maroon),
+        ),
+      const SizedBox(width: 10),
       Expanded(child: Text(a, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Hr.ink))),
       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
         Text(b, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Hr.ink)),
@@ -272,11 +295,11 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
 
   void _shiftsSheet() => hrSheet(context, 'Shifts', (c, set) => Column(children: [
     if (_shifts.isEmpty) const HrEmpty('No shifts configured.'),
-    for (final s in _shifts) _row(s.name, '${s.start} – ${s.end}', s.active ? 'Active • Grace ${s.graceMinutes}m' : 'Inactive'),
+    for (final s in _shifts) _row(s.name, '${s.start} – ${s.end}', s.active ? 'Active • Grace ${s.graceMinutes}m' : 'Inactive', icon: Icons.schedule_rounded),
   ]));
 
   void _logsSheet() => hrSheet(context, 'Audit Logs', (c, set) => Column(children: [
     if (_acts.isEmpty) const HrEmpty('No logs.'),
-    for (final a in _acts) _row(a.action, a.by, a.at == null ? '' : '${Hr.date(a.at)} ${hm12(a.at)}'),
+    for (final a in _acts) _row(a.action, a.by, a.at == null ? '' : '${Hr.date(a.at)} ${hm12(a.at)}', icon: Icons.history_rounded),
   ]));
 }

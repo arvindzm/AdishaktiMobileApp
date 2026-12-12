@@ -5,6 +5,7 @@ import '../../admin_hr_services/hr_service.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../shared/widgets/premium_page_header.dart';
 
 class EmployeeSalaryScreen extends StatefulWidget {
   const EmployeeSalaryScreen({super.key});
@@ -87,7 +88,7 @@ class _EmployeeSalaryScreenState extends State<EmployeeSalaryScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -146,15 +147,7 @@ class _EmployeeSalaryScreenState extends State<EmployeeSalaryScreen> {
           padding: const EdgeInsets.all(18),
           children: [
             // Page Heading
-            const Text(
-              'Employee Salary',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Select employee and date to inspect monthly salary breakdown',
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
+            const PremiumPageHeader(title: 'Employee Salary', subtitle: 'Select employee and date to inspect monthly salary breakdown', icon: Icons.payments_rounded),
             const SizedBox(height: 16),
 
             // Filter Card
@@ -162,7 +155,7 @@ class _EmployeeSalaryScreenState extends State<EmployeeSalaryScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -243,7 +236,7 @@ class _EmployeeSalaryScreenState extends State<EmployeeSalaryScreen> {
                 elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  side: const BorderSide(color: Color(0xFFECE3D8)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(18),
@@ -265,8 +258,8 @@ class _EmployeeSalaryScreenState extends State<EmployeeSalaryScreen> {
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(8)),
-                            child: Text(_salaryDetail!.status, style: const TextStyle(color: Color(0xFF15803D), fontWeight: FontWeight.bold, fontSize: 12)),
+                            decoration: BoxDecoration(color: const Color(0xFFE6F2EA), borderRadius: BorderRadius.circular(8)),
+                            child: Text(_salaryDetail!.status, style: const TextStyle(color: Color(0xFF2F7D52), fontWeight: FontWeight.bold, fontSize: 12)),
                           ),
                         ],
                       ),
@@ -299,7 +292,7 @@ class _EmployeeSalaryScreenState extends State<EmployeeSalaryScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('DEDUCTIONS', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 13)),
+                                const Text('DEDUCTIONS', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB4232C), fontSize: 13)),
                                 const SizedBox(height: 8),
                                 _salaryRow('PF (12%)', '₹ ${_salaryDetail!.pfDeduction.toStringAsFixed(0)}'),
                                 _salaryRow('Professional Tax', '₹ ${_salaryDetail!.taxDeduction.toStringAsFixed(0)}'),

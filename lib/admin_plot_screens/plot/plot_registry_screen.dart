@@ -159,7 +159,7 @@ class _PlotRegistryScreenState extends State<PlotRegistryScreen> {
                 ),
                 BkUi.field(_amount, 'Amount (₹)', '0', Icons.currency_rupee_rounded, number: true),
               ],
-              color: const Color(0xFF8A5A14)),
+              color: const Color(0xFF8A6420)),
           BkUi.section(Icons.gavel_rounded, 'Registry Details', [
             BkUi.two(
               BkUi.field(_registryNo, 'Registry No *', 'e.g. REG/2026/101', Icons.numbers_rounded),

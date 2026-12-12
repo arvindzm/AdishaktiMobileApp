@@ -10,15 +10,15 @@ import '../../../features/admin/common/widgets/admin_drawer.dart';
 
 // ─────────────── Brand colours ───────────────
 const _pMaroon = Color(0xFF6B0F1A);
-const _pDeep = Color(0xFF380808);
-const _pGold = Color(0xFFD4AF37);
-const _pGoldDark = Color(0xFFB8860B);
-const _pCream = Color(0xFFFBF8F4);
-const _pInk = Color(0xFF1E293B);
-const _pSlate = Color(0xFF64748B);
-const _pLine = Color(0xFFE2E8F0);
-const _pGreen = Color(0xFF16A34A);
-const _pRed = Color(0xFFDC2626);
+const _pDeep = Color(0xFF3A0A10);
+const _pGold = Color(0xFFC9A24A);
+const _pGoldDark = Color(0xFF9C7A2E);
+const _pCream = Color(0xFFFAF6F0);
+const _pInk = Color(0xFF2B1D1F);
+const _pSlate = Color(0xFF7D6E6A);
+const _pLine = Color(0xFFECE3D8);
+const _pGreen = Color(0xFF2F7D52);
+const _pRed = Color(0xFFB4232C);
 
 /// Icon for a permission module (catalog comes from GET /users/permissions/catalog).
 IconData _groupIcon(String name) {
@@ -72,6 +72,12 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
   final _docNoCtrl = TextEditingController();
   final _expiryCtrl = TextEditingController();
   final _panCtrl = TextEditingController();
+  // Initial salary structure (sent with POST /users as salaryStructure)
+  final _basicCtrl = TextEditingController();
+  final _hraCtrl = TextEditingController();
+  final List<_SalLine> _allowances = [];
+  final List<_SalLine> _otherEarnings = [];
+  final List<_SalLine> _deductions = [];
   String _userType = 'Backoffice Staff';
   String? _bloodGroup;
   String? _docType;
@@ -211,7 +217,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       ..showSnackBar(SnackBar(
         content: Text(msg),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: error ? _pRed : const Color(0xFF15803D),
+        backgroundColor: error ? _pRed : const Color(0xFF2F7D52),
       ));
   }
 
@@ -302,6 +308,11 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       c.clear();
     }
     _joiningDateCtrl.text = _fmt(DateTime.now());
+    _basicCtrl.clear();
+    _hraCtrl.clear();
+    _allowances.clear();
+    _otherEarnings.clear();
+    _deductions.clear();
     _userType = _userTypes.first;
     _bloodGroup = null;
     _docType = null;
@@ -354,6 +365,12 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) err ??= 'Please enter a valid Email Id';
     final pan = _panCtrl.text.trim().toUpperCase();
     if (pan.isNotEmpty && !RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$').hasMatch(pan)) err ??= 'PAN Number is not valid (e.g. ABCDE1234F)';
+    if (_editingId == null) {
+      if (_amt(_basicCtrl) <= 0) err ??= 'Please enter the Basic Salary (must be more than 0)';
+      for (final l in [..._allowances, ..._otherEarnings, ..._deductions]) {
+        if (l.name.text.trim().isEmpty && _amt(l.amount) > 0) err ??= 'Please enter a name for every salary line';
+      }
+    }
     if (err != null) return _toast(err, error: true);
 
     setState(() => _savingUser = true);
@@ -413,7 +430,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
           _activeTab = 1;
         });
       } else {
-        final r = await PermissionsService.saveUser(user, password: _newPassword());
+        final r = await PermissionsService.saveUser(user, password: _newPassword(), salaryStructure: _salaryJson(user.joiningDate));
         _toast(r.message);
         setState(() {
           _clearForm();
@@ -440,7 +457,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBF5F2),
+        color: const Color(0xFFFAF6F0),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _pGold.withValues(alpha: 0.4)),
       ),
@@ -479,9 +496,9 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
           row(title == 'Login Credentials' ? 'Initial Password' : 'New Password', r.initialPassword),
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: const Color(0xFFFFF7E6), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: const Color(0xFFFBF3E4), borderRadius: BorderRadius.circular(10)),
             child: const Text('Note this password now – it will NOT be shown again.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF92400E), fontWeight: FontWeight.w700)),
+                style: TextStyle(fontSize: 12, color: Color(0xFF8A6420), fontWeight: FontWeight.w700)),
           ),
         ]),
         actions: [
@@ -701,7 +718,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
                     height: 30,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: _activeTab == i ? _pGold.withValues(alpha: 0.18) : const Color(0xFFFBF1F2),
+                      color: _activeTab == i ? _pGold.withValues(alpha: 0.18) : const Color(0xFFFBEFEF),
                       border: Border.all(color: _activeTab == i ? _pGold : _pMaroon.withValues(alpha: 0.15)),
                     ),
                     child: Icon(steps[i].$1, size: 16, color: _activeTab == i ? _pGold : _pMaroon),
@@ -735,7 +752,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
     decoration: BoxDecoration(
       gradient: const LinearGradient(
-        colors: [_pDeep, _pMaroon, Color(0xFF8A1C24)],
+        colors: [_pDeep, _pMaroon, Color(0xFF8B1A2B)],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
@@ -749,7 +766,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
         height: 46,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: const LinearGradient(colors: [Color(0xFFFFF1C1), _pGold, _pGoldDark]),
+          gradient: const LinearGradient(colors: [Color(0xFFF7EBC8), _pGold, _pGoldDark]),
           border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 1.5),
         ),
         child: Icon(icon, color: _pDeep, size: 22),
@@ -800,11 +817,11 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
 
   InputDecoration _deco(String hint, IconData? icon, {Widget? suffix}) => InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13.5, fontWeight: FontWeight.w500),
+    hintStyle: const TextStyle(color: Color(0xFFB8ABA5), fontSize: 13.5, fontWeight: FontWeight.w500),
     prefixIcon: icon == null ? null : Icon(icon, color: _pMaroon, size: 20),
     suffixIcon: suffix,
     filled: true,
-    fillColor: const Color(0xFFF8FAFC),
+    fillColor: const Color(0xFFFAF6F0),
     isDense: true,
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _pLine)),
@@ -815,7 +832,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
   Widget _label(String text, {String? badge}) => Padding(
     padding: const EdgeInsets.only(top: 10, bottom: 6),
     child: Row(children: [
-      Text(text, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155))),
+      Text(text, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF2B1D1F))),
       if (badge != null) ...[
         const Spacer(),
         Container(
@@ -859,7 +876,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
           isExpanded: true,
           borderRadius: BorderRadius.circular(14),
           dropdownColor: Colors.white,
-          hint: const Text('Select', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13.5)),
+          hint: const Text('Select', style: TextStyle(color: Color(0xFFB8ABA5), fontSize: 13.5)),
           decoration: _deco('Select', icon),
           items: [
             for (final i in items)
@@ -909,6 +926,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
         _field(_emailCtrl, 'Email Id *', 'employee@auctech.com', Icons.alternate_email_rounded, type: TextInputType.emailAddress),
         _field(_qualificationCtrl, 'Qualification', 'e.g. B.Tech, MBA, MCA', Icons.school_outlined),
       ]),
+      if (!editing) _salarySection(),
       _section(
           Icons.account_balance_rounded,
           'Bank Details',
@@ -919,7 +937,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
               _field(_ifscCtrl, 'IFSC Code', 'HDFC0001234', Icons.qr_code_2_rounded, upper: true, max: 11),
             ),
           ],
-          color: const Color(0xFF8A5A14)),
+          color: const Color(0xFF8A6420)),
       _section(
           Icons.phone_in_talk_rounded,
           'Emergency Contact',
@@ -930,7 +948,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
               _drop('Blood Group', Icons.bloodtype_outlined, _bloodGroup, _bloodGroups, (v) => setState(() => _bloodGroup = v)),
             ),
           ],
-          color: const Color(0xFF8A5A14)),
+          color: const Color(0xFF8A6420)),
       _section(
           Icons.fingerprint_rounded,
           'Identity & Photo',
@@ -948,7 +966,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
               Expanded(child: _scanPicker()),
             ]),
           ],
-          color: const Color(0xFF8A5A14)),
+          color: const Color(0xFF8A6420)),
       const SizedBox(height: 18),
       _primaryButton(
         editing ? 'Update Employee' : 'Register Employee',
@@ -957,6 +975,148 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
         _saveUser,
       ),
     ];
+  }
+
+  // ── Salary structure (Add User only) ──
+  double _amt(TextEditingController c) => double.tryParse(c.text.trim()) ?? 0;
+  double _sum(List<_SalLine> l) => l.fold(0.0, (a, x) => a + _amt(x.amount));
+  double get _grossPay => _amt(_basicCtrl) + _amt(_hraCtrl) + _sum(_allowances) + _sum(_otherEarnings);
+
+  /// InitialSalaryStructureInput {effectiveFrom (= joining date), basicSalary, hra, allowances[], otherEarnings[], deductions[]}
+  Map<String, dynamic> _salaryJson(String joiningDate) {
+    List<Map<String, dynamic>> items(List<_SalLine> l) => [
+      for (final x in l)
+        if (x.name.text.trim().isNotEmpty && _amt(x.amount) > 0) {'name': x.name.text.trim(), 'amount': _amt(x.amount)},
+    ];
+    return {
+      'effectiveFrom': joiningDate,
+      'basicSalary': _amt(_basicCtrl),
+      'hra': _amt(_hraCtrl),
+      'allowances': items(_allowances),
+      'otherEarnings': items(_otherEarnings),
+      'deductions': items(_deductions),
+    };
+  }
+
+  String _money(double v) => '₹ ${v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2)}';
+
+  Widget _amountField(TextEditingController c, String label, String hint) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    _label(label),
+    TextField(
+      controller: c,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+      onChanged: (_) => setState(() {}),
+      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: _pInk),
+      decoration: _deco(hint, Icons.currency_rupee_rounded),
+    ),
+  ]);
+
+  Widget _lineGroup(String title, String example, List<_SalLine> list, Color color) => Container(
+    margin: const EdgeInsets.only(top: 12),
+    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.05),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: color.withValues(alpha: 0.25)),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Container(width: 4, height: 16, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
+        const SizedBox(width: 8),
+        Expanded(child: Text(title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: color))),
+        if (list.isNotEmpty) Text(_money(_sum(list)), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: color)),
+      ]),
+      for (final l in list)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Expanded(
+              flex: 3,
+              child: TextField(
+                controller: l.name,
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _pInk),
+                decoration: _deco(example, null),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: TextField(
+                controller: l.amount,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                onChanged: (_) => setState(() {}),
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _pInk),
+                decoration: _deco('Amount', null),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Remove',
+              onPressed: () => setState(() => list.remove(l)),
+              icon: const Icon(Icons.remove_circle_outline_rounded, color: _pRed, size: 22),
+            ),
+          ]),
+        ),
+      const SizedBox(height: 6),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => setState(() => list.add(_SalLine())),
+          icon: Icon(Icons.add_circle_outline_rounded, size: 18, color: color),
+          label: Text('Add ${title.toLowerCase().replaceAll(RegExp(r's$'), '')}', style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+        ),
+      ),
+    ]),
+  );
+
+  Widget _salarySection() {
+    final gross = _grossPay;
+    final ded = _sum(_deductions);
+    Widget total(String k, double v, Color c) => Expanded(
+      child: Column(children: [
+        Text(k, style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 3),
+        FittedBox(child: Text(_money(v), style: TextStyle(color: c, fontSize: 15, fontWeight: FontWeight.w900))),
+      ]),
+    );
+    return _section(Icons.account_balance_wallet_rounded, 'Salary Structure', [
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: const Color(0xFFFBF3E4), borderRadius: BorderRadius.circular(12), border: Border.all(color: _pLine)),
+        child: Row(children: [
+          const Icon(Icons.info_outline_rounded, size: 18, color: _pGoldDark),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Monthly salary. It starts from the joining date (${_joiningDateCtrl.text.isEmpty ? '-' : _joiningDateCtrl.text}).',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _pSlate),
+            ),
+          ),
+        ]),
+      ),
+      _two(
+        _amountField(_basicCtrl, 'Basic Salary *', 'e.g. 15000'),
+        _amountField(_hraCtrl, 'HRA', 'e.g. 6000'),
+      ),
+      _lineGroup('Allowances', 'e.g. Conveyance', _allowances, _pGreen),
+      _lineGroup('Other Earnings', 'e.g. Incentive', _otherEarnings, const Color(0xFF3F5E78)),
+      _lineGroup('Deductions', 'e.g. PF', _deductions, _pRed),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [_pDeep, _pMaroon]),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(children: [
+          total('Gross', gross, Colors.white),
+          total('Deductions', ded, const Color(0xFFF3B8B8)),
+          total('Net Pay', gross - ded, _pGold),
+        ]),
+      ),
+    ]);
   }
 
   Widget _photoPicker() {
@@ -979,7 +1139,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: const Color(0xFFFBF1F2),
+          color: const Color(0xFFFBEFEF),
           border: Border.all(color: _pGold, width: 1.5),
         ),
         child: avatar,
@@ -995,7 +1155,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       width: 64,
       height: 64,
       decoration: BoxDecoration(
-        color: _docScan.isEmpty ? const Color(0xFFF1F5F9) : _pGreen.withValues(alpha: 0.12),
+        color: _docScan.isEmpty ? const Color(0xFFF6F0E8) : _pGreen.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Icon(_docScan.isEmpty ? Icons.upload_file_rounded : Icons.task_rounded, size: 30, color: _docScan.isEmpty ? _pSlate : _pGreen),
@@ -1013,7 +1173,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _pGold.withValues(alpha: 0.5)),
-        color: const Color(0xFFFFFCF5),
+        color: const Color(0xFFFDFAF5),
       ),
       child: Column(children: [
         child,
@@ -1381,7 +1541,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: Row(children: [
-            Expanded(child: _actionBtn(Icons.visibility_outlined, 'View', const Color(0xFF0369A1), () => _showUserDetails(u))),
+            Expanded(child: _actionBtn(Icons.visibility_outlined, 'View', const Color(0xFF3F5E78), () => _showUserDetails(u))),
             const SizedBox(width: 6),
             Expanded(child: _actionBtn(Icons.edit_outlined, 'Edit', _pGoldDark, () => _startEdit(u))),
             const SizedBox(width: 6),
@@ -1515,7 +1675,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
             isExpanded: true,
             borderRadius: BorderRadius.circular(14),
             dropdownColor: Colors.white,
-            hint: const Text('Select user', style: TextStyle(color: Color(0xFF94A3B8))),
+            hint: const Text('Select user', style: TextStyle(color: Color(0xFFB8ABA5))),
             decoration: _deco('Select user', Icons.person_search_rounded),
             items: [
               for (final u in activeUsers)
@@ -1536,7 +1696,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFBF1F2),
+                color: const Color(0xFFFBEFEF),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: _pMaroon.withValues(alpha: 0.12)),
               ),
@@ -1566,7 +1726,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
                   child: LinearProgressIndicator(
                     value: _totalPerms == 0 ? 0 : (count / _totalPerms).clamp(0, 1).toDouble(),
                     minHeight: 8,
-                    backgroundColor: const Color(0xFFF1F5F9),
+                    backgroundColor: const Color(0xFFF6F0E8),
                     valueColor: const AlwaysStoppedAnimation(_pGoldDark),
                   ),
                 ),
@@ -1653,7 +1813,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
                 height: 40,
                 decoration: BoxDecoration(
                   gradient: on > 0 ? const LinearGradient(colors: [_pMaroon, _pDeep]) : null,
-                  color: on > 0 ? null : const Color(0xFFF1F5F9),
+                  color: on > 0 ? null : const Color(0xFFF6F0E8),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(_groupIcon(g.name), size: 20, color: on > 0 ? _pGold : _pSlate),
@@ -1682,7 +1842,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
         ),
         if (open)
           Container(
-            color: const Color(0xFFFBF8F4),
+            color: const Color(0xFFFAF6F0),
             padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
             child: Column(children: [for (final i in g.items) _itemCard(g, i)]),
           ),
@@ -1760,4 +1920,10 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       ),
     );
   }
+}
+
+/// One salary line (name + amount) in the Add User salary section.
+class _SalLine {
+  final name = TextEditingController();
+  final amount = TextEditingController();
 }

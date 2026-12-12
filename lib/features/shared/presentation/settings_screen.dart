@@ -12,16 +12,16 @@ import '../../admin/common/widgets/admin_drawer.dart' show showPremiumLogoutDial
 
 // ─────────────── Brand colours ───────────────
 const _maroon = Color(0xFF6B0F1A);
-const _deep = Color(0xFF380808);
-const _gold = Color(0xFFD4AF37);
-const _goldDark = Color(0xFFB8860B);
-const _goldLight = Color(0xFFFFE08A);
-const _ink = Color(0xFF1E293B);
-const _slate = Color(0xFF64748B);
+const _deep = Color(0xFF3A0A10);
+const _gold = Color(0xFFC9A24A);
+const _goldDark = Color(0xFF9C7A2E);
+const _goldLight = Color(0xFFF3E3B5);
+const _ink = Color(0xFF2B1D1F);
+const _slate = Color(0xFF7D6E6A);
 const _line = Color(0xFFE8E1DA);
-const _cream = Color(0xFFF7F4F1);
-const _green = Color(0xFF16A34A);
-const _red = Color(0xFFDC2626);
+const _cream = Color(0xFFFAF6F0);
+const _green = Color(0xFF2F7D52);
+const _red = Color(0xFFB4232C);
 
 /// Account APIs for the logged-in user (Admin / Associate / Customer).
 /// Tries the known routes one by one and NEVER reports a fake success.
@@ -201,7 +201,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ..showSnackBar(SnackBar(
         content: Text(msg),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: error ? _red : const Color(0xFF15803D),
+        backgroundColor: error ? _red : const Color(0xFF2F7D52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ));
   }
@@ -501,7 +501,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFFFF1C1), _gold, _goldDark])),
+      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFF7EBC8), _gold, _goldDark])),
       child: Text(t.isEmpty ? '?' : t, style: TextStyle(color: _deep, fontWeight: FontWeight.w900, fontSize: size * 0.34)),
     );
   }
@@ -511,7 +511,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: const SweepGradient(colors: [_gold, _goldLight, _gold, Color(0xFF8B6914), _gold]),
+        gradient: const SweepGradient(colors: [_gold, _goldLight, _gold, Color(0xFF9C7A2E), _gold]),
         boxShadow: [BoxShadow(color: _gold.withValues(alpha: 0.45), blurRadius: 16)],
       ),
       child: Container(
@@ -548,7 +548,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF8A1C24), _maroon, _deep],
+          colors: [Color(0xFF8B1A2B), _maroon, _deep],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -705,7 +705,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Container(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [Color(0xFFFBF1F2), Colors.white]),
+              gradient: LinearGradient(colors: [Color(0xFFFBEFEF), Colors.white]),
               border: Border(bottom: BorderSide(color: Color(0xFFF3ECE6))),
             ),
             child: Row(children: [
@@ -847,7 +847,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final s = _strength;
     final p = _newCtrl.text;
     final labels = ['Too weak', 'Weak', 'Fair', 'Good', 'Strong'];
-    final colors = [_red, _red, const Color(0xFFF59E0B), const Color(0xFF65A30D), _green];
+    final colors = [_red, _red, const Color(0xFFB7832F), const Color(0xFF2F7D52), _green];
     final match = _confirmCtrl.text.isNotEmpty && _confirmCtrl.text == p;
     final mismatch = _confirmCtrl.text.isNotEmpty && _confirmCtrl.text != p;
     final ready = _currentCtrl.text.isNotEmpty && p.length >= 8 && match;
@@ -988,4 +988,4 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     ]),
   );
-}
+}

@@ -180,7 +180,7 @@ class _AssociateUpdateProfileScreenState extends State<AssociateUpdateProfileScr
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isSuccess ? Colors.green : Colors.red,
+        backgroundColor: isSuccess ? const Color(0xFF2F7D52) : const Color(0xFFB4232C),
       ),
     );
   }

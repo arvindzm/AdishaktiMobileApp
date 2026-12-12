@@ -17,14 +17,14 @@ class BalanceSheetScreen extends StatefulWidget {
 
 class _BalanceSheetScreenState extends State<BalanceSheetScreen> {
   static const _palette = [
-    Color(0xFF7A1F2B),
+    Color(0xFF8B1A2B),
     Color(0xFFC9A04F),
-    Color(0xFF2563EB),
-    Color(0xFF16A34A),
-    Color(0xFF9333EA),
-    Color(0xFFEA580C),
-    Color(0xFF0891B2),
-    Color(0xFFDB2777)
+    Color(0xFF3F5E78),
+    Color(0xFF2F7D52),
+    Color(0xFF7A4A7E),
+    Color(0xFFB7832F),
+    Color(0xFF3F5E78),
+    Color(0xFF7A4A7E)
   ];
   DateTime _asOf = DateTime.now();
   BalanceSheetResult? _d;
@@ -247,7 +247,7 @@ class _BalanceSheetScreenState extends State<BalanceSheetScreen> {
             for (var i = 0; i < tx.length; i++) _txCard(i + 1, tx[i]),
             AcUi.totals([
               ('Transactions', '${tx.length}', Colors.white),
-              ('Filtered Total (Net)', BkUi.rs(net), net < 0 ? const Color(0xFFFCA5A5) : BkUi.goldLight)
+              ('Filtered Total (Net)', BkUi.rs(net), net < 0 ? const Color(0xFFF0B4B4) : BkUi.goldLight)
             ]),
           ],
         ],

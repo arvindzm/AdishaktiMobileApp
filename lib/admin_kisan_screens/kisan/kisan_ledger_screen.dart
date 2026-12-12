@@ -5,6 +5,7 @@ import '../../admin_kisan_services/kisan_service.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../shared/widgets/premium_page_header.dart';
 
 class KisanLedgerScreen extends StatefulWidget {
   const KisanLedgerScreen({
@@ -65,7 +66,7 @@ class _KisanLedgerScreenState extends State<KisanLedgerScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -124,15 +125,7 @@ class _KisanLedgerScreenState extends State<KisanLedgerScreen> {
           padding: const EdgeInsets.all(18),
           children: [
             // Page Heading
-            const Text(
-              'Kisan Financial Ledger',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Inspect land account statement, total land cost, payments made, and outstanding balances',
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
+            const PremiumPageHeader(title: 'Kisan Financial Ledger', subtitle: 'Inspect land account statement, total land cost, payments made, and outstanding balances', icon: Icons.account_balance_wallet_rounded),
             const SizedBox(height: 16),
 
             // Search Card
@@ -140,7 +133,7 @@ class _KisanLedgerScreenState extends State<KisanLedgerScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -204,7 +197,7 @@ class _KisanLedgerScreenState extends State<KisanLedgerScreen> {
                 elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  side: const BorderSide(color: Color(0xFFECE3D8)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(18),
@@ -225,8 +218,8 @@ class _KisanLedgerScreenState extends State<KisanLedgerScreen> {
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(8)),
-                            child: Text(_kisanDetails!.status, style: const TextStyle(color: Color(0xFF15803D), fontWeight: FontWeight.bold, fontSize: 12)),
+                            decoration: BoxDecoration(color: const Color(0xFFE6F2EA), borderRadius: BorderRadius.circular(8)),
+                            child: Text(_kisanDetails!.status, style: const TextStyle(color: Color(0xFF2F7D52), fontWeight: FontWeight.bold, fontSize: 12)),
                           ),
                         ],
                       ),
@@ -246,8 +239,8 @@ class _KisanLedgerScreenState extends State<KisanLedgerScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
                             _summaryCol('TOTAL LAND COST', '₹ ${_kisanDetails!.totalAmount.toStringAsFixed(0)}', AppColors.maroon),
-                            _summaryCol('PAID AMOUNT', '₹ ${_kisanDetails!.paidAmount.toStringAsFixed(0)}', Colors.green.shade800),
-                            _summaryCol('BALANCE', '₹ ${_kisanDetails!.balanceAmount.toStringAsFixed(0)}', Colors.red.shade800),
+                            _summaryCol('PAID AMOUNT', '₹ ${_kisanDetails!.paidAmount.toStringAsFixed(0)}', const Color(0xFF1F5A3A)),
+                            _summaryCol('BALANCE', '₹ ${_kisanDetails!.balanceAmount.toStringAsFixed(0)}', const Color(0xFF8E1B22)),
                           ],
                         ),
                       ),
@@ -262,7 +255,7 @@ class _KisanLedgerScreenState extends State<KisanLedgerScreen> {
                 elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  side: const BorderSide(color: Color(0xFFECE3D8)),
                 ),
                 child: Column(
                   children: [
@@ -290,7 +283,7 @@ class _KisanLedgerScreenState extends State<KisanLedgerScreen> {
                           ? Container(
                               padding: const EdgeInsets.all(28),
                               alignment: Alignment.center,
-                              decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(16)),
+                              decoration: BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(16)),
                               child: const Column(
                                 children: [
                                   Icon(Icons.receipt_long_outlined, size: 48, color: AppColors.muted),
@@ -302,7 +295,7 @@ class _KisanLedgerScreenState extends State<KisanLedgerScreen> {
                           : SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               child: DataTable(
-                                headingRowColor: WidgetStateProperty.all(const Color(0xFFFFF9EE)),
+                                headingRowColor: WidgetStateProperty.all(const Color(0xFFFFFCF7)),
                                 columnSpacing: 18,
                                 columns: const [
                                   DataColumn(label: Text('#', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
@@ -318,7 +311,7 @@ class _KisanLedgerScreenState extends State<KisanLedgerScreen> {
                                     DataCell(Text('${idx + 1}')),
                                     DataCell(Text(txn.transactionDate)),
                                     DataCell(Text(txn.particular, style: const TextStyle(fontWeight: FontWeight.bold))),
-                                    DataCell(Text('₹ ${txn.amount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green))),
+                                    DataCell(Text('₹ ${txn.amount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2F7D52)))),
                                     DataCell(Text(txn.mode)),
                                     DataCell(Text(txn.narration)),
                                   ]);

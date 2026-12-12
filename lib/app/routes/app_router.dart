@@ -213,7 +213,7 @@ class AppRouter {
           path: '/admin/hrms/attendance',
           builder: (context, state) => HrmsAttendanceScreen(
               key: ValueKey(state.uri.toString()), initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)),
-      GoRoute(path: '/admin/hrms/leaves', builder: (context, state) => const HrmsLeavesScreen()),
+      GoRoute(path: '/admin/hrms/leaves', builder: (context, state) => HrmsLeavesScreen(key: ValueKey(state.uri.toString()), focusId: state.uri.queryParameters['id'] ?? '')),
       GoRoute(path: '/admin/hrms/holidays', builder: (context, state) => const HrmsHolidaysScreen()),
       GoRoute(path: '/admin/hrms/overtime', builder: (context, state) => const HrmsOvertimeScreen()),
       GoRoute(path: '/admin/hrms/salary-structures', builder: (context, state) => const HrmsSalaryStructuresScreen()),

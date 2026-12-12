@@ -151,11 +151,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     growth: '+12%',
                     icon: Icons.groups_rounded,
                     gradientColors: const [
-                      Color(0xFF3B82F6),
-                      Color(0xFF1D4ED8),
-                      Color(0xFF1E1B4B),
+                      Color(0xFF3F5E78),
+                      Color(0xFF3F5E78),
+                      Color(0xFF3A0A10),
                     ],
-                    accentColor: const Color(0xFF93C5FD),
+                    accentColor: const Color(0xFF8FA6BB),
                     onTap: () async {
                       await context.push('/admin/associate/level-associate-list');
                       if (mounted) _loadDashboardCounts();
@@ -168,11 +168,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     growth: '+8%',
                     icon: Icons.people_rounded,
                     gradientColors: const [
-                      Color(0xFF10B981),
-                      Color(0xFF059669),
-                      Color(0xFF064E3B),
+                      Color(0xFF2F7D52),
+                      Color(0xFF2F7D52),
+                      Color(0xFF1F5A3A),
                     ],
-                    accentColor: const Color(0xFFA7F3D0),
+                    accentColor: const Color(0xFFE6F2EA),
                     onTap: () async {
                       await context.push('/admin/customers');
                       if (mounted) _loadDashboardCounts();
@@ -185,11 +185,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     growth: '+18%',
                     icon: Icons.payments_rounded,
                     gradientColors: const [
-                      Color(0xFF991B1B),
-                      Color(0xFF781C1C),
-                      Color(0xFF380808),
+                      Color(0xFF8E1B22),
+                      Color(0xFF6B0F1A),
+                      Color(0xFF3A0A10),
                     ],
-                    accentColor: const Color(0xFFFCA5A5),
+                    accentColor: const Color(0xFFF0B4B4),
                     onTap: () => context.go('/admin/reports/collection'),
                   ),
                   DashboardStatCard(
@@ -199,11 +199,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     growth: '+15%',
                     icon: Icons.trending_up_rounded,
                     gradientColors: const [
-                      Color(0xFFF59E0B),
-                      Color(0xFFD97706),
-                      Color(0xFF78350F),
+                      Color(0xFFB7832F),
+                      Color(0xFFB7832F),
+                      Color(0xFF8A6420),
                     ],
-                    accentColor: const Color(0xFFFDE68A),
+                    accentColor: const Color(0xFFF3E3B5),
                     onTap: () => context.go('/admin/reports/self-team-business'),
                   ),
                 ],
@@ -260,7 +260,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             final plotNo = index + 1;
             final isBooked = plotNo % 5 == 0;
             final isReserved = plotNo % 7 == 0;
-            final color = isBooked ? AppColors.maroon : (isReserved ? Colors.orange : Colors.green);
+            final color = isBooked ? AppColors.maroon : (isReserved ? const Color(0xFFB7832F) : const Color(0xFF2F7D52));
 
             return Container(
               decoration: BoxDecoration(
@@ -314,8 +314,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                     ),
                     Chip(
-                      label: const Text('Confirmed', style: TextStyle(color: Colors.green, fontSize: 11, fontWeight: FontWeight.bold)),
-                      backgroundColor: Colors.green.withValues(alpha: 0.12),
+                      label: const Text('Confirmed', style: TextStyle(color: Color(0xFF2F7D52), fontSize: 11, fontWeight: FontWeight.bold)),
+                      backgroundColor: const Color(0xFF2F7D52).withValues(alpha: 0.12),
                     ),
                   ],
                 ),
@@ -371,8 +371,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                     ),
                     Chip(
-                      label: const Text('Active', style: TextStyle(color: Colors.green, fontSize: 11, fontWeight: FontWeight.bold)),
-                      backgroundColor: Colors.green.withValues(alpha: 0.12),
+                      label: const Text('Active', style: TextStyle(color: Color(0xFF2F7D52), fontSize: 11, fontWeight: FontWeight.bold)),
+                      backgroundColor: const Color(0xFF2F7D52).withValues(alpha: 0.12),
                     ),
                   ],
                 ),
@@ -432,8 +432,8 @@ class RecentBookingItem {
     this.location = 'Noida',
     this.date = '24 Oct 2024',
     this.imagePath = '',
-    this.avatarBg = const Color(0xFFFEF3C7),
-    this.avatarTextColor = const Color(0xFFB45309),
+    this.avatarBg = const Color(0xFFFBF3E4),
+    this.avatarTextColor = const Color(0xFFB7832F),
     this.mobile = '',
     this.associate = '',
     this.paid = 0,
@@ -481,7 +481,7 @@ class _PropertyStatusCard extends StatefulWidget {
 /// Live counts from GET /api/plots (Plot Master), filterable by site.
 class _PropertyStatusCardState extends State<_PropertyStatusCard> {
   static const _maroon = Color(0xFF6B0F1A);
-  static const _gold = Color(0xFFD4AF37);
+  static const _gold = Color(0xFFC9A24A);
   static const _all = 'All Sites';
 
   List<BookingPlot>? _plots;
@@ -545,7 +545,7 @@ class _PropertyStatusCardState extends State<_PropertyStatusCard> {
           PopupMenuItem(
             value: s,
             child: Row(children: [
-              Icon(s == _all ? Icons.public_rounded : Icons.domain_rounded, size: 16, color: s == _site ? _maroon : const Color(0xFF64748B)),
+              Icon(s == _all ? Icons.public_rounded : Icons.domain_rounded, size: 16, color: s == _site ? _maroon : const Color(0xFF7D6E6A)),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(s,
@@ -553,7 +553,7 @@ class _PropertyStatusCardState extends State<_PropertyStatusCard> {
                     style: TextStyle(
                         fontSize: 13,
                         fontWeight: s == _site ? FontWeight.w800 : FontWeight.w500,
-                        color: s == _site ? _maroon : const Color(0xFF1E293B))),
+                        color: s == _site ? _maroon : const Color(0xFF2B1D1F))),
               ),
             ]),
           ),
@@ -626,10 +626,10 @@ class _PropertyStatusCardState extends State<_PropertyStatusCard> {
       )
           : _siteChip(sites),
       items: [
-        _BreakdownItem('Available', c['Available']!, const Color(0xFFD4AF37), Icons.home_rounded),
+        _BreakdownItem('Available', c['Available']!, const Color(0xFFC9A24A), Icons.home_rounded),
         _BreakdownItem('Sold', c['Sold']!, const Color(0xFF6B0F1A), Icons.verified_rounded),
-        _BreakdownItem('Booked', c['Booked']!, const Color(0xFFF58220), Icons.event_available_rounded),
-        _BreakdownItem('Cancelled', c['Cancelled']!, const Color(0xFFDC2626), Icons.cancel_rounded),
+        _BreakdownItem('Booked', c['Booked']!, const Color(0xFFB7832F), Icons.event_available_rounded),
+        _BreakdownItem('Cancelled', c['Cancelled']!, const Color(0xFFB4232C), Icons.cancel_rounded),
       ],
     );
   }
@@ -657,12 +657,12 @@ class _ClientSourceCard extends StatelessWidget {
       unitWord: 'clients',
       route: '/admin/customers',
       isLoading: isLoading,
-      tint: const Color(0xFFF6F1FD),
+      tint: const Color(0xFFFBF3E4),
       items: [
-        _BreakdownItem('Walk-in', walkIn, const Color(0xFFD4AF37), Icons.directions_walk_rounded),
+        _BreakdownItem('Walk-in', walkIn, const Color(0xFFC9A24A), Icons.directions_walk_rounded),
         _BreakdownItem('Online', online, const Color(0xFF6B0F1A), Icons.public_rounded),
-        _BreakdownItem('Reference', reference, const Color(0xFF5B8DEF), Icons.handshake_rounded),
-        _BreakdownItem('Other', other, const Color(0xFF8B5CF6), Icons.more_horiz_rounded),
+        _BreakdownItem('Reference', reference, const Color(0xFF8FA6BB), Icons.handshake_rounded),
+        _BreakdownItem('Other', other, const Color(0xFF7A4A7E), Icons.more_horiz_rounded),
       ],
     );
   }
@@ -701,10 +701,10 @@ class _PremiumBreakdownCard extends StatefulWidget {
 
 class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with SingleTickerProviderStateMixin {
   static const _maroon = Color(0xFF6B0F1A);
-  static const _deepMaroon = Color(0xFF380808);
-  static const _gold = Color(0xFFD4AF37);
-  static const _slate = Color(0xFF64748B);
-  static const _ink = Color(0xFF1E293B);
+  static const _deepMaroon = Color(0xFF3A0A10);
+  static const _gold = Color(0xFFC9A24A);
+  static const _slate = Color(0xFF7D6E6A);
+  static const _ink = Color(0xFF2B1D1F);
 
   static const _ranges = ['This Week', 'This Month', 'This Year'];
   String _range = 'This Month';
@@ -748,7 +748,7 @@ class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with Singl
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFF0E6E3)),
+        border: Border.all(color: const Color(0xFFECE3D8)),
         boxShadow: [BoxShadow(color: _maroon.withValues(alpha: 0.06), blurRadius: 24, offset: const Offset(0, 10))],
       ),
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
@@ -994,7 +994,7 @@ class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with Singl
                   decoration: BoxDecoration(
                     color: isSel ? it.color.withValues(alpha: 0.08) : Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: isSel ? it.color.withValues(alpha: 0.55) : const Color(0xFFF0E9E7), width: isSel ? 1.4 : 1),
+                    border: Border.all(color: isSel ? it.color.withValues(alpha: 0.55) : const Color(0xFFECE3D8), width: isSel ? 1.4 : 1),
                     boxShadow: isSel
                         ? [BoxShadow(color: it.color.withValues(alpha: 0.18), blurRadius: 12, offset: const Offset(0, 4))]
                         : const [BoxShadow(color: Color(0x08000000), blurRadius: 6, offset: Offset(0, 2))],
@@ -1159,18 +1159,18 @@ class _BookingStatusStyle {
   static _BookingStatusStyle of(String status) {
     final l = status.toLowerCase();
     if (l.contains('cancel') || l.contains('reject')) {
-      return const _BookingStatusStyle(Color(0xFFB91C1C), Color(0xFFFEE2E2), Icons.cancel_rounded);
+      return const _BookingStatusStyle(Color(0xFFB4232C), Color(0xFFFBEFEF), Icons.cancel_rounded);
     }
     if (l.contains('pending') || l.contains('hold') || l.contains('due')) {
-      return const _BookingStatusStyle(Color(0xFFB45309), Color(0xFFFEF3C7), Icons.hourglass_top_rounded);
+      return const _BookingStatusStyle(Color(0xFFB7832F), Color(0xFFFBF3E4), Icons.hourglass_top_rounded);
     }
     if (l.contains('process') || l.contains('registry') || l.contains('review')) {
-      return const _BookingStatusStyle(Color(0xFF1D4ED8), Color(0xFFDBEAFE), Icons.autorenew_rounded);
+      return const _BookingStatusStyle(Color(0xFF3F5E78), Color(0xFFE6ECF2), Icons.autorenew_rounded);
     }
     if (l.contains('confirm') || l.contains('book') || l.contains('active') || l.contains('complet') || l.contains('paid') || l.contains('sold')) {
-      return const _BookingStatusStyle(Color(0xFF15803D), Color(0xFFDCFCE7), Icons.verified_rounded);
+      return const _BookingStatusStyle(Color(0xFF2F7D52), Color(0xFFE6F2EA), Icons.verified_rounded);
     }
-    return const _BookingStatusStyle(Color(0xFF475569), Color(0xFFF1F5F9), Icons.info_rounded);
+    return const _BookingStatusStyle(Color(0xFF5E4E4A), Color(0xFFF6F0E8), Icons.info_rounded);
   }
 }
 
@@ -1191,10 +1191,10 @@ class _RecentBookingsCard extends StatefulWidget {
 
 class _RecentBookingsCardState extends State<_RecentBookingsCard> {
   static const _maroon = Color(0xFF6B0F1A);
-  static const _deepMaroon = Color(0xFF380808);
-  static const _gold = Color(0xFFD4AF37);
-  static const _slate = Color(0xFF64748B);
-  static const _ink = Color(0xFF1E293B);
+  static const _deepMaroon = Color(0xFF3A0A10);
+  static const _gold = Color(0xFFC9A24A);
+  static const _slate = Color(0xFF7D6E6A);
+  static const _ink = Color(0xFF2B1D1F);
 
   String _filter = 'All';
   List<RecentBookingItem> _items = [];
@@ -1204,10 +1204,10 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
 
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   static const _avatarColors = [
-    (Color(0xFFFEF3C7), Color(0xFFB45309)),
-    (Color(0xFFDBEAFE), Color(0xFF1D4ED8)),
-    (Color(0xFFFCE7F3), Color(0xFFBE185D)),
-    (Color(0xFFDCFCE7), Color(0xFF15803D)),
+    (Color(0xFFFBF3E4), Color(0xFFB7832F)),
+    (Color(0xFFE6ECF2), Color(0xFF3F5E78)),
+    (Color(0xFFFBF3E4), Color(0xFF8B1A2B)),
+    (Color(0xFFE6F2EA), Color(0xFF2F7D52)),
   ];
 
   @override
@@ -1325,7 +1325,7 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
     ];
     final list = _filter == 'All' ? all : all.where((b) => b.status == _filter).toList();
     final totalValue = all.fold<double>(0, (s, b) => s + _parseRupees(b.amount));
-    final confirmed = all.where((b) => _BookingStatusStyle.of(b.status).fg == const Color(0xFF15803D)).length;
+    final confirmed = all.where((b) => _BookingStatusStyle.of(b.status).fg == const Color(0xFF2F7D52)).length;
 
     return Container(
       decoration: BoxDecoration(
@@ -1335,7 +1335,7 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFF0E6E3)),
+        border: Border.all(color: const Color(0xFFECE3D8)),
         boxShadow: [BoxShadow(color: _maroon.withValues(alpha: 0.06), blurRadius: 24, offset: const Offset(0, 10))],
       ),
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
@@ -1398,14 +1398,14 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: (_error == null ? const Color(0xFF16A34A) : const Color(0xFFB91C1C)).withValues(alpha: 0.10),
+                color: (_error == null ? const Color(0xFF2F7D52) : const Color(0xFFB4232C)).withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Container(
                   width: 7,
                   height: 7,
-                  decoration: BoxDecoration(color: _error == null ? const Color(0xFF16A34A) : const Color(0xFFB91C1C), shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: _error == null ? const Color(0xFF2F7D52) : const Color(0xFFB4232C), shape: BoxShape.circle),
                 ),
                 const SizedBox(width: 5),
                 Text(_error == null ? 'LIVE' : 'OFFLINE',
@@ -1413,7 +1413,7 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
                         fontSize: 10,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.6,
-                        color: _error == null ? const Color(0xFF15803D) : const Color(0xFFB91C1C))),
+                        color: _error == null ? const Color(0xFF2F7D52) : const Color(0xFFB4232C))),
               ]),
             ),
             const SizedBox(width: 8),
@@ -1558,7 +1558,7 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
 
   Widget _summaryItem(String title, String value) => Expanded(
     child: Column(children: [
-      Text(title, style: const TextStyle(fontSize: 9.5, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: Color(0xFFFFE6A3))),
+      Text(title, style: const TextStyle(fontSize: 9.5, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: Color(0xFFF3E3B5))),
       const SizedBox(height: 3),
       FittedBox(
         fit: BoxFit.scaleDown,
@@ -1582,7 +1582,7 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFF0E9E7)),
+              border: Border.all(color: const Color(0xFFECE3D8)),
               boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 10, offset: Offset(0, 4))],
             ),
             child: IntrinsicHeight(
@@ -1639,7 +1639,7 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
                         ),
                       ]),
                       const SizedBox(height: 10),
-                      Container(height: 1, color: const Color(0xFFF3EEEC)),
+                      Container(height: 1, color: const Color(0xFFF6F0E8)),
                       const SizedBox(height: 8),
                       Row(children: [
                         Expanded(
@@ -1708,7 +1708,7 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Colors.transparent, Color(0xCC380808)],
+                colors: [Colors.transparent, Color(0xCC3A0A10)],
                 stops: [0.45, 1],
               ),
             ),
@@ -1807,7 +1807,7 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                     content: Text('Mobile $m copied'),
                     behavior: SnackBarBehavior.floating,
-                    backgroundColor: const Color(0xFF15803D),
+                    backgroundColor: const Color(0xFF2F7D52),
                   ));
                 },
                 icon: Icon(call ? Icons.call_rounded : Icons.chat_rounded, size: 19),
@@ -1984,9 +1984,9 @@ class InteractiveRevenueChartCard extends StatefulWidget {
 
 class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCard> with SingleTickerProviderStateMixin {
   static const _maroon = Color(0xFF6B0F1A);
-  static const _deepMaroon = Color(0xFF380808);
-  static const _gold = Color(0xFFD4AF37);
-  static const _slate = Color(0xFF64748B);
+  static const _deepMaroon = Color(0xFF3A0A10);
+  static const _gold = Color(0xFFC9A24A);
+  static const _slate = Color(0xFF7D6E6A);
 
   // LIVE data from GET /bookings  (Revenue = booking value, cancelled excluded)
   List<_RevPeriod> _periods = _emptyPeriods();
@@ -2200,7 +2200,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: const Color(0xFFF0E6E3)),
+          border: Border.all(color: const Color(0xFFECE3D8)),
           boxShadow: [
             BoxShadow(color: _maroon.withValues(alpha: 0.06), blurRadius: 24, offset: const Offset(0, 10)),
           ],
@@ -2227,10 +2227,10 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                   child: const Icon(Icons.insights_rounded, color: _gold, size: 24),
                 ),
                 const SizedBox(width: 12),
-                Expanded(
+                const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
+                    children: [
                       Text('Revenue Overview', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _maroon, letterSpacing: -0.2)),
                       SizedBox(height: 2),
                       Text('Business growth & bookings performance',
@@ -2250,7 +2250,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                       child: _loading
                           ? const Padding(padding: EdgeInsets.all(9), child: CircularProgressIndicator(strokeWidth: 2, color: _maroon))
                           : Icon(_error == null ? Icons.refresh_rounded : Icons.cloud_off_rounded,
-                          size: 18, color: _error == null ? _maroon : const Color(0xFFB91C1C)),
+                          size: 18, color: _error == null ? _maroon : const Color(0xFFB4232C)),
                     ),
                   ),
                 ),
@@ -2260,7 +2260,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text('Could not load live data: $_error  (pull to refresh)',
-                    style: const TextStyle(fontSize: 11, color: Color(0xFFB91C1C), fontWeight: FontWeight.w600)),
+                    style: const TextStyle(fontSize: 11, color: Color(0xFFB4232C), fontWeight: FontWeight.w600)),
               ),
             const SizedBox(height: 16),
 
@@ -2337,7 +2337,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                         curve: Curves.easeOutCubic,
                         builder: (_, v, __) => Text(
                           _fmtLakh(v),
-                          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF1E293B), letterSpacing: -0.5),
+                          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF2B1D1F), letterSpacing: -0.5),
                         ),
                       ),
                     ],
@@ -2349,16 +2349,16 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: isUp ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                        color: isUp ? const Color(0xFFE6F2EA) : const Color(0xFFFBEFEF),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         Icon(isUp ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-                            size: 15, color: isUp ? const Color(0xFF15803D) : const Color(0xFFB91C1C)),
+                            size: 15, color: isUp ? const Color(0xFF2F7D52) : const Color(0xFFB4232C)),
                         const SizedBox(width: 3),
                         Text(growth == null ? (total > 0 ? 'New' : '0%') : '${isUp ? '+' : ''}${growth.toStringAsFixed(1)}%',
                             style: TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w800, color: isUp ? const Color(0xFF15803D) : const Color(0xFFB91C1C))),
+                                fontSize: 12, fontWeight: FontWeight.w800, color: isUp ? const Color(0xFF2F7D52) : const Color(0xFFB4232C))),
                       ]),
                     ),
                     const SizedBox(height: 4),
@@ -2478,14 +2478,14 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                           children: [
                                             Row(children: [
-                                              const Icon(Icons.calendar_today_rounded, size: 11, color: Color(0xFFFFE6A3)),
+                                              const Icon(Icons.calendar_today_rounded, size: 11, color: Color(0xFFF3E3B5)),
                                               const SizedBox(width: 5),
                                               Expanded(
                                                 child: Text(active.fullLabel.toUpperCase(),
                                                     maxLines: 1,
                                                     overflow: TextOverflow.ellipsis,
                                                     style: const TextStyle(
-                                                        fontSize: 9.5, letterSpacing: 0.8, fontWeight: FontWeight.w800, color: Color(0xFFFFE6A3))),
+                                                        fontSize: 9.5, letterSpacing: 0.8, fontWeight: FontWeight.w800, color: Color(0xFFF3E3B5))),
                                               ),
                                             ]),
                                             FittedBox(
@@ -2501,7 +2501,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                                                 decoration:
                                                 BoxDecoration(color: _gold.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(20)),
                                                 child: Text('${active.bookings} Booking${active.bookings == 1 ? '' : 's'}',
-                                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFFFE6A3))),
+                                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFF3E3B5))),
                                               ),
                                               const Spacer(),
                                               Text('${share.toStringAsFixed(share >= 10 || share == 0 ? 0 : 1)}% of total',
@@ -2551,7 +2551,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
-                                          color: sel ? Colors.white : const Color(0xFF94A3B8),
+                                          color: sel ? Colors.white : const Color(0xFFB8ABA5),
                                         )),
                                   ),
                                 ),
@@ -2578,7 +2578,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
         decoration: BoxDecoration(
           color: const Color(0xFFFBF8F6),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFF0E6E3)),
+          border: Border.all(color: const Color(0xFFECE3D8)),
         ),
         child: Row(children: [
           Container(
@@ -2595,7 +2595,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF1E293B))),
+                  child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF2B1D1F))),
                 ),
               ],
             ),
@@ -2625,7 +2625,7 @@ class _PremiumRevenueChartPainter extends CustomPainter {
   });
 
   static const _maroon = Color(0xFF6B0F1A);
-  static const _gold = Color(0xFFD4AF37);
+  static const _gold = Color(0xFFC9A24A);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2652,7 +2652,7 @@ class _PremiumRevenueChartPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: g == 4 ? '0' : _fmtLakh(v, short: true),
-          style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 10, color: Color(0xFFB8ABA5), fontWeight: FontWeight.w600),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -2750,8 +2750,8 @@ class _DashboardBrandFooter extends StatelessWidget {
   const _DashboardBrandFooter();
 
   static const _maroon = Color(0xFF6B0F1A);
-  static const _gold = Color(0xFFD4AF37);
-  static const _slate = Color(0xFF94A3B8);
+  static const _gold = Color(0xFFC9A24A);
+  static const _slate = Color(0xFFB8ABA5);
 
   @override
   Widget build(BuildContext context) {
@@ -2848,9 +2848,9 @@ class _PremiumAdminAppBar extends StatelessWidget implements PreferredSizeWidget
   final int notificationCount;
 
   static const _maroon = Color(0xFF6B0F1A);
-  static const _deepMaroon = Color(0xFF380808);
-  static const _gold = Color(0xFFD4AF37);
-  static const _cream = Color(0xFFFBF5F2);
+  static const _deepMaroon = Color(0xFF3A0A10);
+  static const _gold = Color(0xFFC9A24A);
+  static const _cream = Color(0xFFFAF6F0);
 
   @override
   Size get preferredSize => const Size.fromHeight(72);
@@ -2916,7 +2916,7 @@ class _PremiumAdminAppBar extends StatelessWidget implements PreferredSizeWidget
                               padding: const EdgeInsets.all(2.2),
                               decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
-                                gradient: SweepGradient(colors: [_gold, _maroon, _gold, Color(0xFFFFE08A), _gold]),
+                                gradient: SweepGradient(colors: [_gold, _maroon, _gold, Color(0xFFF3E3B5), _gold]),
                               ),
                               child: Container(
                                 padding: const EdgeInsets.all(2),
@@ -2928,7 +2928,7 @@ class _PremiumAdminAppBar extends StatelessWidget implements PreferredSizeWidget
                                     future: sessionInitials(fallback: 'AD'),
                                     builder: (context, snapshot) {
                                       final text = snapshot.data ?? '';
-                                      return Text(text, style: const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.w900, fontSize: 12));
+                                      return Text(text, style: const TextStyle(color: Color(0xFFF3E3B5), fontWeight: FontWeight.w900, fontSize: 12));
                                     },
                                   ),
                                 ),
@@ -2941,7 +2941,7 @@ class _PremiumAdminAppBar extends StatelessWidget implements PreferredSizeWidget
                                 width: 11,
                                 height: 11,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF22C55E),
+                                  color: const Color(0xFF2F7D52),
                                   shape: BoxShape.circle,
                                   border: Border.all(color: Colors.white, width: 2),
                                 ),
@@ -3018,9 +3018,9 @@ class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMi
   @override
   Widget build(BuildContext context) {
     const maroon = Color(0xFF6B0F1A);
-    const gold = Color(0xFFD4AF37);
+    const gold = Color(0xFFC9A24A);
     return Material(
-      color: const Color(0xFFFBF5F2),
+      color: const Color(0xFFFAF6F0),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -3057,7 +3057,7 @@ class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMi
                             height: 16 + 12 * t,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: const Color(0xFFEF4444).withValues(alpha: 0.35 * (1 - t)),
+                              color: const Color(0xFFB4232C).withValues(alpha: 0.35 * (1 - t)),
                             ),
                           ),
                           child!,
@@ -3070,7 +3070,7 @@ class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMi
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444),
+                        color: const Color(0xFFB4232C),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Colors.white, width: 1.5),
                       ),
@@ -3095,8 +3095,8 @@ class _GreetingTitle extends StatelessWidget {
   final String portalLabel;
   final String? pageTitle;
 
-  static const _gGold = Color(0xFFD4AF37);
-  static const _gGoldDark = Color(0xFFB8860B);
+  static const _gGold = Color(0xFFC9A24A);
+  static const _gGoldDark = Color(0xFF9C7A2E);
 
   @override
   Widget build(BuildContext context) {

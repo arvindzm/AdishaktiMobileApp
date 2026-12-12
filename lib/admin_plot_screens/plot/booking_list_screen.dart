@@ -213,7 +213,7 @@ class _BookingListScreenState extends State<BookingListScreen> {
               child: LinearProgressIndicator(
                 value: pct,
                 minHeight: 6,
-                backgroundColor: const Color(0xFFF1F5F9),
+                backgroundColor: const Color(0xFFF6F0E8),
                 valueColor: const AlwaysStoppedAnimation(BkUi.goldDark),
               ),
             ),

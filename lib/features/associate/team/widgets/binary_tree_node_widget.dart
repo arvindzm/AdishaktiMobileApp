@@ -17,7 +17,7 @@ class BinaryTreeNodeWidget extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
+          color: const Color(0xFFFAF6F0),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: Colors.grey.withValues(alpha: 0.3), width: 1.5),
         ),
@@ -45,7 +45,7 @@ class BinaryTreeNodeWidget extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: isRoot
             ? const LinearGradient(
-                colors: [Color(0xFF380808), Color(0xFF781C1C)],
+                colors: [Color(0xFF3A0A10), Color(0xFF6B0F1A)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               )
@@ -53,7 +53,7 @@ class BinaryTreeNodeWidget extends StatelessWidget {
         color: isRoot ? null : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isRoot ? const Color(0xFFFFD700) : AppColors.maroon.withValues(alpha: 0.25),
+          color: isRoot ? const Color(0xFFC9A24A) : AppColors.maroon.withValues(alpha: 0.25),
           width: isRoot ? 1.8 : 1.2,
         ),
         boxShadow: [
@@ -72,7 +72,7 @@ class BinaryTreeNodeWidget extends StatelessWidget {
               Icon(
                 isRoot ? Icons.stars_rounded : Icons.person_rounded,
                 size: 16,
-                color: isRoot ? const Color(0xFFFFD700) : AppColors.maroon,
+                color: isRoot ? const Color(0xFFC9A24A) : AppColors.maroon,
               ),
               const SizedBox(width: 4),
               Text(
@@ -93,7 +93,7 @@ class BinaryTreeNodeWidget extends StatelessWidget {
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
-                color: isRoot ? const Color(0xFFFFD700) : AppColors.maroon,
+                color: isRoot ? const Color(0xFFC9A24A) : AppColors.maroon,
               ),
             ),
           ],
@@ -133,10 +133,10 @@ class BinaryTreeNodeWidget extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.blue.withValues(alpha: 0.12),
+                        color: const Color(0xFF3F5E78).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Text('LEFT LEG', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue)),
+                      child: const Text('LEFT LEG', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF3F5E78))),
                     ),
                     const SizedBox(height: 6),
                     if (node.leftChild != null)
@@ -158,10 +158,10 @@ class BinaryTreeNodeWidget extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.green.withValues(alpha: 0.12),
+                        color: const Color(0xFF2F7D52).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Text('RIGHT LEG', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.green)),
+                      child: const Text('RIGHT LEG', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2F7D52))),
                     ),
                     const SizedBox(height: 6),
                     if (node.rightChild != null)

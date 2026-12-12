@@ -5,6 +5,7 @@ import '../../admin_hr_services/hr_service.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../shared/widgets/premium_page_header.dart';
 
 class ApplyAttendanceScreen extends StatefulWidget {
   const ApplyAttendanceScreen({super.key});
@@ -103,7 +104,7 @@ class _ApplyAttendanceScreenState extends State<ApplyAttendanceScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -162,15 +163,7 @@ class _ApplyAttendanceScreenState extends State<ApplyAttendanceScreen> {
           padding: const EdgeInsets.all(18),
           children: [
             // Page Heading
-            const Text(
-              'Employee Attendance',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Mark and record daily employee attendance status',
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
+            const PremiumPageHeader(title: 'Employee Attendance', subtitle: 'Mark and record daily employee attendance status', icon: Icons.how_to_reg_rounded),
             const SizedBox(height: 16),
 
             // Date & Quick Action Control Card
@@ -178,7 +171,7 @@ class _ApplyAttendanceScreenState extends State<ApplyAttendanceScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -225,7 +218,7 @@ class _ApplyAttendanceScreenState extends State<ApplyAttendanceScreen> {
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                                 onPressed: () => _markAll('Present'),
-                                icon: const Icon(Icons.check_circle_outline, color: Colors.green, size: 18),
+                                icon: const Icon(Icons.check_circle_outline, color: Color(0xFF2F7D52), size: 18),
                                 label: const Text('Mark All Present'),
                               ),
                             ),
@@ -237,7 +230,7 @@ class _ApplyAttendanceScreenState extends State<ApplyAttendanceScreen> {
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                                 onPressed: () => _markAll('Absent'),
-                                icon: const Icon(Icons.cancel_outlined, color: Colors.red, size: 18),
+                                icon: const Icon(Icons.cancel_outlined, color: Color(0xFFB4232C), size: 18),
                                 label: const Text('Mark All Absent'),
                               ),
                             ),
@@ -256,7 +249,7 @@ class _ApplyAttendanceScreenState extends State<ApplyAttendanceScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -272,7 +265,7 @@ class _ApplyAttendanceScreenState extends State<ApplyAttendanceScreen> {
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
-                          headingRowColor: WidgetStateProperty.all(const Color(0xFFFFF9EE)),
+                          headingRowColor: WidgetStateProperty.all(const Color(0xFFFFFCF7)),
                           columnSpacing: 16,
                           columns: const [
                             DataColumn(label: Text('#', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
@@ -298,11 +291,11 @@ class _ApplyAttendanceScreenState extends State<ApplyAttendanceScreen> {
                                         label: Text(st, style: TextStyle(fontSize: 10, color: isSelected ? Colors.white : AppColors.text, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
                                         selected: isSelected,
                                         selectedColor: st == 'Present'
-                                            ? Colors.green
+                                            ? const Color(0xFF2F7D52)
                                             : st == 'Absent'
-                                                ? Colors.red
+                                                ? const Color(0xFFB4232C)
                                                 : st == 'Half Day'
-                                                    ? Colors.orange
+                                                    ? const Color(0xFFB7832F)
                                                     : AppColors.maroon,
                                         onSelected: (selected) {
                                           if (selected) setState(() => item.status = st);

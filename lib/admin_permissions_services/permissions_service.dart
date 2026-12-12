@@ -194,8 +194,16 @@ class PermissionsService {
   }
 
   /// POST /users -> created user + login details
-  static Future<EmployeeCreateResult> saveUser(UserDetailItem user, {required String password}) async {
-    final res = await _request('POST', '/users', data: user.toApiJson(password: password));
+  /// AddUserWithSalaryRequest {name, employeeCode?, joiningDate, userType, phone, email, dob, qualification,
+  /// salaryStructure {effectiveFrom, basicSalary, hra, allowances[], otherEarnings[], deductions[]}}
+  /// (the older keys fullName / mobileNo / emailId are sent too, so both server versions work)
+  static Future<EmployeeCreateResult> saveUser(UserDetailItem user, {required String password, Map<String, dynamic>? salaryStructure}) async {
+    final body = user.toApiJson(password: password)
+      ..['name'] = user.fullName
+      ..['phone'] = user.mobile
+      ..['email'] = user.email;
+    if (salaryStructure != null) body['salaryStructure'] = salaryStructure;
+    final res = await _request('POST', '/users', data: body);
     final map = res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
     final data = _obj(res);
     final cred = map['credentials'] is Map ? Map<String, dynamic>.from(map['credentials']) : <String, dynamic>{};

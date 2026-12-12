@@ -385,7 +385,7 @@ class _ClientDirectoryWidgetState extends State<ClientDirectoryWidget> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: const Row(
             children: [
-              Icon(Icons.warning_amber_rounded, color: Colors.red),
+              Icon(Icons.warning_amber_rounded, color: Color(0xFFB4232C)),
               SizedBox(width: 10),
               Text('Delete Client'),
             ],
@@ -398,7 +398,7 @@ class _ClientDirectoryWidgetState extends State<ClientDirectoryWidget> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
+                backgroundColor: const Color(0xFFB4232C),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -410,7 +410,7 @@ class _ClientDirectoryWidgetState extends State<ClientDirectoryWidget> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('Deleted client "${client.name}".'),
-                    backgroundColor: Colors.red.shade700,
+                    backgroundColor: const Color(0xFF9B1D25),
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
@@ -510,7 +510,7 @@ class _ClientDirectoryWidgetState extends State<ClientDirectoryWidget> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: Colors.red,
+        backgroundColor: const Color(0xFFB4232C),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -519,26 +519,26 @@ class _ClientDirectoryWidgetState extends State<ClientDirectoryWidget> {
   Color _getStatusBgColor(String status) {
     switch (status.toLowerCase()) {
       case 'active':
-        return const Color(0xFFDCFCE7);
+        return const Color(0xFFE6F2EA);
       case 'booked':
-        return const Color(0xFFFEF3C7);
+        return const Color(0xFFFBF3E4);
       case 'lead':
-        return const Color(0xFFDBEAFE);
+        return const Color(0xFFE6ECF2);
       default:
-        return const Color(0xFFF1F5F9);
+        return const Color(0xFFF6F0E8);
     }
   }
 
   Color _getStatusTextColor(String status) {
     switch (status.toLowerCase()) {
       case 'active':
-        return const Color(0xFF15803D);
+        return const Color(0xFF2F7D52);
       case 'booked':
-        return const Color(0xFFB45309);
+        return const Color(0xFFB7832F);
       case 'lead':
-        return const Color(0xFF1D4ED8);
+        return const Color(0xFF3F5E78);
       default:
-        return const Color(0xFF475569);
+        return const Color(0xFF5E4E4A);
     }
   }
 
@@ -623,15 +623,15 @@ class _ClientDirectoryWidgetState extends State<ClientDirectoryWidget> {
                   )
                 : null,
             filled: true,
-            fillColor: const Color(0xFFF8FAFC),
+            fillColor: const Color(0xFFFAF6F0),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              borderSide: const BorderSide(color: Color(0xFFECE3D8)),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              borderSide: const BorderSide(color: Color(0xFFECE3D8)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
@@ -673,7 +673,7 @@ class _ClientDirectoryWidgetState extends State<ClientDirectoryWidget> {
                 shadowColor: Colors.black.withValues(alpha: 0.06),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
+                  side: const BorderSide(color: Color(0xFFECE3D8), width: 1),
                 ),
                 color: Colors.white,
                 child: InkWell(
@@ -713,7 +713,7 @@ class _ClientDirectoryWidgetState extends State<ClientDirectoryWidget> {
                                       style: const TextStyle(
                                         fontSize: 15.5,
                                         fontWeight: FontWeight.bold,
-                                        color: Color(0xFF0F172A),
+                                        color: Color(0xFF2B1D1F),
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -742,7 +742,7 @@ class _ClientDirectoryWidgetState extends State<ClientDirectoryWidget> {
                                 'Mobile: +91 ${client.phone}',
                                 style: const TextStyle(
                                   fontSize: 12.5,
-                                  color: Color(0xFF64748B),
+                                  color: Color(0xFF7D6E6A),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -771,7 +771,7 @@ class _ClientDirectoryWidgetState extends State<ClientDirectoryWidget> {
                               child: Container(
                                 padding: const EdgeInsets.all(7),
                                 decoration: const BoxDecoration(
-                                  color: Color(0xFFF1F5F9),
+                                  color: Color(0xFFF6F0E8),
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
@@ -789,7 +789,7 @@ class _ClientDirectoryWidgetState extends State<ClientDirectoryWidget> {
                               icon: const Icon(
                                 Icons.more_vert_rounded,
                                 size: 18,
-                                color: Color(0xFF64748B),
+                                color: Color(0xFF7D6E6A),
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -828,9 +828,9 @@ class _ClientDirectoryWidgetState extends State<ClientDirectoryWidget> {
                                   value: 'delete',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
+                                      Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFB4232C)),
                                       SizedBox(width: 8),
-                                      Text('Delete Client', style: TextStyle(color: Colors.red)),
+                                      Text('Delete Client', style: TextStyle(color: Color(0xFFB4232C))),
                                     ],
                                   ),
                                 ),

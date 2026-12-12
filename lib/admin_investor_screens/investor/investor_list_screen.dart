@@ -5,6 +5,7 @@ import '../../admin_investor_services/investor_service.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../shared/widgets/premium_page_header.dart';
 
 class InvestorListScreen extends StatefulWidget {
   const InvestorListScreen({super.key});
@@ -136,7 +137,7 @@ class _InvestorListScreenState extends State<InvestorListScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -210,15 +211,7 @@ class _InvestorListScreenState extends State<InvestorListScreen> {
           padding: const EdgeInsets.all(18),
           children: [
             // Page Heading
-            const Text(
-              'Investor Directory & List',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Filter and inspect registered project investors, equity share percentages, and contact info',
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
+            const PremiumPageHeader(title: 'Investor Directory & List', subtitle: 'Filter and inspect registered project investors, equity share percentages, and contact info', icon: Icons.savings_rounded),
             const SizedBox(height: 16),
 
             // Search Filters Card
@@ -226,7 +219,7 @@ class _InvestorListScreenState extends State<InvestorListScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -301,7 +294,7 @@ class _InvestorListScreenState extends State<InvestorListScreen> {
             // Export Action Bar (Copy, CSV, Excel, Print)
             Card(
               elevation: 1,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFE2E8F0))),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFECE3D8))),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Row(
@@ -322,7 +315,7 @@ class _InvestorListScreenState extends State<InvestorListScreen> {
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                side: const BorderSide(color: Color(0xFFECE3D8)),
               ),
               child: Column(
                 children: [
@@ -358,8 +351,8 @@ class _InvestorListScreenState extends State<InvestorListScreen> {
                                 ? IconButton(icon: const Icon(Icons.clear, size: 18), onPressed: () => setState(() => _quickFilterCtrl.clear()))
                                 : null,
                             filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                            fillColor: const Color(0xFFFAF6F0),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFECE3D8))),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -370,7 +363,7 @@ class _InvestorListScreenState extends State<InvestorListScreen> {
                           Container(
                             padding: const EdgeInsets.all(28),
                             alignment: Alignment.center,
-                            decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(16)),
+                            decoration: BoxDecoration(color: const Color(0xFFFAF6F0), borderRadius: BorderRadius.circular(16)),
                             child: const Column(
                               children: [
                                 Icon(Icons.trending_up_rounded, size: 48, color: AppColors.muted),
@@ -383,7 +376,7 @@ class _InvestorListScreenState extends State<InvestorListScreen> {
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: DataTable(
-                              headingRowColor: WidgetStateProperty.all(const Color(0xFFFFF9EE)),
+                              headingRowColor: WidgetStateProperty.all(const Color(0xFFFFFCF7)),
                               columnSpacing: 18,
                               columns: const [
                                 DataColumn(label: Text('#', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),

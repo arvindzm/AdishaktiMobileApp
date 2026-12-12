@@ -146,7 +146,7 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
+        backgroundColor: isError ? const Color(0xFFB4232C) : AppColors.maroon,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -315,7 +315,7 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
                       item.temporaryPassword.isNotEmpty ? item.temporaryPassword : 'Hidden by Backend Security',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: item.temporaryPassword.isNotEmpty ? const Color(0xFFC2410C) : AppColors.text,
+                        color: item.temporaryPassword.isNotEmpty ? const Color(0xFFB7832F) : AppColors.text,
                       ),
                     ),
                     subtitle: Text(
@@ -512,7 +512,7 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
       suffixIcon: suffix,
       isDense: true,
       filled: true,
-      fillColor: const Color(0xFFFBF8F4),
+      fillColor: const Color(0xFFFAF6F0),
       contentPadding: const EdgeInsets.symmetric(vertical: 14),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -608,7 +608,7 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
               : Padding(
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
                   child: Column(children: [
-                    Container(height: 1, color: const Color(0xFFF1EAE4)),
+                    Container(height: 1, color: const Color(0xFFECE3D8)),
                     const SizedBox(height: 14),
                     Row(children: [
                       Expanded(
@@ -703,7 +703,7 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
     Widget bar(double w, double h) => Container(
           width: w,
           height: h,
-          decoration: BoxDecoration(color: const Color(0xFFF1EAE4), borderRadius: BorderRadius.circular(8)),
+          decoration: BoxDecoration(color: const Color(0xFFECE3D8), borderRadius: BorderRadius.circular(8)),
         );
     return Column(
       children: List.generate(
@@ -714,10 +714,10 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFF1EAE4)),
+            border: Border.all(color: const Color(0xFFECE3D8)),
           ),
           child: Row(children: [
-            Container(width: 48, height: 48, decoration: const BoxDecoration(color: Color(0xFFF1EAE4), shape: BoxShape.circle)),
+            Container(width: 48, height: 48, decoration: const BoxDecoration(color: Color(0xFFECE3D8), shape: BoxShape.circle)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -738,7 +738,7 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBF8F4),
+        color: const Color(0xFFFAF6F0),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _laGold.withValues(alpha: 0.18)),
       ),
@@ -761,7 +761,7 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
 
   Widget _laAssociateCard(AssociateRecord item) {
     final active = item.status.toLowerCase() == 'active';
-    final sc = active ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
+    final sc = active ? const Color(0xFF2F7D52) : const Color(0xFFB4232C);
     final name = item.fullName.trim().isEmpty ? 'Associate' : item.fullName.trim();
     final initials = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2).map((p) => p[0].toUpperCase()).join();
 
@@ -786,7 +786,7 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
                   padding: const EdgeInsets.all(2),
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: SweepGradient(colors: [_laGold, _laGoldLight, _laGold, Color(0xFF8B6914), _laGold]),
+                    gradient: SweepGradient(colors: [_laGold, _laGoldLight, _laGold, Color(0xFF9C7A2E), _laGold]),
                   ),
                   child: Container(
                     width: 46,
@@ -875,14 +875,14 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
                   const SizedBox(width: 5),
                   if (item.temporaryPassword.isNotEmpty) ...[
                     Text(item.temporaryPassword,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFC2410C))),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFB7832F))),
                     const SizedBox(width: 4),
                     InkWell(
                       onTap: () {
                         Clipboard.setData(ClipboardData(text: item.temporaryPassword));
                         _showSnackBar('Password copied to clipboard!');
                       },
-                      child: const Icon(Icons.copy_rounded, size: 14, color: Color(0xFFC2410C)),
+                      child: const Icon(Icons.copy_rounded, size: 14, color: Color(0xFFB7832F)),
                     ),
                   ] else
                     const Text('Password hidden', style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: _laSlate)),
@@ -926,7 +926,7 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
               height: 40,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: onTap == null ? const Color(0xFFF1EAE4) : Colors.white,
+                color: onTap == null ? const Color(0xFFECE3D8) : Colors.white,
                 border: Border.all(color: _laGold.withValues(alpha: 0.35)),
               ),
               child: Icon(icon, color: onTap == null ? _laSlate : _laMaroon, size: 20),
@@ -1124,7 +1124,7 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
                   elevation: 2,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
-                    side: const BorderSide(color: Color(0xFFE2E8F0)),
+                    side: const BorderSide(color: Color(0xFFECE3D8)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -1181,8 +1181,8 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
                                   isDense: true,
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                   filled: true,
-                                  fillColor: const Color(0xFFF8FAFC),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                  fillColor: const Color(0xFFFAF6F0),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFECE3D8))),
                                 ),
                               ),
                             ),
@@ -1209,8 +1209,8 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
                               const DataColumn(label: Text('ACTION')),
                             ],
                             rows: currentPageItems.map((item) {
-                              final statusBg = item.status == 'Active' ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
-                              final statusTextColor = item.status == 'Active' ? const Color(0xFF15803D) : const Color(0xFFB91C1C);
+                              final statusBg = item.status == 'Active' ? const Color(0xFFE6F2EA) : const Color(0xFFFBEFEF);
+                              final statusTextColor = item.status == 'Active' ? const Color(0xFF2F7D52) : const Color(0xFFB4232C);
 
                               return DataRow(
                                 cells: [
@@ -1239,11 +1239,11 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
                                               children: [
                                                 Text(
                                                   item.temporaryPassword,
-                                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFFC2410C)),
+                                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFFB7832F)),
                                                 ),
                                                 const SizedBox(width: 4),
                                                 IconButton(
-                                                  icon: const Icon(Icons.copy_rounded, size: 16, color: Color(0xFFC2410C)),
+                                                  icon: const Icon(Icons.copy_rounded, size: 16, color: Color(0xFFB7832F)),
                                                   tooltip: 'Copy Password',
                                                   onPressed: () {
                                                     Clipboard.setData(ClipboardData(text: item.temporaryPassword));
@@ -1328,7 +1328,7 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
                                           color: _currentPage == p ? AppColors.maroon : Colors.transparent,
                                           borderRadius: BorderRadius.circular(6),
                                           border: Border.all(
-                                            color: _currentPage == p ? AppColors.maroon : const Color(0xFFCBD5E1),
+                                            color: _currentPage == p ? AppColors.maroon : const Color(0xFFD9CEC6),
                                           ),
                                         ),
                                         child: Text(
@@ -1374,8 +1374,8 @@ class _DirectAssociateListScreenState extends State<DirectAssociateListScreen> {
 }
 
 const _laMaroon = Color(0xFF6B0F1A);
-const _laDeep = Color(0xFF380808);
-const _laGold = Color(0xFFD4AF37);
-const _laGoldLight = Color(0xFFFFE08A);
-const _laInk = Color(0xFF1E293B);
-const _laSlate = Color(0xFF64748B);
+const _laDeep = Color(0xFF3A0A10);
+const _laGold = Color(0xFFC9A24A);
+const _laGoldLight = Color(0xFFF3E3B5);
+const _laInk = Color(0xFF2B1D1F);
+const _laSlate = Color(0xFF7D6E6A);

@@ -187,7 +187,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   title: 'TOTAL BOOKINGS',
                   value: _isLoadingStats ? '...' : '$_totalBookings',
                   subtitle: 'All customer bookings',
-                  gradientColors: const [Color(0xFF380808), Color(0xFF781C1C), Color(0xFFB45309)],
+                  gradientColors: const [Color(0xFF3A0A10), Color(0xFF6B0F1A), Color(0xFFB7832F)],
                   icon: Icons.format_list_bulleted_rounded,
                   onTap: () => setState(() => _currentNavIndex = 2),
                 ),
@@ -195,7 +195,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   title: 'REGISTERED BOOKINGS',
                   value: _isLoadingStats ? '...' : '$_registeredBookings',
                   subtitle: 'Confirmed & Registered',
-                  gradientColors: const [Color(0xFFD97706), Color(0xFFB45309), Color(0xFF451A03)],
+                  gradientColors: const [Color(0xFFB7832F), Color(0xFFB7832F), Color(0xFF8A6420)],
                   icon: Icons.check_circle_outline_rounded,
                   onTap: () => setState(() => _currentNavIndex = 2),
                 ),
@@ -203,7 +203,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   title: 'PENDING BOOKINGS',
                   value: _isLoadingStats ? '...' : '$_pendingBookings',
                   subtitle: 'Awaiting Final Verification',
-                  gradientColors: const [Color(0xFF3B82F6), Color(0xFF1D4ED8), Color(0xFF1E1B4B)],
+                  gradientColors: const [Color(0xFF3F5E78), Color(0xFF3F5E78), Color(0xFF3A0A10)],
                   icon: Icons.hourglass_top_rounded,
                   onTap: () => setState(() => _currentNavIndex = 2),
                 ),
@@ -211,7 +211,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   title: 'CANCELLED BOOKINGS',
                   value: _isLoadingStats ? '...' : '$_cancelledBookings',
                   subtitle: 'Cancelled Records',
-                  gradientColors: const [Color(0xFF475569), Color(0xFF334155), Color(0xFF0F172A)],
+                  gradientColors: const [Color(0xFF5E4E4A), Color(0xFF2B1D1F), Color(0xFF2B1D1F)],
                   icon: Icons.cancel_outlined,
                   onTap: () => setState(() => _currentNavIndex = 2),
                 ),
@@ -259,7 +259,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             final plotNo = index + 1;
             final isBooked = plotNo % 5 == 0;
             final isReserved = plotNo % 7 == 0;
-            final color = isBooked ? AppColors.maroon : (isReserved ? Colors.orange : Colors.green);
+            final color = isBooked ? AppColors.maroon : (isReserved ? const Color(0xFFB7832F) : const Color(0xFF2F7D52));
 
             return Container(
               decoration: BoxDecoration(
@@ -294,9 +294,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: const Color(0xFFFFF7E6), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: const Color(0xFFFBF3E4), borderRadius: BorderRadius.circular(10)),
             child: const Text('Could not connect to the server – showing demo data.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF92400E))),
+                style: TextStyle(fontSize: 12, color: Color(0xFF8A6420))),
           ),
         if (_myBookings.isEmpty)
           const Card(
@@ -314,10 +314,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   Widget _bookingCard(CustomerBookingDetailRecord b) {
     final st = b.status.toLowerCase();
     final color = st.contains('cancel')
-        ? Colors.red
+        ? const Color(0xFFB4232C)
         : (st.contains('pend') || st.contains('hold'))
-            ? Colors.orange
-            : Colors.green;
+            ? const Color(0xFFB7832F)
+            : const Color(0xFF2F7D52);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -357,8 +357,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               runSpacing: 6,
               children: [
                 Text('Total Price: ${b.bookingAmount}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                Text('Paid: ${b.paidAmount}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
-                Text('Due: ${b.dueAmount}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
+                Text('Paid: ${b.paidAmount}', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2F7D52))),
+                Text('Due: ${b.dueAmount}', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB4232C))),
               ],
             ),
           ],
@@ -411,11 +411,11 @@ class _PremiumRecentBookings extends StatelessWidget {
   final VoidCallback onViewAll;
 
   static const _maroon = Color(0xFF6B0F1A);
-  static const _deep = Color(0xFF380808);
-  static const _gold = Color(0xFFD4AF37);
-  static const _goldLight = Color(0xFFFFE08A);
-  static const _ink = Color(0xFF1E293B);
-  static const _slate = Color(0xFF64748B);
+  static const _deep = Color(0xFF3A0A10);
+  static const _gold = Color(0xFFC9A24A);
+  static const _goldLight = Color(0xFFF3E3B5);
+  static const _ink = Color(0xFF2B1D1F);
+  static const _slate = Color(0xFF7D6E6A);
 
   static double _num(String? s) => double.tryParse((s ?? '').replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
 
@@ -438,12 +438,12 @@ class _PremiumRecentBookings extends StatelessWidget {
       case 'confirmed':
       case 'registered':
       case 'completed':
-        return const Color(0xFF16A34A);
+        return const Color(0xFF2F7D52);
       case 'cancelled':
       case 'canceled':
-        return const Color(0xFFDC2626);
+        return const Color(0xFFB4232C);
       default:
-        return const Color(0xFFD97706);
+        return const Color(0xFFB7832F);
     }
   }
 
@@ -657,7 +657,7 @@ class _PremiumRecentBookings extends StatelessWidget {
                 Row(children: [
                   Expanded(child: _money('Total Cost', _inr(total), _ink)),
                   Container(width: 1, height: 32, color: const Color(0xFFEDE4E2)),
-                  Expanded(child: _money('Paid', _inr(paid), const Color(0xFF16A34A))),
+                  Expanded(child: _money('Paid', _inr(paid), const Color(0xFF2F7D52))),
                   Container(width: 1, height: 32, color: const Color(0xFFEDE4E2)),
                   Expanded(child: _money('Balance', _inr(balance), _maroon)),
                 ]),
@@ -674,7 +674,7 @@ class _PremiumRecentBookings extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(
-          color: const Color(0xFFFBF8F4),
+          color: const Color(0xFFFAF6F0),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: _gold.withValues(alpha: 0.3)),
         ),
@@ -757,8 +757,8 @@ class _DashboardBrandFooter extends StatelessWidget {
   final String portalName;
 
   static const _maroon = Color(0xFF6B0F1A);
-  static const _gold = Color(0xFFD4AF37);
-  static const _slate = Color(0xFF94A3B8);
+  static const _gold = Color(0xFFC9A24A);
+  static const _slate = Color(0xFFB8ABA5);
 
   @override
   Widget build(BuildContext context) {
@@ -853,9 +853,9 @@ class _PremiumTopBar extends StatelessWidget implements PreferredSizeWidget {
   final int notificationCount;
 
   static const _maroon = Color(0xFF6B0F1A);
-  static const _deepMaroon = Color(0xFF380808);
-  static const _gold = Color(0xFFD4AF37);
-  static const _cream = Color(0xFFFBF5F2);
+  static const _deepMaroon = Color(0xFF3A0A10);
+  static const _gold = Color(0xFFC9A24A);
+  static const _cream = Color(0xFFFAF6F0);
 
   @override
   Size get preferredSize => const Size.fromHeight(72);
@@ -921,7 +921,7 @@ class _PremiumTopBar extends StatelessWidget implements PreferredSizeWidget {
                               padding: const EdgeInsets.all(2.2),
                               decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
-                                gradient: SweepGradient(colors: [_gold, _maroon, _gold, Color(0xFFFFE08A), _gold]),
+                                gradient: SweepGradient(colors: [_gold, _maroon, _gold, Color(0xFFF3E3B5), _gold]),
                               ),
                               child: Container(
                                 padding: const EdgeInsets.all(2),
@@ -944,7 +944,7 @@ class _PremiumTopBar extends StatelessWidget implements PreferredSizeWidget {
                                           : fallbackInitials;
                                       return Text(text,
                                           style: const TextStyle(
-                                              color: Color(0xFFFFE08A), fontWeight: FontWeight.w900, fontSize: 12));
+                                              color: Color(0xFFF3E3B5), fontWeight: FontWeight.w900, fontSize: 12));
                                     },
                                   ),
                                 ),
@@ -957,7 +957,7 @@ class _PremiumTopBar extends StatelessWidget implements PreferredSizeWidget {
                                 width: 11,
                                 height: 11,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF22C55E),
+                                  color: const Color(0xFF2F7D52),
                                   shape: BoxShape.circle,
                                   border: Border.all(color: Colors.white, width: 2),
                                 ),
@@ -1035,9 +1035,9 @@ class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMi
   @override
   Widget build(BuildContext context) {
     const maroon = Color(0xFF6B0F1A);
-    const gold = Color(0xFFD4AF37);
+    const gold = Color(0xFFC9A24A);
     return Material(
-      color: const Color(0xFFFBF5F2),
+      color: const Color(0xFFFAF6F0),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -1074,7 +1074,7 @@ class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMi
                             height: 16 + 12 * t,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: const Color(0xFFEF4444).withValues(alpha: 0.35 * (1 - t)),
+                              color: const Color(0xFFB4232C).withValues(alpha: 0.35 * (1 - t)),
                             ),
                           ),
                           child!,
@@ -1087,7 +1087,7 @@ class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMi
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444),
+                        color: const Color(0xFFB4232C),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Colors.white, width: 1.5),
                       ),
@@ -1125,10 +1125,10 @@ class _PremiumBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final List<_NavItemData> items;
 
-  static const _deepMaroon = Color(0xFF380808);
+  static const _deepMaroon = Color(0xFF3A0A10);
   static const _maroon = Color(0xFF6B0F1A);
-  static const _gold = Color(0xFFD4AF37);
-  static const _goldLight = Color(0xFFFFE08A);
+  static const _gold = Color(0xFFC9A24A);
+  static const _goldLight = Color(0xFFF3E3B5);
 
   @override
   Widget build(BuildContext context) {
@@ -1143,7 +1143,7 @@ class _PremiumBottomNavBar extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
           gradient: const LinearGradient(
-            colors: [Color(0xFF4A0E12), _deepMaroon, Color(0xFF240404)],
+            colors: [Color(0xFF4A0E14), _deepMaroon, Color(0xFF2A060A)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -1283,8 +1283,8 @@ class _GreetingTitle extends StatelessWidget {
   final String? portalLabel;
   final String? pageTitle;
 
-  static const _gGold = Color(0xFFD4AF37);
-  static const _gGoldDark = Color(0xFFB8860B);
+  static const _gGold = Color(0xFFC9A24A);
+  static const _gGoldDark = Color(0xFF9C7A2E);
 
   @override
   Widget build(BuildContext context) {

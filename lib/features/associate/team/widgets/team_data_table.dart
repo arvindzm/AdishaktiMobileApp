@@ -13,13 +13,13 @@ class TeamDataTable extends StatelessWidget {
   final bool isDownlineView;
 
   Widget _buildStatusBadge(String status) {
-    Color bg = const Color(0xFF16A34A);
+    Color bg = const Color(0xFF2F7D52);
 
     final s = status.trim().toLowerCase();
     if (s.contains('pending')) {
-      bg = const Color(0xFFD97706);
+      bg = const Color(0xFFB7832F);
     } else if (s.contains('inactive')) {
-      bg = const Color(0xFFDC2626);
+      bg = const Color(0xFFB4232C);
     }
 
     return Container(
@@ -83,12 +83,12 @@ class TeamDataTable extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: const BoxDecoration(
-              color: Color(0xFF380808),
+              color: Color(0xFF3A0A10),
               borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
             ),
             child: Row(
               children: [
-                const SizedBox(width: 32, child: Text('#', style: TextStyle(color: Color(0xFFFFD700), fontWeight: FontWeight.bold, fontSize: 12))),
+                const SizedBox(width: 32, child: Text('#', style: TextStyle(color: Color(0xFFC9A24A), fontWeight: FontWeight.bold, fontSize: 12))),
                 const Expanded(flex: 3, child: Text('Associate Details', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
                 if (isDownlineView)
                   const Expanded(flex: 3, child: Text('Sponsor Details', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))),
