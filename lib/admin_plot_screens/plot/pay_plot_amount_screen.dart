@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import '../../admin_plot_models/payment_model.dart';
-import '../../admin_plot_services/payment_service.dart';
-import '../../core/constants/app_assets.dart';
-import '../../core/theme/app_theme.dart';
-import '../../features/admin/common/widgets/admin_drawer.dart';
 
+import '../../admin_plot_models/booking_model.dart';
+import '../../admin_plot_services/booking_service.dart';
+import '../../features/admin/common/widgets/admin_drawer.dart';
+import 'booking_screen.dart' show BkUi, PlotFinder;
+
+/// Pay Plot Amount  –  POST /api/bookings/:id/payments
 class PayPlotAmountScreen extends StatefulWidget {
   const PayPlotAmountScreen({super.key});
 
@@ -14,145 +15,185 @@ class PayPlotAmountScreen extends StatefulWidget {
 }
 
 class _PayPlotAmountScreenState extends State<PayPlotAmountScreen> {
-  final int _currentNavIndex = 1;
-  final _plotNoCtrl = TextEditingController(text: 'Plot #102');
-  final _amountCtrl = TextEditingController();
-  final _bankTxnCtrl = TextEditingController();
+  BookingApiRecord? _b;
+  bool _finding = false;
+  final _amount = TextEditingController();
+  final _ref = TextEditingController();
+  final _remarks = TextEditingController();
+  final _dateCtrl = TextEditingController(text: BkUi.uiDate(DateTime.now()));
+  DateTime _date = DateTime.now();
+  String _mode = 'Cash';
+  bool _saving = false;
 
-  bool _isSaving = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Opened from Booking List with a booking already chosen
+    if (_b == null) {
+      try {
+        final extra = GoRouterState.of(context).extra;
+        if (extra is BookingApiRecord) _b = extra;
+      } catch (_) {}
+    }
+  }
 
   @override
   void dispose() {
-    _plotNoCtrl.dispose();
-    _amountCtrl.dispose();
-    _bankTxnCtrl.dispose();
+    for (final c in [_amount, _ref, _remarks, _dateCtrl]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _submitPayment() async {
-    final amt = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
-    if (amt <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid plot payment amount.'), backgroundColor: Colors.red, behavior: SnackBarBehavior.floating),
-      );
-      return;
+  /// Site / Sector / Block / Plot No  ->  booking of that plot
+  Future<void> _find(PlotFilter f) async {
+    setState(() => _finding = true);
+    try {
+      var found = await BookingService.paymentLookup(f.query);
+      if (found == null) {
+        // not in lookup → search active bookings by plot number
+        final l = await BookingService.searchActiveBookings(f.plotNumber).catchError((_) => <BookingApiRecord>[]);
+        final m = l.where(
+                (x) => x.plotNumber.toLowerCase() == f.plotNumber.toLowerCase() && (f.site.isEmpty || x.siteName.toLowerCase() == f.site.toLowerCase()));
+        found = m.isEmpty ? null : m.first;
+      }
+      if (!mounted) return;
+      if (found == null) {
+        BkUi.toast(context, 'No active booking found for Plot ${f.plotNumber}', error: true);
+        return;
+      }
+      final b = found;
+      setState(() => _b = b);
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _finding = false);
     }
+  }
 
-    setState(() => _isSaving = true);
+  Future<void> _pick() async {
+    final b = await BkUi.pickBooking(context);
+    if (b != null) setState(() => _b = b);
+  }
 
-    final payment = PlotPaymentRecord(
-      id: 'PMT-${DateTime.now().millisecondsSinceEpoch}',
-      receiptNo: 'RCP-2025-${100 + DateTime.now().second}',
-      bookingNumber: 'BK-2025-101',
-      customerName: 'Rajesh Kumar',
-      plotNumber: _plotNoCtrl.text.trim(),
-      paymentAmount: amt,
-      paymentDate: '01/02/2025',
-      paymentMode: 'RTGS/NEFT',
-      bankDetails: _bankTxnCtrl.text.trim().isNotEmpty ? _bankTxnCtrl.text.trim() : 'SBI Main Branch (Ref #981023)',
-    );
+  Future<void> _refresh() async {
+    final b = _b;
+    if (b == null || b.id.isEmpty) return;
+    try {
+      final d = await BookingService.getBookingDetails(b.id);
+      if (mounted) setState(() => _b = d);
+    } catch (_) {}
+  }
 
-    final success = await PaymentService.submitPayment(payment);
-    if (!mounted) return;
-    setState(() => _isSaving = false);
+  Future<void> _submit() async {
+    final b = _b;
+    final amt = double.tryParse(_amount.text.trim()) ?? 0;
+    String? e;
+    if (b == null) e = 'Please select a booking';
+    if (amt <= 0) e ??= 'Please enter amount';
+    if (b != null && b.balanceAmount > 0 && amt > b.balanceAmount) e ??= 'Amount is more than balance (${BkUi.rs(b.balanceAmount)})';
+    if (_mode != 'Cash' && _ref.text.trim().isEmpty) e ??= 'Please enter Transaction / Cheque reference';
+    if (e != null) return BkUi.toast(context, e, error: true);
 
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Payment of ₹ ${amt.toStringAsFixed(0)} submitted successfully! Receipt: ${payment.receiptNo}'), backgroundColor: AppColors.maroon, behavior: SnackBarBehavior.floating),
+    setState(() => _saving = true);
+    try {
+      final (m, receiptNo) = await BookingService.payAmount(
+        bookingId: b!.id,
+        booking: b,
+        amount: amt,
+        paymentDate: BookingService.apiDate(_date),
+        paymentMode: _mode,
+        transactionReference: _ref.text.trim(),
+        remarks: _remarks.text.trim(),
       );
-      _amountCtrl.clear();
-      _bankTxnCtrl.clear();
+      if (!mounted) return;
+      BkUi.toast(context, m);
+      await BkUi.showReceipt(
+        context,
+        receiptNo: receiptNo,
+        bookingNo: b.bookingNumber,
+        customerName: b.customerName,
+        customerId: b.customerId,
+        siteName: b.siteName,
+        plotNumber: b.plotNumber,
+        amount: amt,
+        date: BkUi.uiDate(_date),
+        mode: _mode,
+        reference: _ref.text.trim(),
+        note: 'Plot Amount Payment',
+        total: b.totalAmount,
+        paid: b.paidAmount + amt,
+      );
+      if (!mounted) return;
+      _amount.clear();
+      _ref.clear();
+      _remarks.clear();
+      await _refresh();
+    } catch (err) {
+      if (mounted) BkUi.toast(context, BkUi.err(err), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final b = _b;
     return Scaffold(
+      backgroundColor: BkUi.cream,
       drawer: const AdminDrawer(),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        titleSpacing: 0,
-        leading: Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.menu_rounded, color: AppColors.text, size: 28), onPressed: () => Scaffold.of(ctx).openDrawer())),
-        title: Row(
-          children: [
-            Image.asset(AppAssets.logo, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: AppColors.maroon, size: 28)),
-            const SizedBox(width: 8),
-            const Flexible(
-              child: Text(
-                'Pay Plot Amount',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.text,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
+      appBar: const AdminPremiumAppBar(title: 'Pay Plot Amount', icon: Icons.payments_rounded),
+      bottomNavigationBar: const AdminBottomNavBar(currentIndex: 1),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+        children: [
+          BkUi.hero(Icons.payments_rounded, 'Pay Plot Amount', 'Record a payment against a booking'),
+          const SizedBox(height: 4),
+          PlotFinder(
+            title: 'Find Plot for Allotment',
+            buttonLabel: 'Fetch Plot Details',
+            icon: Icons.description_rounded,
+            busy: _finding,
+            onSubmit: _find,
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child:
+            Center(child: Text('— or pick from booking list —', style: TextStyle(fontSize: 12, color: BkUi.slate, fontWeight: FontWeight.w700))),
+          ),
+          BkUi.selector(
+              'Booking *', Icons.receipt_long_rounded, b == null ? null : '${b.bookingNumber}  •  ${b.customerName}', 'Select booking', _pick,
+              sub: b == null ? null : '${b.siteName}  •  Plot ${b.plotNumber}'),
+          if (b != null) BkUi.bookingSummary(b),
+          BkUi.section(Icons.account_balance_wallet_rounded, 'Payment Details', [
+            BkUi.two(
+              BkUi.field(_amount, 'Amount (₹) *', 'e.g. 50000', Icons.currency_rupee_rounded, number: true),
+              BkUi.field(_dateCtrl, 'Payment Date *', 'dd/mm/yyyy', Icons.event, onTap: () async {
+                final d = await BkUi.date(context, _date);
+                if (d != null) setState(() => (_date = d, _dateCtrl.text = BkUi.uiDate(d)));
+              }),
             ),
-          ],
-        ),
-        actions: [IconButton(icon: const Icon(Icons.notifications_none_rounded, color: AppColors.text, size: 26), onPressed: () => context.go('/notifications')), const SizedBox(width: 8)],
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            const Text('Pay Plot Amount', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text)),
-            const SizedBox(height: 4),
-            const Text('Lookup plot booking and record installment/part payment receipts', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const SizedBox(height: 16),
-
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-              child: Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: const BoxDecoration(color: AppColors.maroon, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                    child: const Row(children: [Icon(Icons.payments_outlined, color: Colors.white, size: 20), SizedBox(width: 8), Text('Plot Lookup & Payment Entry', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold))]),
+            if (b != null && b.balanceAmount > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Wrap(spacing: 6, children: [
+                  ActionChip(
+                    label: Text('Full balance ${BkUi.rs(b.balanceAmount)}'),
+                    onPressed: () => setState(() => _amount.text = b.balanceAmount.toStringAsFixed(0)),
+                    backgroundColor: const Color(0xFFFFFCF5),
+                    side: BorderSide(color: BkUi.gold.withValues(alpha: 0.6)),
+                    labelStyle: const TextStyle(fontWeight: FontWeight.w800, color: BkUi.goldDark, fontSize: 12),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        TextField(
-                          controller: _plotNoCtrl,
-                          decoration: const InputDecoration(labelText: 'Plot Number / Booking No. *', hintText: 'e.g. Plot #102 / BK-2025-101', prefixIcon: Icon(Icons.numbers, color: AppColors.maroon)),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _amountCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Payment Amount (₹) *', hintText: 'e.g. 500000', prefixIcon: Icon(Icons.price_check, color: AppColors.maroon)),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _bankTxnCtrl,
-                          decoration: const InputDecoration(labelText: 'Bank / Txn Ref No.', hintText: 'e.g. RTGS Ref #981023', prefixIcon: Icon(Icons.account_balance, color: AppColors.maroon)),
-                        ),
-                        const SizedBox(height: 18),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.maroon, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                          onPressed: _isSaving ? null : _submitPayment,
-                          icon: _isSaving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.check_circle_rounded, size: 20),
-                          label: Text(_isSaving ? 'Processing...' : 'Submit Plot Payment', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ]),
               ),
-            ),
-          ],
-        ),
+            BkUi.drop('Payment Mode *', Icons.account_balance_outlined, _mode, BkUi.paymentModes, (v) => setState(() => _mode = v ?? _mode)),
+            BkUi.field(_ref, 'Transaction / Cheque Ref.${_mode == 'Cash' ? '' : ' *'}', 'UTR / Cheque no.', Icons.tag_rounded),
+            BkUi.field(_remarks, 'Remarks', 'Optional note', Icons.notes_rounded, lines: 2),
+          ]),
+          const SizedBox(height: 16),
+          BkUi.primaryButton('Submit Payment', Icons.check_circle_rounded, _saving, _submit, color: BkUi.green),
+        ],
       ),
-      bottomNavigationBar: _buildCustomBottomNavBar(context),
     );
-  }
-
-  Widget _buildCustomBottomNavBar(BuildContext context) {
-    return AdminBottomNavBar(currentIndex: _currentNavIndex);
   }
 }

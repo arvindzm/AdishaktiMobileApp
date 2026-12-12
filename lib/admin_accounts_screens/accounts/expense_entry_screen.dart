@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../admin_accounts_models/accounts_model.dart';
 import '../../admin_accounts_services/accounts_service.dart';
-import '../../core/constants/app_assets.dart';
-import '../../core/theme/app_theme.dart';
-import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../admin_plot_screens/plot/booking_screen.dart' show BkUi;
+import 'approve_payment_screen.dart' show AcUi;
 
+/// Expense Entry – GET /account-heads · POST/GET /accounts/expenses · PATCH …/cancel
 class ExpenseEntryScreen extends StatefulWidget {
   const ExpenseEntryScreen({super.key});
 
@@ -14,191 +14,177 @@ class ExpenseEntryScreen extends StatefulWidget {
 }
 
 class _ExpenseEntryScreenState extends State<ExpenseEntryScreen> {
-  final int _currentNavIndex = 0;
-  final _formKey = GlobalKey<FormState>();
+  final _login = TextEditingController();
+  final _paidTo = TextEditingController();
+  final _amount = TextEditingController();
+  final _narration = TextEditingController();
+  DateTime _date = DateTime.now();
+  String? _mode;
+  AcRow? _head;
+  List<AcRow> _heads = [];
+  List<AcRow> _recent = [];
+  bool _saving = false;
+  bool _loading = true;
 
-  final _loginIdCtrl = TextEditingController(text: 'EMP-1001');
-  final _amountCtrl = TextEditingController();
-  final _narrationCtrl = TextEditingController();
-
-  final DateTime _txnDate = DateTime.now();
-  String _selectedHead = 'Office Maintenance';
-  final List<String> _accountHeads = ['Office Maintenance', 'Electricity Expense', 'Legal & Registration', 'Marketing & Ads', 'Site Fuel & Travel'];
-
-  String _selectedPaymentMode = 'RTGS/NEFT';
-  final List<String> _paymentModes = ['RTGS/NEFT', 'Cheque', 'Cash', 'UPI'];
-
-  bool _isSaving = false;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   @override
   void dispose() {
-    _loginIdCtrl.dispose();
-    _amountCtrl.dispose();
-    _narrationCtrl.dispose();
+    for (final c in [_login, _paidTo, _amount, _narration]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _submitExpense() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
-    if (amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid positive expense amount.'), backgroundColor: Colors.red, behavior: SnackBarBehavior.floating),
-      );
-      return;
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final r = await Future.wait([AccountsService.accountHeads(), AccountsService.expenses()]);
+      if (!mounted) return;
+      setState(() {
+        _heads = r[0];
+        _recent = r[1];
+      });
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
+  }
 
-    setState(() => _isSaving = true);
+  String _headName(AcRow h) {
+    final n = h.s(['name', 'headName', 'accountHead', 'title']);
+    final t = h.s(['headType', 'type']);
+    return t.isEmpty ? n : '$n ($t)';
+  }
 
-    final dateStr = '${_txnDate.day}/${_txnDate.month}/${_txnDate.year}';
-    final record = ExpenseRecord(
-      id: 'EXP-${DateTime.now().millisecondsSinceEpoch}',
-      loginId: _loginIdCtrl.text.trim(),
-      accountHead: _selectedHead,
-      date: dateStr,
-      amount: amount,
-      paymentMode: _selectedPaymentMode,
-      narration: _narrationCtrl.text.trim(),
-    );
+  Future<void> _pickHead() async {
+    final h = await BkUi.pick<AcRow>(context,
+        title: 'Select Account Head',
+        load: () async => _heads.isEmpty ? await AccountsService.accountHeads() : _heads,
+        titleOf: (h) => h.s(['name', 'headName', 'accountHead', 'title']),
+        subOf: (h) => [
+          h.s(['headType', 'type']),
+          h.s(['subHead', 'category'])
+        ].where((x) => x.isNotEmpty).join(' › '),
+        icon: Icons.account_tree_rounded);
+    if (h != null) setState(() => _head = h);
+  }
 
-    final success = await AccountsService.saveExpense(record);
-    if (!mounted) return;
-    setState(() => _isSaving = false);
+  Future<void> _save() async {
+    final amt = double.tryParse(_amount.text.trim()) ?? 0;
+    String? e;
+    if (_head == null) e = 'Please select Account Head';
+    if (amt <= 0) e ??= 'Please enter Amount';
+    if (_mode == null) e ??= 'Please select Payment Mode';
+    if (e != null) return BkUi.toast(context, e, error: true);
+    setState(() => _saving = true);
+    try {
+      final msg = await AccountsService.createExpense({
+        'loginId': _login.text.trim(),
+        'paidTo': _paidTo.text.trim(),
+        'accountHeadId': _head!.id,
+        'expenseDate': AccountsService.apiDate(_date),
+        'amount': amt,
+        'paymentMode': _mode,
+        'remarks': _narration.text.trim(),
+      });
+      if (!mounted) return;
+      BkUi.toast(context, msg);
+      setState(() {
+        _amount.clear();
+        _narration.clear();
+        _paidTo.clear();
+      });
+      _load();
+    } catch (err) {
+      if (mounted) BkUi.toast(context, BkUi.err(err), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Expense entry of ₹ ${amount.toStringAsFixed(0)} saved successfully!'), backgroundColor: AppColors.maroon, behavior: SnackBarBehavior.floating),
-      );
-      _amountCtrl.clear();
-      _narrationCtrl.clear();
+  Future<void> _cancel(AcRow r) async {
+    final ok = await AcUi.formDialog(context, title: 'Cancel Expense?', color: BkUi.red, confirm: 'Cancel Expense');
+    if (ok == null) return;
+    try {
+      final m = await AccountsService.cancelExpense(r.id);
+      if (!mounted) return;
+      BkUi.toast(context, m);
+      _load();
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      drawer: const AdminDrawer(),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        titleSpacing: 0,
-        leading: Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.menu_rounded, color: AppColors.text, size: 28), onPressed: () => Scaffold.of(ctx).openDrawer())),
-        title: Row(
-          children: [
-            Image.asset(AppAssets.logo, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: AppColors.maroon, size: 28)),
-            const SizedBox(width: 8),
-            const Flexible(
-              child: Text('New Expense Entry', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text), overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
-        actions: [IconButton(icon: const Icon(Icons.notifications_none_rounded, color: AppColors.text, size: 26), onPressed: () => context.go('/notifications')), const SizedBox(width: 8)],
-      ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(18),
-            children: [
-              const Text('New Expense Entry', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text)),
-              const SizedBox(height: 4),
-              const Text('Record office, site maintenance, and operational expenses in accounting day book', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-              const SizedBox(height: 16),
-
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-                child: Column(
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: const BoxDecoration(color: AppColors.maroon, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                      child: const Row(children: [Icon(Icons.receipt_long_outlined, color: Colors.white, size: 20), SizedBox(width: 8), Text('Expense Transaction Details', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold))]),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _loginIdCtrl,
-                                  decoration: const InputDecoration(labelText: 'Login ID *', hintText: 'e.g. EMP-1001', prefixIcon: Icon(Icons.badge_outlined, color: AppColors.maroon)),
-                                  validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: DropdownButtonFormField<String>(
-                                  initialValue: _selectedHead,
-                                  decoration: const InputDecoration(labelText: 'Account Head *', prefixIcon: Icon(Icons.category, color: AppColors.maroon)),
-                                  items: _accountHeads.map((h) => DropdownMenuItem(value: h, child: Text(h))).toList(),
-                                  onChanged: (val) {
-                                    if (val != null) setState(() => _selectedHead = val);
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _amountCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(labelText: 'Amount (₹) *', hintText: 'e.g. 12500', prefixIcon: Icon(Icons.payments_outlined, color: AppColors.maroon)),
-                                  validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: DropdownButtonFormField<String>(
-                                  initialValue: _selectedPaymentMode,
-                                  decoration: const InputDecoration(labelText: 'Payment Mode *', prefixIcon: Icon(Icons.payment, color: AppColors.maroon)),
-                                  items: _paymentModes.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-                                  onChanged: (val) {
-                                    if (val != null) setState(() => _selectedPaymentMode = val);
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-
-                          TextFormField(
-                            controller: _narrationCtrl,
-                            maxLines: 2,
-                            decoration: const InputDecoration(labelText: 'Narration / Remarks *', hintText: 'e.g. Monthly electricity bill payment', prefixIcon: Icon(Icons.description_outlined, color: AppColors.maroon)),
-                            validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
-                          ),
-                          const SizedBox(height: 18),
-
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.maroon, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                            onPressed: _isSaving ? null : _submitExpense,
-                            icon: _isSaving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.check_circle_rounded, size: 20),
-                            label: Text(_isSaving ? 'Saving...' : 'Save Expense Record', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+    return AcUi.page(
+      context,
+      title: 'Expense Entry',
+      icon: Icons.receipt_rounded,
+      onRefresh: _load,
+      children: [
+        BkUi.hero(Icons.receipt_rounded, 'Expense Entry', 'Record company expenses against an account head'),
+        AcUi.filterCard('Record Expense', Icons.edit_note_rounded, [
+          BkUi.two(AcUi.text(_login, 'Login ID', 'Associate / Staff ID', Icons.badge_outlined, upper: true),
+              AcUi.text(_paidTo, 'Paid To', 'Vendor / Person', Icons.person_outline_rounded)),
+          BkUi.selector('Account Head *', Icons.account_tree_rounded, _head == null ? '' : _headName(_head!), 'Select Account Head', _pickHead),
+          BkUi.two(AcUi.date(context, 'Transaction Date *', _date, (d) => setState(() => _date = d ?? _date), clearable: false),
+              AcUi.text(_amount, 'Amount (₹) *', '0.00', Icons.currency_rupee_rounded, number: true)),
+          BkUi.drop('Payment Mode *', Icons.account_balance_rounded, _mode, BkUi.paymentModes, (v) => setState(() => _mode = v)),
+          AcUi.text(_narration, 'Narration', 'Enter expense details…', Icons.notes_rounded, lines: 2),
+          const SizedBox(height: 14),
+          BkUi.primaryButton('Save Expense Record', Icons.save_rounded, _saving, _saving ? null : _save, color: BkUi.green),
+        ]),
+        AcUi.goldHeader('Recent Expenses', Icons.history_rounded, badge: '${_recent.length}'),
+        if (_loading)
+          AcUi.loading()
+        else if (_recent.isEmpty)
+          BkUi.empty(Icons.receipt_long_outlined, 'No expense recorded yet')
+        else ...[
+            for (var i = 0; i < _recent.length; i++) _card(i + 1, _recent[i]),
+            AcUi.totals([
+              ('Entries', '${_recent.length}', Colors.white),
+              (
+              'Total Expense',
+              BkUi.rs(AccountsService.sum(_recent.where((r) => !r.status.toLowerCase().contains('cancel')), ['amount'])),
+              BkUi.goldLight
               ),
-            ],
-          ),
-        ),
-      ),
-      bottomNavigationBar: _buildCustomBottomNavBar(context),
+            ]),
+          ],
+      ],
     );
   }
 
-  Widget _buildCustomBottomNavBar(BuildContext context) {
-    return AdminBottomNavBar(currentIndex: _currentNavIndex);
+  Widget _card(int no, AcRow r) {
+    final cancelled = r.status.toLowerCase().contains('cancel');
+    final head = r.raw['accountHead'] ?? r.raw['accountHeadId'];
+    final headName =
+    head is Map ? AcRow(Map<String, dynamic>.from(head)).s(['name', 'headName']) : r.s(['accountHeadName', 'headName', 'accountHead']);
+    return AcUi.record(
+      no: no,
+      title: headName.isEmpty ? 'Expense' : headName,
+      subtitle: [
+        r.s(['expenseNo', 'voucherNo']),
+        r.s(['paidTo']),
+        r.s(['loginId'])
+      ].where((x) => x.isNotEmpty).join(' • '),
+      status: r.status.isEmpty ? null : r.status,
+      amount: BkUi.rs(r.n(['amount'])),
+      amountColor: BkUi.red,
+      rows: [
+        [
+          AcUi.cell('Date', r.d(['expenseDate', 'date', 'createdAt'])),
+          AcUi.cell('Mode', r.s(['paymentMode']))
+        ],
+        if (r.remarks.isNotEmpty) [AcUi.cell('Narration', r.remarks)],
+      ],
+      actions: cancelled ? const [] : [AcUi.action('Cancel', Icons.block_rounded, BkUi.red, () => _cancel(r))],
+    );
   }
 }

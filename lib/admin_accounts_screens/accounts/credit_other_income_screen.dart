@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../admin_accounts_models/accounts_model.dart';
 import '../../admin_accounts_services/accounts_service.dart';
-import '../../core/constants/app_assets.dart';
-import '../../core/theme/app_theme.dart';
-import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../admin_plot_screens/plot/booking_screen.dart' show BkUi;
+import 'approve_payment_screen.dart' show AcUi;
 
+/// Credit Other Income – POST/GET /accounts/other-incomes · PATCH …/cancel
 class CreditOtherIncomeScreen extends StatefulWidget {
   const CreditOtherIncomeScreen({super.key});
 
@@ -14,155 +14,171 @@ class CreditOtherIncomeScreen extends StatefulWidget {
 }
 
 class _CreditOtherIncomeScreenState extends State<CreditOtherIncomeScreen> {
-  final int _currentNavIndex = 0;
-  final _formKey = GlobalKey<FormState>();
+  final _id = TextEditingController();
+  final _amount = TextEditingController();
+  final _remark = TextEditingController();
+  DateTime _date = DateTime.now();
+  AcRow? _member;
+  List<AcRow> _recent = [];
+  bool _saving = false;
+  bool _loading = true;
+  bool _finding = false;
 
-  final _associateIdCtrl = TextEditingController(text: 'AS-10201');
-  final _amountCtrl = TextEditingController();
-  final _narrationCtrl = TextEditingController();
-
-  final DateTime _txnDate = DateTime.now();
-  bool _isSaving = false;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   @override
   void dispose() {
-    _associateIdCtrl.dispose();
-    _amountCtrl.dispose();
-    _narrationCtrl.dispose();
+    for (final c in [_id, _amount, _remark]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _submitCreditIncome() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
-    if (amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid positive income credit amount.'), backgroundColor: Colors.red, behavior: SnackBarBehavior.floating),
-      );
-      return;
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final l = await AccountsService.otherIncomes();
+      if (mounted) setState(() => _recent = l);
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
+  }
 
-    setState(() => _isSaving = true);
+  Future<void> _find() async {
+    if (_id.text.trim().isEmpty) return;
+    setState(() => _finding = true);
+    try {
+      final m = await AccountsService.findMember(_id.text);
+      if (!mounted) return;
+      setState(() => _member = m);
+      if (m == null) BkUi.toast(context, 'No associate found with ID ${_id.text.trim()}', error: true);
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _finding = false);
+    }
+  }
 
-    final dateStr = '${_txnDate.day}/${_txnDate.month}/${_txnDate.year}';
-    final record = OtherIncomeRecord(
-      id: 'INC-${DateTime.now().millisecondsSinceEpoch}',
-      associateId: _associateIdCtrl.text.trim(),
-      amount: amount,
-      date: dateStr,
-      narration: _narrationCtrl.text.trim(),
-    );
+  Future<void> _save() async {
+    final amt = double.tryParse(_amount.text.trim()) ?? 0;
+    String? e;
+    if (_id.text.trim().isEmpty) e = 'Please enter Associate ID';
+    if (amt <= 0) e ??= 'Please enter Amount';
+    if (e != null) return BkUi.toast(context, e, error: true);
+    setState(() => _saving = true);
+    try {
+      final msg = await AccountsService.createOtherIncome({
+        'associateCode':
+        _member?.s(['associateCode', 'loginId']).isNotEmpty == true ? _member!.s(['associateCode', 'loginId']) : _id.text.trim().toUpperCase(),
+        'amount': amt,
+        'incomeDate': AccountsService.apiDate(_date),
+        'remarks': _remark.text.trim(),
+      });
+      if (!mounted) return;
+      BkUi.toast(context, msg);
+      setState(() {
+        _amount.clear();
+        _remark.clear();
+      });
+      _load();
+    } catch (err) {
+      if (mounted) BkUi.toast(context, BkUi.err(err), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
-    final success = await AccountsService.saveOtherIncome(record);
-    if (!mounted) return;
-    setState(() => _isSaving = false);
-
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Miscellaneous income of ₹ ${amount.toStringAsFixed(0)} credited successfully!'), backgroundColor: Colors.green, behavior: SnackBarBehavior.floating),
-      );
-      _amountCtrl.clear();
-      _narrationCtrl.clear();
+  Future<void> _cancel(AcRow r) async {
+    final ok = await AcUi.formDialog(context, title: 'Cancel Income?', color: BkUi.red, confirm: 'Cancel Income');
+    if (ok == null) return;
+    try {
+      final m = await AccountsService.cancelOtherIncome(r.id);
+      if (!mounted) return;
+      BkUi.toast(context, m);
+      _load();
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      drawer: const AdminDrawer(),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        titleSpacing: 0,
-        leading: Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.menu_rounded, color: AppColors.text, size: 28), onPressed: () => Scaffold.of(ctx).openDrawer())),
-        title: Row(
-          children: [
-            Image.asset(AppAssets.logo, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: AppColors.maroon, size: 28)),
+    final name = _member?.s(['name', 'fullName', 'associateName']) ?? '';
+    return AcUi.page(
+      context,
+      title: 'Credit Other Income',
+      icon: Icons.savings_rounded,
+      onRefresh: _load,
+      children: [
+        BkUi.hero(Icons.savings_rounded, 'Credit Other Income', 'Credit bonus / other income to an associate wallet'),
+        AcUi.filterCard('Income Details', Icons.add_card_rounded, [
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(child: AcUi.text(_id, 'Associate ID *', 'Enter Associate ID', Icons.badge_outlined, upper: true, onSubmit: _find)),
             const SizedBox(width: 8),
-            const Flexible(
-              child: Text('Credit Other Income', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text), overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
-        actions: [IconButton(icon: const Icon(Icons.notifications_none_rounded, color: AppColors.text, size: 26), onPressed: () => context.go('/notifications')), const SizedBox(width: 8)],
-      ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(18),
-            children: [
-              const Text('Credit Other Income', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text)),
-              const SizedBox(height: 4),
-              const Text('Credit miscellaneous company income, plot transfer fees, and extra service charges', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-              const SizedBox(height: 16),
-
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-                child: Column(
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: const BoxDecoration(color: AppColors.maroon, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                      child: const Row(children: [Icon(Icons.add_card_outlined, color: Colors.white, size: 20), SizedBox(width: 8), Text('Deposit Miscellaneous Income', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold))]),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _associateIdCtrl,
-                                  decoration: const InputDecoration(labelText: 'Associate / Member ID *', hintText: 'e.g. AS-10201', prefixIcon: Icon(Icons.badge_outlined, color: AppColors.maroon)),
-                                  validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _amountCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(labelText: 'Credit Amount (₹) *', hintText: 'e.g. 5000', prefixIcon: Icon(Icons.payments_outlined, color: AppColors.maroon)),
-                                  validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-
-                          TextFormField(
-                            controller: _narrationCtrl,
-                            maxLines: 2,
-                            decoration: const InputDecoration(labelText: 'Remark / Narration', hintText: 'e.g. Plot transfer fee receipt', prefixIcon: Icon(Icons.description_outlined, color: AppColors.maroon)),
-                          ),
-                          const SizedBox(height: 18),
-
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                            onPressed: _isSaving ? null : _submitCreditIncome,
-                            icon: _isSaving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.check_circle_rounded, size: 20),
-                            label: Text(_isSaving ? 'Processing...' : 'Credit Income Now', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+            SizedBox(
+              height: 50,
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: BkUi.maroon, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                onPressed: _finding ? null : _find,
+                child: _finding
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.search_rounded),
               ),
-            ],
-          ),
-        ),
-      ),
-      bottomNavigationBar: _buildCustomBottomNavBar(context),
+            ),
+          ]),
+          if (name.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: BkUi.pill('$name  •  ${_member!.s(['associateCode', 'loginId'])}', BkUi.green, icon: Icons.verified_rounded),
+            ),
+          BkUi.two(AcUi.text(_amount, 'Amount (₹) *', '0.00', Icons.currency_rupee_rounded, number: true),
+              AcUi.date(context, 'Date *', _date, (d) => setState(() => _date = d ?? _date), clearable: false)),
+          AcUi.text(_remark, 'Remark', 'Reason for income…', Icons.notes_rounded, lines: 2),
+          const SizedBox(height: 14),
+          BkUi.primaryButton('Credit Income Now', Icons.add_circle_rounded, _saving, _saving ? null : _save, color: BkUi.green),
+        ]),
+        AcUi.goldHeader('Recent Other Incomes', Icons.history_rounded, badge: '${_recent.length}'),
+        if (_loading)
+          AcUi.loading()
+        else if (_recent.isEmpty)
+          BkUi.empty(Icons.savings_outlined, 'No income credited yet')
+        else ...[
+            for (var i = 0; i < _recent.length; i++)
+              AcUi.record(
+                no: i + 1,
+                title: _recent[i].s(['associateName', 'name']).isEmpty ? _recent[i].s(['associateCode']) : _recent[i].s(['associateName', 'name']),
+                subtitle: [
+                  _recent[i].s(['associateCode']),
+                  _recent[i].s(['incomeNo', 'voucherNo'])
+                ].where((x) => x.isNotEmpty).join(' • '),
+                status: _recent[i].status.isEmpty ? null : _recent[i].status,
+                amount: '+ ${BkUi.rs(_recent[i].n(['amount']))}',
+                rows: [
+                  [
+                    AcUi.cell('Date', _recent[i].d(['incomeDate', 'date', 'createdAt'])),
+                    AcUi.cell('Remark', _recent[i].remarks)
+                  ],
+                ],
+                actions: _recent[i].status.toLowerCase().contains('cancel')
+                    ? const []
+                    : [AcUi.action('Cancel', Icons.block_rounded, BkUi.red, () => _cancel(_recent[i]))],
+              ),
+            AcUi.totals([
+              ('Entries', '${_recent.length}', Colors.white),
+              (
+              'Total Credited',
+              BkUi.rs(AccountsService.sum(_recent.where((r) => !r.status.toLowerCase().contains('cancel')), ['amount'])),
+              BkUi.goldLight
+              ),
+            ]),
+          ],
+      ],
     );
-  }
-
-  Widget _buildCustomBottomNavBar(BuildContext context) {
-    return AdminBottomNavBar(currentIndex: _currentNavIndex);
   }
 }

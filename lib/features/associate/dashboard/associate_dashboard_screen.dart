@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_assets.dart';
@@ -351,7 +351,7 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
   }
 }
 
-class _GlowRankCard extends StatelessWidget {
+class _GlowRankCard extends StatefulWidget {
   const _GlowRankCard({
     required this.rankDisplay,
     required this.isLoading,
@@ -363,28 +363,269 @@ class _GlowRankCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    var rankName = rankDisplay;
-    var percentageText = '';
-    final match = RegExp(r'^(.*?)\s*\((.*?)\)$').firstMatch(rankDisplay);
-    if (match != null) {
-      rankName = match.group(1) ?? rankDisplay;
-      percentageText = match.group(2) ?? '';
-    }
-
-    return DashboardStatCard(
-      title: 'Current Level',
-      value: isLoading ? '...' : rankName,
-      subtitle: 'Active Rank & Commission',
-      growth: isLoading ? '' : percentageText,
-      icon: Icons.workspace_premium_rounded,
-      gradientColors: const [Color(0xFFB8860B), Color(0xFF8B5E10), Color(0xFF380808)],
-      accentColor: const Color(0xFFFFD700),
-      onTap: onTap,
-    );
-  }
+  State<_GlowRankCard> createState() => _GlowRankCardState();
 }
 
+class _GlowRankCardState extends State<_GlowRankCard> with TickerProviderStateMixin {
+  // Designation ladder (same as website "Select Designation")
+  static const _ladder = <(String, double)>[
+    ('Junior Consultant', 4), ('Consultant', 5), ('Senior Consultant', 6), ('Junior Sales Manager', 7),
+    ('Sales Manager', 8), ('Sr. Sales Manager', 9), ('Team Sales Manager', 10), ('Sr. Team Sales Manager', 11),
+    ('General Manager', 12), ('Sr. General Manager', 13), ('Vice President', 14), ('Senior Vice President', 15),
+    ('Consultant President', 16), ('President', 17), ('Platinum', 18), ('Diamond', 19), ('Root', 25),
+  ];
+  static const _max = 25.0;
+
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
+  late final AnimationController _fill = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..forward();
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+  bool _down = false;
+
+  @override
+  void didUpdateWidget(covariant _GlowRankCard old) {
+    super.didUpdateWidget(old);
+    if (old.rankDisplay != widget.rankDisplay) _fill.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    _fill.dispose();
+    _spin.dispose();
+    super.dispose();
+  }
+
+  static String _fmt(double v) => '${v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1)}%';
+
+  @override
+  Widget build(BuildContext context) {
+    var rankName = widget.rankDisplay;
+    var percentageText = '';
+    final match = RegExp(r'^(.*?)\s*\((.*?)\)$').firstMatch(widget.rankDisplay);
+    if (match != null) {
+      rankName = (match.group(1) ?? widget.rankDisplay).trim();
+      percentageText = match.group(2) ?? '';
+    }
+    var pct = double.tryParse(percentageText.replaceAll('%', '').trim());
+    if (pct == null) {
+      for (final l in _ladder) {
+        if (l.$1.toLowerCase() == rankName.toLowerCase()) pct = l.$2;
+      }
+    }
+    (String, double)? next;
+    if (pct != null) {
+      for (final l in _ladder) {
+        if (l.$2 > pct) {
+          next = l;
+          break;
+        }
+      }
+    }
+    final loading = widget.isLoading;
+    const gold = Color(0xFFFFD700);
+
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _down = true),
+      onTapCancel: () => setState(() => _down = false),
+      onTapUp: (_) => setState(() => _down = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _down ? 0.96 : 1,
+        duration: const Duration(milliseconds: 140),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFC9971C), Color(0xFF8B5E10), Color(0xFF380808)],
+            ),
+            border: Border.all(color: gold.withValues(alpha: 0.45), width: 1.2),
+            boxShadow: [
+              BoxShadow(color: const Color(0xFF8B5E10).withValues(alpha: 0.45), blurRadius: 16, offset: const Offset(0, 8)),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(children: [
+            Positioned(right: -30, top: -30, child: _blob(110, 0.10)),
+            Positioned(left: -25, bottom: -35, child: _blob(90, 0.07)),
+            AnimatedBuilder(
+              animation: _spin,
+              builder: (_, __) => Positioned.fill(
+                child: FractionalTranslation(
+                  translation: Offset(-1.5 + 3 * _spin.value, 0),
+                  child: Transform.rotate(
+                    angle: 0.35,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [
+                          Colors.white.withValues(alpha: 0),
+                          Colors.white.withValues(alpha: 0.13),
+                          Colors.white.withValues(alpha: 0),
+                        ], stops: const [0.35, 0.5, 0.65]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    AspectRatio(
+                      aspectRatio: 1,
+                      child: AnimatedBuilder(
+                        animation: Listenable.merge([_pulse, _fill, _spin]),
+                        builder: (_, __) {
+                          final f = Curves.easeOutCubic.transform(_fill.value);
+                          final p = Curves.easeInOut.transform(_pulse.value);
+                          return CustomPaint(
+                            painter: _RankRingPainter(
+                              progress: loading || pct == null ? 0 : (pct / _max).clamp(0, 1) * f,
+                              spin: _spin.value,
+                              glow: p,
+                            ),
+                            child: Center(
+                              child: Transform.scale(
+                                scale: 1 + 0.14 * p,
+                                child: FittedBox(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(10),
+                                    child: loading
+                                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: gold))
+                                        : Text(
+                                            pct == null ? '—' : _fmt(pct * f),
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 26,
+                                              fontWeight: FontWeight.w900,
+                                              shadows: [
+                                                Shadow(color: gold.withValues(alpha: 0.5 + 0.5 * p), blurRadius: 8 + 10 * p),
+                                                const Shadow(color: Colors.black26, offset: Offset(0, 2), blurRadius: 4),
+                                              ],
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const Spacer(),
+                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: gold.withValues(alpha: 0.5)),
+                        ),
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.workspace_premium_rounded, size: 11, color: gold),
+                          SizedBox(width: 3),
+                          Text('LEVEL', style: TextStyle(color: gold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 0.8)),
+                        ]),
+                      ),
+                      const Spacer(),
+                      Icon(Icons.arrow_outward_rounded, size: 18, color: Colors.white.withValues(alpha: 0.85)),
+                    ]),
+                  ]),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  loading ? 'Loading…' : (rankName.isEmpty ? 'Current Level' : rankName),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 2),
+                Row(children: [
+                  Icon(next == null ? Icons.emoji_events_rounded : Icons.trending_up_rounded, size: 12, color: gold),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      loading || pct == null
+                          ? 'Active Rank & Commission'
+                          : next == null
+                              ? 'Top Level Achieved'
+                              : 'Next ${_fmt(next.$2)} • ${next.$1}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 9.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ]),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _blob(double size, double a) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: a)),
+      );
+}
+
+class _RankRingPainter extends CustomPainter {
+  _RankRingPainter({required this.progress, required this.spin, required this.glow});
+  final double progress;
+  final double spin;
+  final double glow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2 - 5;
+    canvas.drawCircle(c, r - 4, Paint()..color = Colors.black.withValues(alpha: 0.22));
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color = const Color(0xFFFFD700).withValues(alpha: 0.18 + 0.22 * glow)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6 + 6 * glow),
+    );
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..color = Colors.white.withValues(alpha: 0.18),
+    );
+    if (progress > 0) {
+      final rect = Rect.fromCircle(center: c, radius: r);
+      canvas.drawArc(
+        rect,
+        -math.pi / 2,
+        2 * math.pi * progress,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round
+          ..shader = const SweepGradient(
+            colors: [Color(0xFFFFE08A), Color(0xFFFFD700), Color(0xFFFFF4C2)],
+          ).createShader(rect),
+      );
+      final a = -math.pi / 2 + 2 * math.pi * progress;
+      final p = c + Offset(math.cos(a), math.sin(a)) * r;
+      canvas.drawCircle(p, 3.6 + 1.4 * glow, Paint()..color = Colors.white);
+    }
+    final oa = 2 * math.pi * spin;
+    canvas.drawCircle(c + Offset(math.cos(oa), math.sin(oa)) * (r + 1), 1.6, Paint()..color = Colors.white.withValues(alpha: 0.8));
+  }
+
+  @override
+  bool shouldRepaint(covariant _RankRingPainter old) => old.progress != progress || old.spin != spin || old.glow != glow;
+}
 
 
 class _MonthlyTargetActivityCard extends StatefulWidget {
@@ -1207,39 +1448,22 @@ class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMi
 }
 
 /// Header text next to the logo (same on Admin / Associate / Customer).
-/// pageTitle == null -> greeting. pageTitle given -> page name.
+/// Title shown next to the logo on sub-tabs, or empty on Dashboard.
 class _GreetingTitle extends StatelessWidget {
-  const _GreetingTitle({required this.portalLabel, this.pageTitle});
-  final String portalLabel;
+  const _GreetingTitle({this.portalLabel, this.pageTitle});
+  final String? portalLabel;
   final String? pageTitle;
 
-  static const _gMaroon = Color(0xFF6B0F1A);
-  static const _gDeep = Color(0xFF380808);
   static const _gGold = Color(0xFFD4AF37);
   static const _gGoldDark = Color(0xFFB8860B);
-  static const _gGoldLight = Color(0xFFFFE08A);
 
   @override
   Widget build(BuildContext context) {
-    final h = DateTime.now().hour;
-    String greet;
-    IconData icon;
-    if (h < 12) {
-      greet = 'Good Morning';
-      icon = Icons.wb_twilight_rounded;
-    } else if (h < 17) {
-      greet = 'Good Afternoon';
-      icon = Icons.wb_sunny_rounded;
-    } else {
-      greet = 'Good Evening';
-      icon = Icons.nightlight_round;
-    }
-    // On other tabs (Properties / Associates / Clients ...) show the page name instead of the greeting
     final title = (pageTitle ?? '').trim();
-    if (title.isNotEmpty) {
-      greet = title;
-      icon = _pageIcon(title);
-    }
+    if (title.isEmpty) return const SizedBox.shrink();
+
+    final icon = _pageIcon(title);
+
     // FittedBox = full text always visible; shrinks a little only on small phones
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -1251,22 +1475,9 @@ class _GreetingTitle extends StatelessWidget {
           blendMode: BlendMode.srcIn,
           shaderCallback: (r) => const LinearGradient(colors: [_gGoldDark, _gGold]).createShader(r),
           child: Text(
-            greet,
+            title,
             maxLines: 1,
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.1),
-          ),
-        ),
-        const SizedBox(width: 7),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_gMaroon, _gDeep]),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _gGold.withValues(alpha: 0.6), width: 0.8),
-          ),
-          child: Text(
-            portalLabel,
-            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: _gGoldLight, letterSpacing: 0.7),
           ),
         ),
       ]),

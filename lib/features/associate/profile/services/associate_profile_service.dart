@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../../../core/storage/session_storage.dart';
 import '../models/associate_profile_model.dart';
+import '../../../../admin_plot_services/booking_service.dart';
 
 class AssociateProfileService {
-  static String get baseUrl => kIsWeb ? 'http://192.168.1.15:5000/api' : 'http://192.168.1.15:5000/api';
+  static String get baseUrl => 'http://${BookingService.serverIp}:5000/api';
 
   static final Dio _dio = Dio(
     BaseOptions(
@@ -28,6 +28,43 @@ class AssociateProfileService {
   }
 
   /// Fetches current Associate profile details from API or candidate endpoints.
+  static String _norm(Object? v) => (v ?? '').toString().trim().toUpperCase();
+  static const _idKeys = ['loginId', 'associateCode', 'associateId', 'memberId', 'code', 'userId', 'login_id'];
+
+  /// True when this record belongs to associate [userId]
+  static bool isMine(Map m, String userId) {
+    final me = _norm(userId);
+    if (me.isEmpty) return false;
+    return _idKeys.any((k) => _norm(m[k]) == me);
+  }
+
+  static bool _hasAnyId(Map m) => _idKeys.any((k) => _norm(m[k]).isNotEmpty);
+
+  /// Finds MY record in any API answer. Lists are searched by ID (never the first item).
+  /// A single object is accepted only if its ID is mine, or (for /profile, /me) if it has no ID field.
+  static Map<String, dynamic>? _pickMine(dynamic data, String userId, {required bool singleAllowed}) {
+    if (data is List) {
+      for (final e in data) {
+        if (e is Map && isMine(e, userId)) return Map<String, dynamic>.from(e);
+      }
+      return null;
+    }
+    if (data is Map) {
+      for (final k in ['data', 'profile', 'associate', 'associates', 'user', 'result', 'items', 'records']) {
+        final inner = data[k];
+        if (inner is List || inner is Map) {
+          final found = _pickMine(inner, userId, singleAllowed: singleAllowed);
+          if (found != null) return found;
+        }
+      }
+      if (isMine(data, userId)) return Map<String, dynamic>.from(data);
+      if (singleAllowed && !_hasAnyId(data) && (data['firstName'] ?? data['name'] ?? data['fullName']) != null) {
+        return Map<String, dynamic>.from(data);
+      }
+    }
+    return null;
+  }
+
   static Future<AssociateProfileModel> fetchProfile() async {
     final userId = await SessionStorage.getUserId();
     if (userId == null || userId.isEmpty) {
@@ -47,27 +84,10 @@ class AssociateProfileService {
       try {
         final response = await _dio.get(endpoint, options: options);
         if (response.statusCode == 200) {
-          final resData = response.data;
-          Map<String, dynamic>? dataMap;
-
-          if (resData is Map) {
-            if (resData['data'] is Map) {
-              dataMap = Map<String, dynamic>.from(resData['data']);
-            } else if (resData['profile'] is Map) {
-              dataMap = Map<String, dynamic>.from(resData['profile']);
-            } else if (resData['associate'] is Map) {
-              dataMap = Map<String, dynamic>.from(resData['associate']);
-            } else if (resData['data'] is List && (resData['data'] as List).isNotEmpty) {
-              dataMap = Map<String, dynamic>.from((resData['data'] as List).first);
-            } else {
-              dataMap = Map<String, dynamic>.from(resData);
-            }
-          } else if (resData is List && resData.isNotEmpty && resData.first is Map) {
-            dataMap = Map<String, dynamic>.from(resData.first);
-          }
-
-          if (dataMap != null && dataMap.isNotEmpty) {
-            return AssociateProfileModel.fromJson(dataMap);
+          // Only the logged-in associate's own record (never "first item" of a list)
+          final mine = _pickMine(response.data, userId, singleAllowed: endpoint == '/associates/profile' || endpoint == '/associates/me');
+          if (mine != null && mine.isNotEmpty) {
+            return AssociateProfileModel.fromJson(mine);
           }
         }
       } on DioException catch (e) {

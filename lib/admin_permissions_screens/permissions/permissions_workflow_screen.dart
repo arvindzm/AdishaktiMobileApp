@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -20,63 +20,20 @@ const _pLine = Color(0xFFE2E8F0);
 const _pGreen = Color(0xFF16A34A);
 const _pRed = Color(0xFFDC2626);
 
-/// One submenu card inside a module, with its allowed actions.
-class _PermItem {
-  final String title;
-  final List<String> actions;
-  const _PermItem(this.title, this.actions);
+/// Icon for a permission module (catalog comes from GET /users/permissions/catalog).
+IconData _groupIcon(String name) {
+  final n = name.toLowerCase();
+  if (n.contains('master')) return Icons.dataset_outlined;
+  if (n.contains('perm') || n.contains('user')) return Icons.admin_panel_settings_outlined;
+  if (n.contains('team')) return Icons.account_tree_outlined;
+  if (n.contains('associate')) return Icons.groups_2_outlined;
+  if (n.contains('customer') || n.contains('client')) return Icons.person_outline_rounded;
+  if (n.contains('plot') || n.contains('booking')) return Icons.home_work_outlined;
+  if (n.contains('dashboard')) return Icons.space_dashboard_outlined;
+  if (n.contains('report')) return Icons.bar_chart_rounded;
+  if (n.contains('account') || n.contains('payout')) return Icons.account_balance_wallet_outlined;
+  return Icons.shield_outlined;
 }
-
-/// One module (Main Menu) of the Set Permission screen.
-class _PermGroup {
-  final String name;
-  final String menu; // menu name sent to the API
-  final IconData icon;
-  final List<_PermItem> items;
-  const _PermGroup(this.name, this.menu, this.icon, this.items);
-  int get total => items.fold(0, (a, i) => a + i.actions.length);
-}
-
-/// Same modules / actions as the admin website (58 permissions).
-const List<_PermGroup> _permGroups = [
-  _PermGroup('Masters Module', 'Masters', Icons.dataset_outlined, [
-    _PermItem('Project Master', ['View', 'Create', 'Edit', 'Delete']),
-    _PermItem('Sector Master', ['View', 'Create', 'Edit', 'Delete']),
-    _PermItem('Block Master', ['View', 'Create', 'Edit', 'Delete']),
-    _PermItem('Plot Size Master', ['View', 'Create', 'Edit', 'Delete']),
-    _PermItem('PLC Master', ['View', 'Create', 'Edit', 'Delete']),
-    _PermItem('Plot Master', ['View', 'Create', 'Edit', 'Delete']),
-    _PermItem('Bank Master', ['View', 'Create', 'Delete']),
-    _PermItem('Set Charges', ['View', 'Edit']),
-  ]),
-  _PermGroup('Permission Module', 'Permission', Icons.admin_panel_settings_outlined, [
-    _PermItem('Add User', ['View', 'Create', 'Edit']),
-    _PermItem('User List', ['View', 'Edit', 'Delete']),
-    _PermItem('Set Permission', ['View', 'Update']),
-  ]),
-  _PermGroup('Team Module', 'Team', Icons.account_tree_outlined, [
-    _PermItem('Tree View', ['View']),
-    _PermItem('Direct Team', ['View']),
-  ]),
-  _PermGroup('Associates Module', 'Associate', Icons.groups_2_outlined, [
-    _PermItem('Level Registration', ['View', 'Create']),
-    _PermItem('Level Associate List', ['View', 'Export']),
-    _PermItem('Direct Registration', ['View', 'Create']),
-    _PermItem('Direct Associate List', ['View', 'Export']),
-    _PermItem('Monthly Payouts', ['View', 'Process']),
-  ]),
-  _PermGroup('Customer Module', 'Customer', Icons.person_outline_rounded, [
-    _PermItem('Customer Registration', ['View', 'Create']),
-    _PermItem('Customer List', ['View', 'Export']),
-  ]),
-  _PermGroup('Plot & Booking Module', 'Plot', Icons.home_work_outlined, [
-    _PermItem('Plot Booking', ['View', 'Create']),
-    _PermItem('Plot Approvals & Holds', ['View', 'Approve/Reject']),
-  ]),
-  _PermGroup('Dashboard Module', 'Dashboard', Icons.space_dashboard_outlined, [
-    _PermItem('Dashboard Overview', ['View']),
-  ]),
-];
 
 class PermissionsWorkflowScreen extends StatefulWidget {
   const PermissionsWorkflowScreen({super.key, this.initialTab = 0});
@@ -118,9 +75,10 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
   String _userType = 'Backoffice Staff';
   String? _bloodGroup;
   String? _docType;
-  String _photo = '';
+  String _photo = ''; // data:... (new pick) or /uploads/... path
   String _docScan = '';
   String _docScanName = '';
+  String _photoName = 'photo.jpg';
 
   static const _userTypes = [
     'Backoffice Staff',
@@ -138,11 +96,15 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
   String? _selectedUserId;
   bool _isLoadingDetails = false;
   bool _savingPerms = false;
-  final Set<String> _granted = {};
-  final Set<String> _openGroups = {'Masters Module'};
+  final Set<String> _granted = {}; // permission keys, e.g. master_project_view
+  final Set<String> _openGroups = {};
+  List<PermCatalogGroup> _catalog = [];
+  bool _catalogLoading = false;
+  String _catalogError = '';
+  List<String> _editingPermissions = const [];
+  bool _codeLoading = false;
 
-  static int get _totalPerms => _permGroups.fold(0, (a, g) => a + g.total);
-  static String _key(_PermGroup g, _PermItem i, String a) => '${g.menu}|${i.title}|$a';
+  int get _totalPerms => _catalog.fold(0, (a, g) => a + g.total);
 
   @override
   void initState() {
@@ -150,6 +112,52 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     _activeTab = widget.initialTab.clamp(0, 2);
     _joiningDateCtrl.text = _fmt(DateTime.now());
     _loadUsersData();
+    _loadEmpCode();
+    _loadCatalog();
+  }
+
+  /// GET /users/generate-code -> fills the AUTO Employee Code
+  Future<void> _loadEmpCode() async {
+    if (_editingId != null) return;
+    setState(() => _codeLoading = true);
+    try {
+      final code = await PermissionsService.generateEmployeeCode();
+      if (mounted && _editingId == null && code.isNotEmpty) setState(() => _empCodeCtrl.text = code);
+    } catch (e) {
+      debugPrint('[PERMISSION] generate-code: $e');
+    } finally {
+      if (mounted) setState(() => _codeLoading = false);
+    }
+  }
+
+  /// GET /users/permissions/catalog
+  Future<void> _loadCatalog() async {
+    setState(() {
+      _catalogLoading = true;
+      _catalogError = '';
+    });
+    // 1) Admin sidebar options (same groups/options as the side bar)
+    final sidebar = adminSidebarPermissionCatalog();
+    // 2) Backend API permissions (GET /users/permissions/catalog)
+    var api = <PermCatalogGroup>[];
+    try {
+      api = await PermissionsService.fetchPermissionCatalog();
+    } catch (e) {
+      debugPrint('[PERMISSION] catalog: $e');
+    }
+    try {
+      if (!mounted) return;
+      setState(() {
+        _catalog = [
+          ...sidebar,
+          for (final g in api) PermCatalogGroup('${g.name} (API)', g.items),
+        ];
+        if (_openGroups.isEmpty && _catalog.isNotEmpty) _openGroups.add(_catalog.first.name);
+        if (_catalog.isEmpty) _catalogError = 'No permissions found in catalog';
+      });
+    } finally {
+      if (mounted) setState(() => _catalogLoading = false);
+    }
   }
 
   @override
@@ -163,9 +171,22 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
   @override
   void dispose() {
     for (final c in [
-      _searchCtrl, _empCodeCtrl, _joiningDateCtrl, _fullNameCtrl, _mobileCtrl, _emailCtrl, _dobCtrl,
-      _qualificationCtrl, _bankNameCtrl, _accNoCtrl, _ifscCtrl, _contactPersonCtrl, _contactNoCtrl,
-      _docNoCtrl, _expiryCtrl, _panCtrl,
+      _searchCtrl,
+      _empCodeCtrl,
+      _joiningDateCtrl,
+      _fullNameCtrl,
+      _mobileCtrl,
+      _emailCtrl,
+      _dobCtrl,
+      _qualificationCtrl,
+      _bankNameCtrl,
+      _accNoCtrl,
+      _ifscCtrl,
+      _contactPersonCtrl,
+      _contactNoCtrl,
+      _docNoCtrl,
+      _expiryCtrl,
+      _panCtrl,
     ]) {
       c.dispose();
     }
@@ -173,8 +194,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
   }
 
   // ═════════════════════════ helpers ═════════════════════════
-  String _fmt(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+  String _fmt(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
   /// "2026-11-28" -> "28/11/2026" for showing in the form
   String _toUiDate(String s) {
@@ -251,6 +271,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       setState(() {
         if (photo) {
           _photo = data;
+          _photoName = x.name;
         } else {
           _docScan = data;
           _docScanName = x.name;
@@ -263,8 +284,20 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
 
   void _clearForm() {
     for (final c in [
-      _empCodeCtrl, _fullNameCtrl, _mobileCtrl, _emailCtrl, _dobCtrl, _qualificationCtrl, _bankNameCtrl,
-      _accNoCtrl, _ifscCtrl, _contactPersonCtrl, _contactNoCtrl, _docNoCtrl, _expiryCtrl, _panCtrl,
+      _empCodeCtrl,
+      _fullNameCtrl,
+      _mobileCtrl,
+      _emailCtrl,
+      _dobCtrl,
+      _qualificationCtrl,
+      _bankNameCtrl,
+      _accNoCtrl,
+      _ifscCtrl,
+      _contactPersonCtrl,
+      _contactNoCtrl,
+      _docNoCtrl,
+      _expiryCtrl,
+      _panCtrl,
     ]) {
       c.clear();
     }
@@ -276,12 +309,14 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     _docScan = '';
     _docScanName = '';
     _editingId = null;
+    _editingPermissions = const [];
   }
 
   void _startEdit(UserDetailItem u) {
     setState(() {
       _clearForm();
       _editingId = u.id;
+      _editingPermissions = u.permissions;
       _empCodeCtrl.text = u.empCode;
       _joiningDateCtrl.text = _toUiDate(u.joiningDate);
       _userType = u.userType.isEmpty ? _userTypes.first : u.userType;
@@ -321,6 +356,29 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     if (pan.isNotEmpty && !RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$').hasMatch(pan)) err ??= 'PAN Number is not valid (e.g. ABCDE1234F)';
     if (err != null) return _toast(err, error: true);
 
+    setState(() => _savingUser = true);
+    // 1) new photo / document -> POST /users/upload
+    var photoPath = _photo;
+    var docPath = _docScan;
+    try {
+      List<int>? bytesOf(String d) => d.startsWith('data:') ? base64Decode(d.split(',').last) : null;
+      final pb = bytesOf(_photo);
+      final db = bytesOf(_docScan);
+      if (pb != null || db != null) {
+        final (p, d) = await PermissionsService.uploadFiles(
+          photoBytes: pb,
+          photoName: _photoName,
+          docBytes: db,
+          docName: _docScanName.isEmpty ? 'document.jpg' : _docScanName,
+        );
+        if (pb != null) photoPath = p;
+        if (db != null) docPath = d;
+      }
+    } catch (e) {
+      if (mounted) setState(() => _savingUser = false);
+      return _toast('Photo / document upload failed: ${_msg(e)}', error: true);
+    }
+
     final user = UserDetailItem(
       id: _editingId ?? '',
       empCode: _empCodeCtrl.text.trim().toUpperCase(),
@@ -341,11 +399,11 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       documentType: _docType ?? '',
       documentNo: _docNoCtrl.text.trim(),
       expiryDate: PermissionsService.toApiDate(_expiryCtrl.text),
-      photo: _photo,
-      documentScan: _docScan,
+      photo: photoPath,
+      documentScan: docPath,
+      permissions: _editingPermissions,
     );
 
-    setState(() => _savingUser = true);
     try {
       if (_editingId != null) {
         await PermissionsService.updateUser(_editingId!, user.toApiJson());
@@ -355,12 +413,14 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
           _activeTab = 1;
         });
       } else {
-        final r = await PermissionsService.saveUser(user);
+        final r = await PermissionsService.saveUser(user, password: _newPassword());
         _toast(r.message);
         setState(() {
           _clearForm();
           _activeTab = 1;
         });
+        _loadEmpCode();
+        if (r.id.isNotEmpty && r.initialPassword.isNotEmpty) _sessionPasswords[r.id] = r.initialPassword;
         await _showCredentials(name, r);
       }
       await _loadUsersData();
@@ -371,7 +431,10 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     }
   }
 
-  Future<void> _showCredentials(String name, EmployeeCreateResult r) async {
+  /// Initial password for a new user, e.g. Emp@48291
+  String _newPassword() => 'Emp@${(10000 + DateTime.now().microsecondsSinceEpoch % 90000)}';
+
+  Future<void> _showCredentials(String name, EmployeeCreateResult r, {String title = 'Login Credentials'}) async {
     if (!mounted || (r.loginId.isEmpty && r.initialPassword.isEmpty)) return;
     Widget row(String label, String value) => Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -404,16 +467,16 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Row(children: [
-          Icon(Icons.verified_user_rounded, color: _pMaroon),
-          SizedBox(width: 8),
-          Expanded(child: Text('Login Credentials', style: TextStyle(fontWeight: FontWeight.w900, color: _pMaroon))),
+        title: Row(children: [
+          const Icon(Icons.verified_user_rounded, color: _pMaroon),
+          const SizedBox(width: 8),
+          Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, color: _pMaroon))),
         ]),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: _pInk)),
           const SizedBox(height: 10),
           row('Login ID', r.loginId),
-          row('Initial Password', r.initialPassword),
+          row(title == 'Login Credentials' ? 'Initial Password' : 'New Password', r.initialPassword),
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(color: const Color(0xFFFFF7E6), borderRadius: BorderRadius.circular(10)),
@@ -439,11 +502,9 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(deactivate ? 'Deactivate User?' : 'Activate User?',
-            style: const TextStyle(fontWeight: FontWeight.w900, color: _pMaroon)),
-        content: Text(deactivate
-            ? '${user.fullName} will not be able to login. The record is NOT deleted.'
-            : '${user.fullName} will be able to login again.'),
+        title: Text(deactivate ? 'Deactivate User?' : 'Activate User?', style: const TextStyle(fontWeight: FontWeight.w900, color: _pMaroon)),
+        content: Text(
+            deactivate ? '${user.fullName} will not be able to login. The record is NOT deleted.' : '${user.fullName} will be able to login again.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
@@ -469,62 +530,111 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
   }
 
   // ── permissions ──
+  /// GET /users/:id -> permissions[]
   Future<void> _loadUserPermissions(String userId) async {
     setState(() {
       _isLoadingDetails = true;
       _granted.clear();
     });
     try {
-      final results = await Future.wait([
-        for (final g in _permGroups) PermissionsService.fetchUserMenuPermissions(userId, g.menu),
-      ]);
+      if (_catalog.isEmpty) await _loadCatalog();
+      final u = await PermissionsService.fetchUser(userId);
       if (!mounted) return;
-      setState(() {
-        for (var gi = 0; gi < _permGroups.length; gi++) {
-          final g = _permGroups[gi];
-          for (final raw in results[gi]) {
-            final s = raw.trim();
-            for (final i in g.items) {
-              if (s == i.title) {
-                // old format: only the submenu name -> all its actions
-                for (final a in i.actions) {
-                  _granted.add(_key(g, i, a));
-                }
-              } else {
-                for (final a in i.actions) {
-                  if (s.toLowerCase() == '${i.title}:$a'.toLowerCase()) _granted.add(_key(g, i, a));
-                }
-              }
-            }
-          }
-        }
-      });
+      setState(() => _granted.addAll(u.permissions));
     } catch (e) {
+      // fall back to the list record
+      final m = _users.where((x) => x.id == userId);
+      if (m.isNotEmpty) setState(() => _granted.addAll(m.first.permissions));
       _toast(_msg(e), error: true);
     } finally {
       if (mounted) setState(() => _isLoadingDetails = false);
     }
   }
 
+  /// PUT /users/:id/permissions {permissions:[...]}
   Future<void> _savePermissions() async {
     final uid = _selectedUserId;
     if (uid == null) return _toast('Please select a user first', error: true);
     if (_savingPerms) return;
     setState(() => _savingPerms = true);
     try {
-      for (final g in _permGroups) {
-        final list = <String>[
-          for (final i in g.items)
-            for (final a in i.actions)
-              if (_granted.contains(_key(g, i, a))) '${i.title}:$a',
-        ];
-        await PermissionsService.saveUserMenuPermissions(uid, g.menu, list);
-      }
+      await PermissionsService.saveUserPermissions(uid, _granted.toList()..sort());
       _toast('Permissions saved for ${_selectedUser?.fullName ?? 'user'}');
+      await _loadUsersData();
     } catch (e) {
       _toast(_msg(e), error: true);
     } finally {
       if (mounted) setState(() => _savingPerms = false);
+    }
+  }
+
+  /// PUT /users/:id/change-password
+  Future<void> _changePassword(UserDetailItem u) async {
+    final ctrl = TextEditingController(text: _newPassword());
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Change Password', style: TextStyle(fontWeight: FontWeight.w900, color: _pMaroon)),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(u.fullName, style: const TextStyle(fontWeight: FontWeight.w800, color: _pInk)),
+          const SizedBox(height: 10),
+          TextField(controller: ctrl, decoration: _deco('New password (min 6)', Icons.lock_reset_rounded)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _pMaroon),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    final pass = ctrl.text.trim();
+    ctrl.dispose();
+    if (ok != true) return;
+    try {
+      final m = await PermissionsService.changePassword(u.id, pass);
+      _sessionPasswords[u.id] = pass;
+      if (mounted) setState(() => _shownPass.add(u.id));
+      _toast(m);
+      await _showCredentials(
+        u.fullName,
+        EmployeeCreateResult(message: m, id: u.id, employeeCode: u.empCode, loginId: u.loginId.isNotEmpty ? u.loginId : u.empCode, initialPassword: pass),
+        title: 'New Password Set',
+      );
+    } catch (e) {
+      _toast(_msg(e), error: true);
+    }
+  }
+
+  /// DELETE /users/:id
+  Future<void> _deleteUser(UserDetailItem u) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Delete User?', style: TextStyle(fontWeight: FontWeight.w900, color: _pRed)),
+        content: Text('${u.fullName} (${u.empCode}) will be deleted.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _pRed),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      _toast(await PermissionsService.deleteUser(u.id));
+      await _loadUsersData();
+    } catch (e) {
+      _toast(_msg(e), error: true);
     }
   }
 
@@ -579,13 +689,11 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
                 duration: const Duration(milliseconds: 220),
                 padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
                 decoration: BoxDecoration(
-                  gradient: _activeTab == i
-                      ? const LinearGradient(colors: [_pMaroon, _pDeep], begin: Alignment.topLeft, end: Alignment.bottomRight)
-                      : null,
+                  gradient:
+                  _activeTab == i ? const LinearGradient(colors: [_pMaroon, _pDeep], begin: Alignment.topLeft, end: Alignment.bottomRight) : null,
                   borderRadius: BorderRadius.circular(14),
-                  boxShadow: _activeTab == i
-                      ? [BoxShadow(color: _pMaroon.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))]
-                      : null,
+                  boxShadow:
+                  _activeTab == i ? [BoxShadow(color: _pMaroon.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))] : null,
                 ),
                 child: Column(children: [
                   Container(
@@ -651,8 +759,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: const TextStyle(color: Colors.white, fontSize: 17.5, fontWeight: FontWeight.w900)),
           const SizedBox(height: 3),
-          Text(subtitle,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.3)),
+          Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.3)),
         ]),
       ),
       if (trailing != null) trailing,
@@ -738,8 +845,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
           style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: _pInk),
           decoration: onTap != null
           // date fields: only the calendar icon, so the full date fits
-              ? _deco(hint, null, suffix: const Icon(Icons.calendar_month_rounded, color: _pGoldDark, size: 20))
-              .copyWith(counterText: '')
+              ? _deco(hint, null, suffix: const Icon(Icons.calendar_month_rounded, color: _pGoldDark, size: 20)).copyWith(counterText: '')
               : _deco(hint, icon).copyWith(counterText: ''),
         ),
       ]);
@@ -779,9 +885,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       _hero(
         editing ? Icons.edit_note_rounded : Icons.badge_outlined,
         editing ? 'Edit Employee' : 'Employee Registration',
-        editing
-            ? 'Update the details of this office user'
-            : 'Register office staff – login ID & password are generated automatically',
+        editing ? 'Update the details of this office user' : 'Register office staff – login ID & password are generated automatically',
         trailing: editing
             ? TextButton(
           onPressed: () => setState(_clearForm),
@@ -791,9 +895,9 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       ),
       _section(Icons.person_rounded, 'Personal Information', [
         _two(
-          _field(_empCodeCtrl, 'Employee Code', 'Auto', Icons.badge_outlined, upper: true, badge: editing ? null : 'AUTO'),
-          _field(_joiningDateCtrl, 'Joining Date *', 'dd/mm/yyyy', Icons.event_available_rounded,
-              onTap: () => _pickDate(_joiningDateCtrl)),
+          _field(_empCodeCtrl, 'Employee Code', _codeLoading ? 'Generating…' : 'Auto', Icons.badge_outlined,
+              upper: true, badge: editing ? null : 'AUTO'),
+          _field(_joiningDateCtrl, 'Joining Date *', 'dd/mm/yyyy', Icons.event_available_rounded, onTap: () => _pickDate(_joiningDateCtrl)),
         ),
         _drop('User Type *', Icons.work_outline_rounded, _userType, {..._userTypes, _userType}.toList(),
                 (v) => setState(() => _userType = v ?? _userType)),
@@ -805,34 +909,46 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
         _field(_emailCtrl, 'Email Id *', 'employee@auctech.com', Icons.alternate_email_rounded, type: TextInputType.emailAddress),
         _field(_qualificationCtrl, 'Qualification', 'e.g. B.Tech, MBA, MCA', Icons.school_outlined),
       ]),
-      _section(Icons.account_balance_rounded, 'Bank Details', [
-        _field(_bankNameCtrl, 'Bank Name', 'e.g. HDFC Bank, SBI', Icons.account_balance_outlined),
-        _two(
-          _field(_accNoCtrl, 'Account Number', 'Account number', Icons.numbers_rounded, type: TextInputType.phone, max: 18),
-          _field(_ifscCtrl, 'IFSC Code', 'HDFC0001234', Icons.qr_code_2_rounded, upper: true, max: 11),
-        ),
-      ], color: const Color(0xFF8A5A14)),
-      _section(Icons.phone_in_talk_rounded, 'Emergency Contact', [
-        _field(_contactPersonCtrl, 'Contact Person', 'Name of contact', Icons.person_pin_outlined),
-        _two(
-          _field(_contactNoCtrl, 'Contact Number', 'Emergency phone', Icons.call_outlined, type: TextInputType.phone, max: 10),
-          _drop('Blood Group', Icons.bloodtype_outlined, _bloodGroup, _bloodGroups, (v) => setState(() => _bloodGroup = v)),
-        ),
-      ], color: const Color(0xFF8A5A14)),
-      _section(Icons.fingerprint_rounded, 'Identity & Photo', [
-        _drop('Document Type', Icons.description_outlined, _docType, _docTypes, (v) => setState(() => _docType = v)),
-        _field(_docNoCtrl, 'Document Number', 'Document number', Icons.pin_outlined),
-        _two(
-          _field(_expiryCtrl, 'Expiry Date', 'dd/mm/yyyy', Icons.event_busy_outlined, onTap: () => _pickDate(_expiryCtrl)),
-          _field(_panCtrl, 'PAN Number', 'ABCDE1234F', Icons.credit_card_rounded, upper: true, max: 10),
-        ),
-        const SizedBox(height: 14),
-        Row(children: [
-          Expanded(child: _photoPicker()),
-          const SizedBox(width: 10),
-          Expanded(child: _scanPicker()),
-        ]),
-      ], color: const Color(0xFF8A5A14)),
+      _section(
+          Icons.account_balance_rounded,
+          'Bank Details',
+          [
+            _field(_bankNameCtrl, 'Bank Name', 'e.g. HDFC Bank, SBI', Icons.account_balance_outlined),
+            _two(
+              _field(_accNoCtrl, 'Account Number', 'Account number', Icons.numbers_rounded, type: TextInputType.phone, max: 18),
+              _field(_ifscCtrl, 'IFSC Code', 'HDFC0001234', Icons.qr_code_2_rounded, upper: true, max: 11),
+            ),
+          ],
+          color: const Color(0xFF8A5A14)),
+      _section(
+          Icons.phone_in_talk_rounded,
+          'Emergency Contact',
+          [
+            _field(_contactPersonCtrl, 'Contact Person', 'Name of contact', Icons.person_pin_outlined),
+            _two(
+              _field(_contactNoCtrl, 'Contact Number', 'Emergency phone', Icons.call_outlined, type: TextInputType.phone, max: 10),
+              _drop('Blood Group', Icons.bloodtype_outlined, _bloodGroup, _bloodGroups, (v) => setState(() => _bloodGroup = v)),
+            ),
+          ],
+          color: const Color(0xFF8A5A14)),
+      _section(
+          Icons.fingerprint_rounded,
+          'Identity & Photo',
+          [
+            _drop('Document Type', Icons.description_outlined, _docType, _docTypes, (v) => setState(() => _docType = v)),
+            _field(_docNoCtrl, 'Document Number', 'Document number', Icons.pin_outlined),
+            _two(
+              _field(_expiryCtrl, 'Expiry Date', 'dd/mm/yyyy', Icons.event_busy_outlined, onTap: () => _pickDate(_expiryCtrl)),
+              _field(_panCtrl, 'PAN Number', 'ABCDE1234F', Icons.credit_card_rounded, upper: true, max: 10),
+            ),
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(child: _photoPicker()),
+              const SizedBox(width: 10),
+              Expanded(child: _scanPicker()),
+            ]),
+          ],
+          color: const Color(0xFF8A5A14)),
       const SizedBox(height: 18),
       _primaryButton(
         editing ? 'Update Employee' : 'Register Employee',
@@ -849,8 +965,10 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       avatar = ClipOval(
         child: Image.memory(base64Decode(_photo.split(',').last), width: 64, height: 64, fit: BoxFit.cover, gaplessPlayback: true),
       );
-    } else if (_photo.startsWith('http')) {
-      avatar = ClipOval(child: Image.network(_photo, width: 64, height: 64, fit: BoxFit.cover));
+    } else if (_photo.isNotEmpty) {
+      avatar = ClipOval(
+          child: Image.network(PermissionsService.fileUrl(_photo),
+              width: 64, height: 64, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person_rounded, size: 34, color: _pMaroon)));
     } else {
       avatar = const Icon(Icons.person_rounded, size: 34, color: _pMaroon);
     }
@@ -880,41 +998,39 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
         color: _docScan.isEmpty ? const Color(0xFFF1F5F9) : _pGreen.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Icon(_docScan.isEmpty ? Icons.upload_file_rounded : Icons.task_rounded,
-          size: 30, color: _docScan.isEmpty ? _pSlate : _pGreen),
+      child: Icon(_docScan.isEmpty ? Icons.upload_file_rounded : Icons.task_rounded, size: 30, color: _docScan.isEmpty ? _pSlate : _pGreen),
     ),
     label: _docScan.isEmpty ? 'Document Scan' : (_docScanName.isEmpty ? 'Attached' : _docScanName),
     icon: Icons.attach_file_rounded,
     onTap: () => _pickImage(photo: false),
   );
 
-  Widget _uploadTile({required Widget child, required String label, required IconData icon, required VoidCallback onTap}) =>
-      InkWell(
-        onTap: onTap,
+  Widget _uploadTile({required Widget child, required String label, required IconData icon, required VoidCallback onTap}) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(16),
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _pGold.withValues(alpha: 0.5)),
-            color: const Color(0xFFFFFCF5),
+        border: Border.all(color: _pGold.withValues(alpha: 0.5)),
+        color: const Color(0xFFFFFCF5),
+      ),
+      child: Column(children: [
+        child,
+        const SizedBox(height: 8),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, size: 14, color: _pMaroon),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _pMaroon)),
           ),
-          child: Column(children: [
-            child,
-            const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: 14, color: _pMaroon),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _pMaroon)),
-              ),
-            ]),
-          ]),
-        ),
-      );
+        ]),
+      ]),
+    ),
+  );
 
   Widget _primaryButton(String text, IconData icon, bool busy, VoidCallback onTap) => SizedBox(
     height: 52,
@@ -935,8 +1051,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
         icon: busy
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
             : Icon(icon, size: 20, color: _pGold),
-        label: Text(busy ? 'Please wait...' : text,
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5, color: Colors.white)),
+        label: Text(busy ? 'Please wait...' : text, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5, color: Colors.white)),
       ),
     ),
   );
@@ -944,7 +1059,11 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
   // ── TAB 1: User list ──
   List<Widget> _userListTab() {
     final q = _searchCtrl.text.trim().toLowerCase();
-    final types = {for (final u in _users) if (u.userType.isNotEmpty) u.userType}.toList()..sort();
+    final types = {
+      for (final u in _users)
+        if (u.userType.isNotEmpty) u.userType
+    }.toList()
+      ..sort();
     final list = _users.where((u) {
       if (_typeFilter != 'All' && u.userType != _typeFilter) return false;
       if (_statusFilter == 'Active' && !u.isActive) return false;
@@ -992,13 +1111,14 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
           const SizedBox(height: 10),
           Row(children: [
             Expanded(
-              child: _filterDrop(Icons.work_outline_rounded, _typeFilter, ['All', ...types],
-                      (v) => setState(() => _typeFilter = v), allLabel: 'All User Types (${types.length})'),
+              child: _filterDrop(Icons.work_outline_rounded, _typeFilter, ['All', ...types], (v) => setState(() => _typeFilter = v),
+                  allLabel: 'All User Types (${types.length})'),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: _filterDrop(Icons.toggle_on_outlined, _statusFilter, const ['All', 'Active', 'Inactive'],
-                      (v) => setState(() => _statusFilter = v), allLabel: 'All Status'),
+              child: _filterDrop(
+                  Icons.toggle_on_outlined, _statusFilter, const ['All', 'Active', 'Inactive'], (v) => setState(() => _statusFilter = v),
+                  allLabel: 'All Status'),
             ),
           ]),
         ]),
@@ -1055,8 +1175,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
             DropdownMenuItem(
               value: i,
               child: Text(i == 'All' ? allLabel : i,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _pInk)),
+                  overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _pInk)),
             ),
         ],
         onChanged: (v) => onChanged(v ?? 'All'),
@@ -1090,6 +1209,15 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
   }
 
   Widget _avatar(UserDetailItem u) {
+    if (u.photo.isNotEmpty && !u.photo.startsWith('data:')) {
+      return Container(
+        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _pGold, width: 1.6)),
+        child: ClipOval(
+          child: Image.network(PermissionsService.fileUrl(u.photo),
+              width: 46, height: 46, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _initials(u.fullName)),
+        ),
+      );
+    }
     if (u.photo.startsWith('data:image')) {
       try {
         return Container(
@@ -1110,96 +1238,205 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     ]),
   );
 
+  /// Passwords set from this app in this session (shown until the app restarts; never saved).
+  static final Map<String, String> _sessionPasswords = {};
+  final Set<String> _shownPass = {};
+
   Widget _userCard(UserDetailItem u, int sn) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: _cardDeco(),
-      child: Column(children: [
-        Row(children: [
-          _avatar(u),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(u.fullName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _pInk)),
-              const SizedBox(height: 4),
-              Wrap(spacing: 6, runSpacing: 4, children: [
-                _pill(u.empCode.isEmpty ? '—' : u.empCode, _pMaroon, icon: Icons.badge_outlined),
-                if (u.userType.isNotEmpty) _pill(u.userType, _pGoldDark),
-              ]),
-            ]),
-          ),
-          _pill(u.isActive ? 'Active' : 'Inactive', u.isActive ? _pGreen : _pRed,
-              icon: u.isActive ? Icons.circle : Icons.block_rounded),
-        ]),
-        const SizedBox(height: 10),
+    final pass = u.password.isNotEmpty ? u.password : (_sessionPasswords[u.id] ?? '');
+    final loginId = u.loginId.isNotEmpty ? u.loginId : u.empCode;
+    final show = _shownPass.contains(u.id);
+    final statusColor = u.isActive ? _pGreen : _pRed;
+
+    Widget info(IconData i, String k, String v) => Expanded(
+      child: Row(children: [
         Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: const Color(0xFFFBF8F4), borderRadius: BorderRadius.circular(14)),
-          child: Column(children: [
-            _infoRow(Icons.phone_iphone_rounded, u.mobile.isEmpty ? '—' : '+91 ${u.mobile}',
-                Icons.event_available_rounded, u.joiningDate.isEmpty ? '—' : _toUiDate(u.joiningDate)),
-            const SizedBox(height: 6),
-            Row(children: [
-              const Icon(Icons.alternate_email_rounded, size: 14, color: _pSlate),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(u.email.isEmpty ? '—' : u.email,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _pInk)),
-              ),
-            ]),
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(color: _pMaroon.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(8)),
+          child: Icon(i, size: 15, color: _pMaroon),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(k, style: const TextStyle(fontSize: 10, color: _pSlate, fontWeight: FontWeight.w700)),
+            Text(v.isEmpty ? '—' : v, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: _pInk, fontWeight: FontWeight.w800)),
           ]),
         ),
-        const SizedBox(height: 10),
-        Row(children: [
-          _miniBtn(Icons.visibility_outlined, 'View', const Color(0xFF0369A1), () => _showUserDetails(u)),
-          const SizedBox(width: 6),
-          _miniBtn(Icons.edit_outlined, 'Edit', _pGoldDark, () => _startEdit(u)),
-          const SizedBox(width: 6),
-          _miniBtn(Icons.shield_outlined, 'Rights', _pMaroon, () {
-            setState(() {
-              _selectedUserId = u.id;
-              _activeTab = 2;
-            });
-            _loadUserPermissions(u.id);
-          }),
-          const Spacer(),
-          _miniBtn(u.isActive ? Icons.person_off_outlined : Icons.how_to_reg_rounded, u.isActive ? 'Deactivate' : 'Activate',
-              u.isActive ? _pRed : _pGreen, () => _toggleUser(u)),
-        ]),
+      ]),
+    );
+
+    Widget credRow(String label, String value, {bool secret = false}) => Row(children: [
+      Icon(secret ? Icons.key_rounded : Icons.person_outline_rounded, size: 16, color: _pGold),
+      const SizedBox(width: 8),
+      SizedBox(width: 62, child: Text(label, style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.7), fontWeight: FontWeight.w700))),
+      Expanded(
+        child: Text(
+          secret && !show ? '••••••••' : value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 13.5, color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 0.3, fontFamily: 'monospace'),
+        ),
+      ),
+      if (secret)
+        IconButton(
+          tooltip: show ? 'Hide' : 'Show',
+          visualDensity: VisualDensity.compact,
+          onPressed: () => setState(() => show ? _shownPass.remove(u.id) : _shownPass.add(u.id)),
+          icon: Icon(show ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 18, color: _pGold),
+        ),
+      IconButton(
+        tooltip: 'Copy',
+        visualDensity: VisualDensity.compact,
+        onPressed: () {
+          Clipboard.setData(ClipboardData(text: value));
+          _toast('$label copied');
+        },
+        icon: const Icon(Icons.copy_rounded, size: 16, color: _pGold),
+      ),
+    ]);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: _cardDeco(),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(height: 4, color: statusColor),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Row(children: [
+            Stack(clipBehavior: Clip.none, children: [
+              _avatar(u),
+              Positioned(
+                right: -1,
+                bottom: -1,
+                child: Container(width: 13, height: 13, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2))),
+              ),
+            ]),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(u.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _pInk)),
+                const SizedBox(height: 4),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  _pill(u.empCode.isEmpty ? '—' : u.empCode, _pMaroon, icon: Icons.badge_outlined),
+                  if (u.userType.isNotEmpty) _pill(u.userType, _pGoldDark, icon: Icons.work_outline_rounded),
+                ]),
+              ]),
+            ),
+            _pill(u.isActive ? 'Active' : 'Inactive', statusColor, icon: u.isActive ? Icons.circle : Icons.block_rounded),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Column(children: [
+            Row(children: [
+              info(Icons.phone_iphone_rounded, 'Mobile', u.mobile.isEmpty ? '' : '+91 ${u.mobile}'),
+              const SizedBox(width: 8),
+              info(Icons.event_available_rounded, 'Joined', u.joiningDate.isEmpty ? '' : _toUiDate(u.joiningDate)),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [info(Icons.alternate_email_rounded, 'Email', u.email)]),
+          ]),
+        ),
+        // Login credentials
+        Container(
+          margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [_pDeep, _pMaroon], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _pGold.withValues(alpha: 0.4)),
+          ),
+          child: Column(children: [
+            Row(children: [
+              const Icon(Icons.lock_person_rounded, size: 15, color: _pGold),
+              const SizedBox(width: 6),
+              const Expanded(child: Text('LOGIN CREDENTIALS', style: TextStyle(fontSize: 10.5, letterSpacing: 0.6, color: _pGold, fontWeight: FontWeight.w900))),
+              TextButton.icon(
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: _pGold),
+                onPressed: () => _changePassword(u),
+                icon: const Icon(Icons.lock_reset_rounded, size: 16),
+                label: const Text('Reset', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+              ),
+            ]),
+            credRow('Login ID', loginId.isEmpty ? '—' : loginId),
+            if (pass.isNotEmpty)
+              credRow('Password', pass, secret: true)
+            else
+              Padding(
+                padding: const EdgeInsets.only(right: 8, top: 2, bottom: 4),
+                child: Row(children: [
+                  const Icon(Icons.key_rounded, size: 16, color: _pGold),
+                  const SizedBox(width: 8),
+                  SizedBox(width: 62, child: Text('Password', style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.7), fontWeight: FontWeight.w700))),
+                  Expanded(
+                    child: Text('Encrypted on server. Tap Reset to set a new one.',
+                        style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.85), fontWeight: FontWeight.w600)),
+                  ),
+                ]),
+              ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            Expanded(child: _actionBtn(Icons.visibility_outlined, 'View', const Color(0xFF0369A1), () => _showUserDetails(u))),
+            const SizedBox(width: 6),
+            Expanded(child: _actionBtn(Icons.edit_outlined, 'Edit', _pGoldDark, () => _startEdit(u))),
+            const SizedBox(width: 6),
+            Expanded(
+              child: _actionBtn(Icons.shield_outlined, 'Rights', _pMaroon, () {
+                setState(() {
+                  _selectedUserId = u.id;
+                  _activeTab = 2;
+                });
+                _loadUserPermissions(u.id);
+              }),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: _actionBtn(u.isActive ? Icons.person_off_outlined : Icons.how_to_reg_rounded, u.isActive ? 'Disable' : 'Enable',
+                  u.isActive ? _pRed : _pGreen, () => _toggleUser(u)),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              color: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              icon: const Icon(Icons.more_vert_rounded, color: _pSlate),
+              onSelected: (v) => v == 'pass' ? _changePassword(u) : _deleteUser(u),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                    value: 'pass',
+                    child: Row(children: [Icon(Icons.lock_reset_rounded, size: 18, color: _pMaroon), SizedBox(width: 8), Text('Reset Password')])),
+                PopupMenuItem(
+                    value: 'delete',
+                    child: Row(children: [Icon(Icons.delete_outline_rounded, size: 18, color: _pRed), SizedBox(width: 8), Text('Delete User')])),
+              ],
+            ),
+          ]),
+        ),
       ]),
     );
   }
 
-  Widget _infoRow(IconData i1, String t1, IconData i2, String t2) => Row(children: [
-    Icon(i1, size: 14, color: _pSlate),
-    const SizedBox(width: 6),
-    Expanded(child: Text(t1, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _pInk))),
-    Icon(i2, size: 14, color: _pSlate),
-    const SizedBox(width: 6),
-    Text(t2, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _pInk)),
-  ]);
-
-  Widget _miniBtn(IconData icon, String label, Color color, VoidCallback onTap) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(10),
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
+  Widget _actionBtn(IconData icon, String label, Color color, VoidCallback onTap) => Material(
+    color: color.withValues(alpha: 0.08),
+    borderRadius: BorderRadius.circular(12),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: color.withValues(alpha: 0.25))),
+        child: Column(children: [
+          Icon(icon, size: 17, color: color),
+          const SizedBox(height: 2),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: color)),
+        ]),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 15, color: color),
-        const SizedBox(width: 4),
-        Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: color)),
-      ]),
     ),
   );
 
@@ -1285,8 +1522,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
                 DropdownMenuItem(
                   value: u.id,
                   child: Text('${u.fullName} (${u.empCode}) — ${u.userType.toUpperCase()}',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _pInk)),
+                      overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _pInk)),
                 ),
             ],
             onChanged: (v) {
@@ -1328,7 +1564,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: LinearProgressIndicator(
-                    value: count / _totalPerms,
+                    value: _totalPerms == 0 ? 0 : (count / _totalPerms).clamp(0, 1).toDouble(),
                     minHeight: 8,
                     backgroundColor: const Color(0xFFF1F5F9),
                     valueColor: const AlwaysStoppedAnimation(_pGoldDark),
@@ -1336,20 +1572,15 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              Text('$count of $_totalPerms active',
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: _pMaroon)),
+              Text('$count of $_totalPerms active', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: _pMaroon)),
             ]),
             const SizedBox(height: 12),
             Row(children: [
               Expanded(
                 child: _outlineBtn(Icons.done_all_rounded, 'Grant All', _pGreen, () {
                   setState(() {
-                    for (final g in _permGroups) {
-                      for (final i in g.items) {
-                        for (final a in i.actions) {
-                          _granted.add(_key(g, i, a));
-                        }
-                      }
+                    for (final g in _catalog) {
+                      _granted.addAll(g.keys);
                     }
                   });
                 }),
@@ -1362,13 +1593,31 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       ),
       if (user == null)
         _empty(Icons.touch_app_outlined, 'Select a user to set permissions')
-      else if (_isLoadingDetails)
+      else if (_isLoadingDetails || _catalogLoading)
         const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: _pMaroon)))
-      else ...[
-          for (final g in _permGroups) _groupCard(g),
-          const SizedBox(height: 16),
-          _primaryButton('Save Permissions', Icons.save_rounded, _savingPerms, _savePermissions),
-        ],
+      else if (_catalog.isEmpty)
+          Container(
+            margin: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: _cardDeco(),
+            child: Row(children: [
+              const Icon(Icons.error_outline_rounded, color: _pRed),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: Text(_catalogError.isEmpty ? 'Permission list not loaded' : _catalogError,
+                      style: const TextStyle(fontWeight: FontWeight.w700, color: _pRed))),
+              TextButton.icon(
+                onPressed: _loadCatalog,
+                icon: const Icon(Icons.refresh_rounded, color: _pMaroon),
+                label: const Text('Retry', style: TextStyle(color: _pMaroon, fontWeight: FontWeight.w900)),
+              ),
+            ]),
+          )
+        else ...[
+            for (final g in _catalog) _groupCard(g),
+            const SizedBox(height: 16),
+            _primaryButton('Save Permissions', Icons.save_rounded, _savingPerms, _savePermissions),
+          ],
     ];
   }
 
@@ -1385,12 +1634,8 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     label: Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
   );
 
-  Widget _groupCard(_PermGroup g) {
-    final on = [
-      for (final i in g.items)
-        for (final a in i.actions)
-          if (_granted.contains(_key(g, i, a))) 1,
-    ].length;
+  Widget _groupCard(PermCatalogGroup g) {
+    final on = g.keys.where(_granted.contains).length;
     final all = on == g.total;
     final open = _openGroups.contains(g.name);
     return Container(
@@ -1411,7 +1656,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
                   color: on > 0 ? null : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(g.icon, size: 20, color: on > 0 ? _pGold : _pSlate),
+                child: Icon(_groupIcon(g.name), size: 20, color: on > 0 ? _pGold : _pSlate),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1428,13 +1673,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
                   value: all,
                   activeThumbColor: _pGold,
                   activeTrackColor: _pMaroon,
-                  onChanged: (v) => setState(() {
-                    for (final i in g.items) {
-                      for (final a in i.actions) {
-                        v ? _granted.add(_key(g, i, a)) : _granted.remove(_key(g, i, a));
-                      }
-                    }
-                  }),
+                  onChanged: (v) => setState(() => v ? _granted.addAll(g.keys) : _granted.removeAll(g.keys)),
                 ),
               ),
               Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: _pSlate),
@@ -1451,8 +1690,8 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     );
   }
 
-  Widget _itemCard(_PermGroup g, _PermItem i) {
-    final allOn = i.actions.every((a) => _granted.contains(_key(g, i, a)));
+  Widget _itemCard(PermCatalogGroup g, PermCatalogItem i) {
+    final allOn = i.actions.every((a) => _granted.contains(a.key));
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
@@ -1468,13 +1707,12 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
             borderRadius: BorderRadius.circular(8),
             onTap: () => setState(() {
               for (final a in i.actions) {
-                allOn ? _granted.remove(_key(g, i, a)) : _granted.add(_key(g, i, a));
+                allOn ? _granted.remove(a.key) : _granted.add(a.key);
               }
             }),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-              child: Text(allOn ? 'Uncheck All' : 'Check All',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: _pMaroon)),
+              child: Text(allOn ? 'Uncheck All' : 'Check All', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: _pMaroon)),
             ),
           ),
         ]),
@@ -1493,10 +1731,13 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     'Update': Icons.update_rounded,
     'Process': Icons.payments_outlined,
     'Approve/Reject': Icons.rule_rounded,
+    'Approve': Icons.rule_rounded,
+    'Print': Icons.print_outlined,
   };
 
-  Widget _actionChip(_PermGroup g, _PermItem i, String a) {
-    final k = _key(g, i, a);
+  Widget _actionChip(PermCatalogGroup g, PermCatalogItem i, PermAction act) {
+    final k = act.key;
+    final a = act.label;
     final on = _granted.contains(k);
     final color = a == 'Delete' ? _pRed : _pMaroon;
     return InkWell(
@@ -1512,8 +1753,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
           boxShadow: on ? [BoxShadow(color: color.withValues(alpha: 0.25), blurRadius: 6, offset: const Offset(0, 2))] : null,
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(on ? Icons.check_circle_rounded : (_actionIcons[a] ?? Icons.circle_outlined),
-              size: 15, color: on ? _pGold : _pSlate),
+          Icon(on ? Icons.check_circle_rounded : (_actionIcons[a] ?? Icons.circle_outlined), size: 15, color: on ? _pGold : _pSlate),
           const SizedBox(width: 5),
           Text(a, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: on ? Colors.white : _pInk)),
         ]),

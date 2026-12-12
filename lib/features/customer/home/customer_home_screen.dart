@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../profile/services/customer_profile_service.dart';
+import '../reports/models/customer_reports_model.dart';
+import '../reports/services/customer_reports_service.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../shared/presentation/notifications_screen.dart';
@@ -22,34 +24,47 @@ class CustomerHomeScreen extends StatefulWidget {
 class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   int _currentNavIndex = 0;
   String _customerName = 'Customer Partner';
-  String _customerId = 'CU-8021';
+  String _customerId = '';
   bool _isLoadingStats = true;
 
-  final int _totalBookings = 2;
-  final int _registeredBookings = 1;
-  final int _pendingBookings = 1;
-  final int _cancelledBookings = 0;
+  int _totalBookings = 0;
+  int _registeredBookings = 0;
+  int _pendingBookings = 0;
+  int _cancelledBookings = 0;
 
-  final List<Map<String, String>> _recentBookings = const [
-    {
-      'bookingNo': 'BK-2025-0101',
-      'siteName': 'Royal Palm City Phase 1',
-      'plotNo': 'Plot #42 (Sector A)',
-      'date': '12 Jan 2025',
-      'amount': '₹ 15,00,000',
-      'paid': '₹ 5,00,000',
-      'status': 'Confirmed',
-    },
-    {
-      'bookingNo': 'BK-2025-0108',
-      'siteName': 'Green Paradise Estate',
-      'plotNo': 'Plot #18 (Sector B)',
-      'date': '20 Jan 2025',
-      'amount': '₹ 18,75,000',
-      'paid': '₹ 3,75,000',
-      'status': 'Pending',
-    },
-  ];
+  /// Customer ki asli bookings (backend se)
+  List<CustomerBookingDetailRecord> _myBookings = [];
+  bool _bookingsAreDemo = false;
+
+  List<Map<String, String>> get _recentBookings => [
+        for (final b in _myBookings.take(3))
+          {
+            'bookingNo': b.bookingNo,
+            'siteName': b.siteName,
+            'plotNo': [b.plotInfo, b.sector].where((x) => x.isNotEmpty).join(' • '),
+            'date': b.bookingDate,
+            'amount': b.bookingAmount,
+            'paid': b.paidAmount,
+            'status': b.status,
+          },
+      ];
+
+  Future<void> _loadBookings() async {
+    try {
+      final list = await CustomerReportsService.fetchBookingDetails();
+      if (!mounted) return;
+      bool st(CustomerBookingDetailRecord b, List<String> words) =>
+          words.any((w) => b.status.toLowerCase().contains(w));
+      setState(() {
+        _myBookings = list;
+        _bookingsAreDemo = CustomerReportsService.lastBookingsWereDemo;
+        _totalBookings = list.length;
+        _cancelledBookings = list.where((b) => st(b, ['cancel'])).length;
+        _registeredBookings = list.where((b) => st(b, ['regist', 'confirm', 'complet', 'allot'])).length;
+        _pendingBookings = _totalBookings - _cancelledBookings - _registeredBookings;
+      });
+    } catch (_) {}
+  }
 
   void _onNotificationsChanged() {
     if (mounted) setState(() {});
@@ -67,6 +82,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     NotificationStore.unreadCount.addListener(_onNotificationsChanged);
     NotificationStore.load();
     _loadCustomerProfile();
+    _loadBookings();
   }
 
   Future<void> _loadCustomerProfile() async {
@@ -274,48 +290,80 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         const SizedBox(height: 16),
         const OfferCarouselSlider(category: 'booking'),
         const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        if (_bookingsAreDemo)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: const Color(0xFFFFF7E6), borderRadius: BorderRadius.circular(10)),
+            child: const Text('Could not connect to the server – showing demo data.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF92400E))),
+          ),
+        if (_myBookings.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(20),
+              child: Text('You have no bookings yet.', style: TextStyle(color: AppColors.muted)),
+            ),
+          ),
+        for (final b in _myBookings) _bookingCard(b),
+        const SizedBox(height: 100),
+      ],
+    );
+  }
+
+  Widget _bookingCard(CustomerBookingDetailRecord b) {
+    final st = b.status.toLowerCase();
+    final color = st.contains('cancel')
+        ? Colors.red
+        : (st.contains('pend') || st.contains('hold'))
+            ? Colors.orange
+            : Colors.green;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    const CircleAvatar(
-                      backgroundColor: AppColors.cream,
-                      child: Icon(Icons.home_work_outlined, color: AppColors.maroon),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Plot #42 (Phase 1)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                          Text('Adi Shakti Enclave, Sector 4', style: TextStyle(color: AppColors.muted, fontSize: 12)),
-                        ],
-                      ),
-                    ),
-                    Chip(
-                      label: const Text('Active Booking', style: TextStyle(color: Colors.green, fontSize: 11, fontWeight: FontWeight.bold)),
-                      backgroundColor: Colors.green.withValues(alpha: 0.12),
-                    ),
-                  ],
+                const CircleAvatar(
+                  backgroundColor: AppColors.cream,
+                  child: Icon(Icons.home_work_outlined, color: AppColors.maroon),
                 ),
-                const Divider(height: 24),
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Total Price: ₹ 12,00,000', style: TextStyle(fontWeight: FontWeight.bold)),
-                    Text('Paid: ₹ 8,00,000', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
-                  ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(b.plotInfo.isEmpty ? b.bookingNo : b.plotInfo,
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text([b.siteName, b.sector, b.block].where((x) => x.isNotEmpty).join(', '),
+                          style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                      Text('${b.bookingNo} • ${b.bookingDate}', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+                    ],
+                  ),
+                ),
+                Chip(
+                  label: Text(b.status, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
+                  backgroundColor: color.withValues(alpha: 0.12),
                 ),
               ],
             ),
-          ),
+            const Divider(height: 24),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                Text('Total Price: ${b.bookingAmount}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text('Paid: ${b.paidAmount}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
+                Text('Due: ${b.dueAmount}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
+              ],
+            ),
+          ],
         ),
-        const SizedBox(height: 100),
-      ],
+      ),
     );
   }
 
@@ -798,7 +846,7 @@ class _PremiumTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   final String portalLabel;
 
-  /// null = Dashboard (shows Good Morning/Afternoon). Other tabs = page name (e.g. 'Properties').
+  /// null = Dashboard (shows role badge). Other tabs = page name (e.g. 'Properties').
   final String? pageTitle;
   final VoidCallback onBellTap;
   final VoidCallback onAvatarTap;
@@ -1229,39 +1277,22 @@ class _PremiumBottomNavBar extends StatelessWidget {
   }
 }
 
-/// Premium greeting shown next to the logo (same on Admin / Associate / Customer).
+/// Title shown next to the logo on sub-tabs, or empty on Dashboard.
 class _GreetingTitle extends StatelessWidget {
-  const _GreetingTitle({required this.portalLabel, this.pageTitle});
-  final String portalLabel;
+  const _GreetingTitle({this.portalLabel, this.pageTitle});
+  final String? portalLabel;
   final String? pageTitle;
 
-  static const _gMaroon = Color(0xFF6B0F1A);
-  static const _gDeep = Color(0xFF380808);
   static const _gGold = Color(0xFFD4AF37);
   static const _gGoldDark = Color(0xFFB8860B);
-  static const _gGoldLight = Color(0xFFFFE08A);
 
   @override
   Widget build(BuildContext context) {
-    final h = DateTime.now().hour;
-    String greet;
-    IconData icon;
-    if (h < 12) {
-      greet = 'Good Morning';
-      icon = Icons.wb_twilight_rounded;
-    } else if (h < 17) {
-      greet = 'Good Afternoon';
-      icon = Icons.wb_sunny_rounded;
-    } else {
-      greet = 'Good Evening';
-      icon = Icons.nightlight_round;
-    }
-    // On other tabs (Properties / Associates / Clients ...) show the page name instead of the greeting
     final title = (pageTitle ?? '').trim();
-    if (title.isNotEmpty) {
-      greet = title;
-      icon = _pageIcon(title);
-    }
+    if (title.isEmpty) return const SizedBox.shrink();
+
+    final icon = _pageIcon(title);
+
     // FittedBox = full text always visible; shrinks a little only on small phones
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -1273,22 +1304,9 @@ class _GreetingTitle extends StatelessWidget {
           blendMode: BlendMode.srcIn,
           shaderCallback: (r) => const LinearGradient(colors: [_gGoldDark, _gGold]).createShader(r),
           child: Text(
-            greet,
+            title,
             maxLines: 1,
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.1),
-          ),
-        ),
-        const SizedBox(width: 7),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_gMaroon, _gDeep]),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _gGold.withValues(alpha: 0.6), width: 0.8),
-          ),
-          child: Text(
-            portalLabel,
-            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: _gGoldLight, letterSpacing: 0.7),
           ),
         ),
       ]),

@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import '../../admin_plot_models/plot_hold_model.dart';
-import '../../admin_plot_services/plot_hold_service.dart';
-import '../../core/constants/app_assets.dart';
-import '../../core/theme/app_theme.dart';
-import '../../features/admin/common/widgets/admin_drawer.dart';
 
+import '../../admin_plot_models/booking_model.dart';
+import '../../admin_plot_services/booking_service.dart';
+import '../../features/admin/common/widgets/admin_drawer.dart';
+import 'booking_screen.dart' show BkUi, PlotFinder;
+
+/// Hold Plot  –  GET /plot-requests/lookup-plot  ·  POST /plot-requests/admin-hold
 class HoldPlotScreen extends StatefulWidget {
   const HoldPlotScreen({super.key});
 
@@ -14,172 +15,153 @@ class HoldPlotScreen extends StatefulWidget {
 }
 
 class _HoldPlotScreenState extends State<HoldPlotScreen> {
-  final int _currentNavIndex = 1;
-  final _formKey = GlobalKey<FormState>();
-
-  final _plotNoCtrl = TextEditingController(text: 'Plot #103');
-  final _amountCtrl = TextEditingController(text: '25000');
-  final _customerNameCtrl = TextEditingController(text: 'Anil Sharma');
-  final _mobileCtrl = TextEditingController(text: '9811223344');
-  final _remarkCtrl = TextEditingController(text: 'Customer requested 2 weeks hold for bank loan sanction.');
-
-  final DateTime _fromDate = DateTime.now();
-  final DateTime _toDate = DateTime.now().add(const Duration(days: 14));
-
-  bool _isSaving = false;
+  PlotFilter? _q;
+  BookingPlot? _plot;
+  bool _checking = false;
+  final _amount = TextEditingController();
+  final _name = TextEditingController();
+  final _mobile = TextEditingController();
+  final _remark = TextEditingController();
+  final _fromCtrl = TextEditingController(text: BkUi.uiDate(DateTime.now()));
+  final _toCtrl = TextEditingController(text: BkUi.uiDate(DateTime.now().add(const Duration(days: 7))));
+  DateTime _from = DateTime.now();
+  DateTime _to = DateTime.now().add(const Duration(days: 7));
+  bool _saving = false;
 
   @override
   void dispose() {
-    _plotNoCtrl.dispose();
-    _amountCtrl.dispose();
-    _customerNameCtrl.dispose();
-    _mobileCtrl.dispose();
-    _remarkCtrl.dispose();
+    for (final c in [_amount, _name, _mobile, _remark, _fromCtrl, _toCtrl]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _submitHoldPlot() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final amt = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
-    if (amt <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid hold amount.'), backgroundColor: Colors.red, behavior: SnackBarBehavior.floating),
-      );
-      return;
+  /// GET /plot-requests/lookup-plot
+  Future<void> _check(PlotFilter f) async {
+    setState(() {
+      _checking = true;
+      _q = f;
+      _plot = null;
+    });
+    try {
+      final p = await BookingService.holdLookup(f.query);
+      if (!mounted) return;
+      setState(() => _plot = p);
+      if (p == null) {
+        BkUi.toast(context, 'Plot ${f.plotNumber} not found in ${f.site}', error: true);
+      } else if (!p.isAvailable) {
+        BkUi.toast(context, 'Plot ${p.plotNumber} is ${p.status} – it cannot be held', error: true);
+      }
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _checking = false);
     }
+  }
 
-    setState(() => _isSaving = true);
-
-    final hold = PlotHoldRecord(
-      id: 'HLD-${DateTime.now().millisecondsSinceEpoch}',
-      holdId: 'HLD-2025-${100 + DateTime.now().second}',
-      siteName: 'Green Valley Enclave',
-      sectorName: 'Sector A',
-      blockName: 'Block 1',
-      plotNumber: _plotNoCtrl.text.trim(),
-      holdAmount: amt,
-      holdFromDate: '${_fromDate.day}/${_fromDate.month}/${_fromDate.year}',
-      holdToDate: '${_toDate.day}/${_toDate.month}/${_toDate.year}',
-      customerName: _customerNameCtrl.text.trim(),
-      mobileNumber: _mobileCtrl.text.trim(),
-      remark: _remarkCtrl.text.trim(),
-      status: 'Active Hold',
-    );
-
-    final success = await PlotHoldService.createHold(hold);
-    if (!mounted) return;
-    setState(() => _isSaving = false);
-
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Plot "${hold.plotNumber}" placed on Hold! Hold ID: ${hold.holdId}'), backgroundColor: AppColors.maroon, behavior: SnackBarBehavior.floating),
-      );
+  Future<void> _submit() async {
+    final q = _q;
+    String? e;
+    if (q == null) e = 'Please select Site and Plot Number first';
+    if (_plot != null && !_plot!.isAvailable) e ??= 'Plot ${_plot!.plotNumber} is ${_plot!.status} – it cannot be held';
+    if ((double.tryParse(_amount.text.trim()) ?? 0) <= 0) e ??= 'Please enter Hold Amount';
+    if (_name.text.trim().isEmpty) e ??= 'Please enter Customer Name';
+    if (_mobile.text.replaceAll(RegExp(r'\D'), '').length != 10) e ??= 'Please enter a valid 10-digit Mobile';
+    if (_to.isBefore(_from)) e ??= 'Hold To Date must be on or after Hold From Date';
+    if (e != null) return BkUi.toast(context, e, error: true);
+    setState(() => _saving = true);
+    try {
+      final m = await BookingService.holdPlot({
+        'site': q!.site,
+        'sector': q.sector,
+        'block': q.block,
+        'plotNumber': q.plotNumber,
+        'holdAmount': double.tryParse(_amount.text.trim()) ?? 0,
+        'holdFromDate': BookingService.apiDate(_from),
+        'holdToDate': BookingService.apiDate(_to),
+        'customerName': _name.text.trim(),
+        'customerMobile': _mobile.text.replaceAll(RegExp(r'\D'), ''),
+        'remarks': _remark.text.trim(),
+      });
+      if (!mounted) return;
+      BkUi.toast(context, m);
       context.go('/admin/plot/hold-list');
+    } catch (err) {
+      if (mounted) BkUi.toast(context, BkUi.err(err), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = _plot;
     return Scaffold(
+      backgroundColor: BkUi.cream,
       drawer: const AdminDrawer(),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        titleSpacing: 0,
-        leading: Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.menu_rounded, color: AppColors.text, size: 28), onPressed: () => Scaffold.of(ctx).openDrawer())),
-        title: Row(
-          children: [
-            Image.asset(AppAssets.logo, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: AppColors.maroon, size: 28)),
-            const SizedBox(width: 8),
-            const Flexible(
-              child: Text(
-                'Hold Plot',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.text,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        actions: [IconButton(icon: const Icon(Icons.notifications_none_rounded, color: AppColors.text, size: 26), onPressed: () => context.go('/notifications')), const SizedBox(width: 8)],
-      ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(18),
-            children: [
-              const Text('Hold Plot Entry', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text)),
-              const SizedBox(height: 4),
-              const Text('Temporarily hold plot inventory for customer loan processing or token booking', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-              const SizedBox(height: 16),
-
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-                child: Column(
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: const BoxDecoration(color: AppColors.maroon, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                      child: const Row(children: [Icon(Icons.front_hand_outlined, color: Colors.white, size: 20), SizedBox(width: 8), Text('Select Plot & Customer Info', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold))]),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(child: TextFormField(controller: _plotNoCtrl, decoration: const InputDecoration(labelText: 'Plot Number *', prefixIcon: Icon(Icons.numbers, color: AppColors.maroon)), validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null)),
-                              const SizedBox(width: 10),
-                              Expanded(child: TextFormField(controller: _amountCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Hold Amount (₹) *', prefixIcon: Icon(Icons.payments_outlined, color: AppColors.maroon)), validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null)),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-
-                          Row(
-                            children: [
-                              Expanded(child: TextFormField(controller: _customerNameCtrl, decoration: const InputDecoration(labelText: 'Customer Name *', prefixIcon: Icon(Icons.person, color: AppColors.maroon)), validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null)),
-                              const SizedBox(width: 10),
-                              Expanded(child: TextFormField(controller: _mobileCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile Number *', prefixIcon: Icon(Icons.phone_outlined, color: AppColors.maroon)), validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null)),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-
-                          TextFormField(
-                            controller: _remarkCtrl,
-                            maxLines: 2,
-                            decoration: const InputDecoration(labelText: 'Internal Remark / Note *', hintText: 'Reason for placing plot on hold', prefixIcon: Icon(Icons.description_outlined, color: AppColors.maroon)),
-                            validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
-                          ),
-                          const SizedBox(height: 18),
-
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.maroon, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                            onPressed: _isSaving ? null : _submitHoldPlot,
-                            icon: _isSaving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.check_circle_rounded, size: 20),
-                            label: Text(_isSaving ? 'Processing...' : 'Confirm Hold Plot', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+      appBar: const AdminPremiumAppBar(title: 'Hold Plot', icon: Icons.front_hand_rounded),
+      bottomNavigationBar: const AdminBottomNavBar(currentIndex: 1),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+        children: [
+          BkUi.hero(Icons.front_hand_rounded, 'Hold Plot Management', 'Reserve an available plot for a customer for a few days',
+              trailing: IconButton(
+                tooltip: 'Hold List',
+                onPressed: () => context.go('/admin/plot/hold-list'),
+                icon: const Icon(Icons.list_alt_rounded, color: BkUi.gold),
+              )),
+          PlotFinder(
+            title: 'Select Plot to Hold',
+            buttonLabel: 'Check Plot',
+            icon: Icons.manage_search_rounded,
+            busy: _checking,
+            onSubmit: _check,
           ),
-        ),
+          if (p != null)
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BkUi.card(),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Expanded(
+                    child: Text('Plot ${p.plotNumber}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: BkUi.ink)),
+                  ),
+                  BkUi.pill(p.status.isEmpty ? 'Available' : p.status, p.isAvailable ? BkUi.green : BkUi.red),
+                ]),
+                const SizedBox(height: 6),
+                BkUi.kv('Site', [p.siteName, p.sectorName, p.blockName].where((x) => x.isNotEmpty).join(' • ')),
+                if (p.sizeLabel.isNotEmpty) BkUi.kv('Size', p.sizeLabel),
+                if (p.area > 0) BkUi.kv('Area', '${p.area.toStringAsFixed(0)} Sq/Ft'),
+                if (p.totalCost > 0) BkUi.kv('Plot Amount', BkUi.rs(p.totalCost), color: BkUi.maroon, bold: true),
+              ]),
+            ),
+          BkUi.section(
+              Icons.schedule_rounded,
+              'Hold Duration & Customer Information',
+              [
+                BkUi.two(
+                  BkUi.field(_amount, 'Hold Amount (₹) *', '0.00', Icons.currency_rupee_rounded, number: true),
+                  BkUi.field(_name, 'Customer Name *', 'Enter Full Name', Icons.person_outline_rounded),
+                ),
+                BkUi.two(
+                  BkUi.field(_fromCtrl, 'Hold From Date *', 'dd/mm/yyyy', Icons.event, onTap: () async {
+                    final d = await BkUi.date(context, _from);
+                    if (d != null) setState(() => (_from = d, _fromCtrl.text = BkUi.uiDate(d)));
+                  }),
+                  BkUi.field(_toCtrl, 'Hold To Date *', 'dd/mm/yyyy', Icons.event, onTap: () async {
+                    final d = await BkUi.date(context, _to);
+                    if (d != null) setState(() => (_to = d, _toCtrl.text = BkUi.uiDate(d)));
+                  }),
+                ),
+                BkUi.field(_mobile, 'Mobile Number *', '10 Digit Mobile', Icons.phone_iphone_rounded, number: true, max: 10),
+                BkUi.field(_remark, 'Internal Remark', 'Enter any notes…', Icons.notes_rounded, lines: 2),
+              ],
+              color: const Color(0xFF8A5A14)),
+          const SizedBox(height: 16),
+          BkUi.primaryButton('Confirm Hold Plot', Icons.lock_rounded, _saving, _submit, color: BkUi.green),
+        ],
       ),
-      bottomNavigationBar: _buildCustomBottomNavBar(context),
     );
-  }
-
-  Widget _buildCustomBottomNavBar(BuildContext context) {
-    return AdminBottomNavBar(currentIndex: _currentNavIndex);
   }
 }

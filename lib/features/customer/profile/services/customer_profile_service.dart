@@ -2,11 +2,12 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import '../../../../admin_customer_services/customer_service.dart';
+import '../../../../admin_plot_services/booking_service.dart';
 import '../../../../core/storage/session_storage.dart';
 import '../models/customer_profile_model.dart';
 
 class CustomerProfileService {
-  static const String baseUrl = 'http://192.168.1.15:5000/api';
+  static String get baseUrl => 'http://${BookingService.serverIp}:5000/api';
 
   static final Dio _dio = Dio(
     BaseOptions(

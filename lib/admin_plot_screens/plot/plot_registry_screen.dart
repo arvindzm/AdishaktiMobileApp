@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import '../../admin_plot_models/plot_registry_model.dart';
-import '../../admin_plot_services/plot_registry_service.dart';
-import '../../core/constants/app_assets.dart';
-import '../../core/theme/app_theme.dart';
-import '../../features/admin/common/widgets/admin_drawer.dart';
 
+import '../../admin_plot_models/booking_model.dart';
+import '../../admin_plot_services/booking_service.dart';
+import '../../features/admin/common/widgets/admin_drawer.dart';
+import 'booking_screen.dart' show BkUi, PlotFinder;
+
+/// Plot Registry  –  POST /api/plots/registries
 class PlotRegistryScreen extends StatefulWidget {
   const PlotRegistryScreen({super.key});
 
@@ -14,224 +15,169 @@ class PlotRegistryScreen extends StatefulWidget {
 }
 
 class _PlotRegistryScreenState extends State<PlotRegistryScreen> {
-  final int _currentNavIndex = 1;
-  final _formKey = GlobalKey<FormState>();
-
-  final _plotNoCtrl = TextEditingController(text: 'Plot #102');
-  final _customerNameCtrl = TextEditingController(text: 'Rajesh Kumar');
-  final _amountCtrl = TextEditingController(text: '1500000');
-  final _stampDutyCtrl = TextEditingController(text: '105000');
-  final _officeCtrl = TextEditingController(text: 'Sub-Registrar Office, District HQ');
-
-  final DateTime _registryDate = DateTime.now();
-  bool _isSaving = false;
+  BookingApiRecord? _b;
+  bool _finding = false;
+  final _registryNo = TextEditingController();
+  final _subRegistrar = TextEditingController();
+  final _stamp = TextEditingController();
+  final _area = TextEditingController();
+  final _rate = TextEditingController();
+  final _amount = TextEditingController();
+  final _plc = TextEditingController();
+  final _remarks = TextEditingController();
+  final _deedCtrl = TextEditingController(text: BkUi.uiDate(DateTime.now()));
+  DateTime _deed = DateTime.now();
+  String _unit = 'Sq.ft';
+  bool _saving = false;
 
   @override
   void dispose() {
-    _plotNoCtrl.dispose();
-    _customerNameCtrl.dispose();
-    _amountCtrl.dispose();
-    _stampDutyCtrl.dispose();
-    _officeCtrl.dispose();
+    for (final c in [_registryNo, _subRegistrar, _stamp, _area, _rate, _amount, _plc, _remarks, _deedCtrl]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _submitRegistry() async {
-    if (!_formKey.currentState!.validate()) return;
+  /// GET /plot-registries/lookup
+  Future<void> _find(PlotFilter f) async {
+    setState(() => _finding = true);
+    try {
+      final b = await BookingService.registryLookup(f.query);
+      if (!mounted) return;
+      if (b == null) return BkUi.toast(context, 'No booking found for Plot ${f.plotNumber}', error: true);
+      _apply(b);
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _finding = false);
+    }
+  }
 
-    setState(() => _isSaving = true);
+  Future<void> _pick() async {
+    final b = await BkUi.pickBooking(context);
+    if (b == null) return;
+    _apply(b);
+  }
 
-    final record = PlotRegistryRecord(
-      id: 'REG-${DateTime.now().millisecondsSinceEpoch}',
-      registryId: 'REG-2025-${100 + DateTime.now().second}',
-      plotNumber: _plotNoCtrl.text.trim(),
-      customerName: _customerNameCtrl.text.trim(),
-      customerId: 'CUST-1001',
-      projectName: 'Green Valley Enclave',
-      sectorBlock: 'Sector A, Block 1',
-      registryDate: '${_registryDate.day}/${_registryDate.month}/${_registryDate.year}',
-      registryAmount: double.tryParse(_amountCtrl.text.trim()) ?? 1500000,
-      stampDutyAmount: double.tryParse(_stampDutyCtrl.text.trim()) ?? 105000,
-      registryOffice: _officeCtrl.text.trim(),
-      status: 'Completed',
-    );
+  void _apply(BookingApiRecord b) {
+    final area = bkNum(b.raw, ['areaSqFt', 'plotArea', 'area']);
+    final sizeNum = double.tryParse(b.plotSize.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
+    setState(() {
+      _b = b;
+      _area.text = (area > 0 ? area : sizeNum) > 0 ? (area > 0 ? area : sizeNum).toStringAsFixed(0) : '';
+      _rate.text = bkNum(b.raw, ['plotRate', 'actualPlotRate']).toStringAsFixed(0);
+      _amount.text = b.totalAmount.toStringAsFixed(0);
+      _plc.text = bkNum(b.raw, ['totalPlcAmount', 'totalPlcCharge']).toStringAsFixed(0);
+    });
+  }
 
-    final success = await PlotRegistryService.registerPlot(record);
-    if (!mounted) return;
-    setState(() => _isSaving = false);
-
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Plot "${record.plotNumber}" registered successfully! Registry ID: ${record.registryId}'),
-          backgroundColor: AppColors.maroon,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+  Future<void> _submit() async {
+    final b = _b;
+    String? e;
+    if (b == null) e = 'Please select a booking';
+    if (_registryNo.text.trim().isEmpty) e ??= 'Please enter Registry No';
+    if (e != null) return BkUi.toast(context, e, error: true);
+    setState(() => _saving = true);
+    try {
+      final m = await BookingService.createRegistry({
+        // POST /plot-registries (new API) + deed details
+        'plotId': b!.plotId,
+        'siteName': b.siteName,
+        'sectorName': b.sectorName,
+        'blockName': b.blockName,
+        'plotNumber': b.plotNumber,
+        'customerName': b.customerName,
+        'customerCode': b.customerId,
+        'bookingId': b.id,
+        'bookingNo': b.bookingNumber,
+        'areaSqFt': double.tryParse(_area.text) ?? 0,
+        'unit': _unit,
+        'plotRate': double.tryParse(_rate.text) ?? 0,
+        'netAmount': double.tryParse(_amount.text) ?? 0,
+        'totalPlcAmount': double.tryParse(_plc.text) ?? 0,
+        'registryNo': _registryNo.text.trim(),
+        'deedDate': BookingService.apiDate(_deed),
+        'subRegistrar': _subRegistrar.text.trim(),
+        'stampDuty': double.tryParse(_stamp.text) ?? 0,
+        'status': 'Registered',
+        'remarks': _remarks.text.trim(),
+      });
+      if (!mounted) return;
+      BkUi.toast(context, m);
       context.go('/admin/plot/registry-list');
+    } catch (err) {
+      if (mounted) BkUi.toast(context, BkUi.err(err), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final b = _b;
     return Scaffold(
+      backgroundColor: BkUi.cream,
       drawer: const AdminDrawer(),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        titleSpacing: 0,
-        leading: Builder(
-          builder: (ctx) => IconButton(
-            icon: const Icon(Icons.menu_rounded, color: AppColors.text, size: 28),
-            onPressed: () => Scaffold.of(ctx).openDrawer(),
+      appBar: const AdminPremiumAppBar(title: 'Plot Registry', icon: Icons.draw_rounded),
+      bottomNavigationBar: const AdminBottomNavBar(currentIndex: 1),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+        children: [
+          BkUi.hero(Icons.draw_rounded, 'Plot Registry', 'Record the sale deed of a booked plot',
+              trailing: IconButton(
+                tooltip: 'Registry List',
+                onPressed: () => context.go('/admin/plot/registry-list'),
+                icon: const Icon(Icons.description_rounded, color: BkUi.gold),
+              )),
+          const SizedBox(height: 4),
+          PlotFinder(
+            title: 'Find Plot for Registry',
+            buttonLabel: 'Search',
+            busy: _finding,
+            onSubmit: _find,
           ),
-        ),
-        title: Row(
-          children: [
-            Image.asset(
-              AppAssets.logo,
-              height: 40,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: AppColors.maroon, size: 28),
-            ),
-            const SizedBox(width: 8),
-            const Flexible(
-              child: Text(
-                'Plot Registry',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.text,
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child:
+            Center(child: Text('— or pick from booking list —', style: TextStyle(fontSize: 12, color: BkUi.slate, fontWeight: FontWeight.w700))),
+          ),
+          BkUi.selector(
+              'Booking *', Icons.receipt_long_rounded, b == null ? null : '${b.bookingNumber}  •  ${b.customerName}', 'Select booked plot', _pick,
+              sub: b == null ? null : '${b.siteName}  •  Plot ${b.plotNumber}'),
+          if (b != null) BkUi.bookingSummary(b),
+          BkUi.section(
+              Icons.square_foot_rounded,
+              'Plot Details',
+              [
+                BkUi.two(
+                  BkUi.field(_area, 'Area', '0', Icons.square_foot_rounded, number: true),
+                  BkUi.drop('Unit', Icons.straighten_rounded, _unit, const ['Sq.ft', 'Sq.m', 'Sq.yd'], (v) => setState(() => _unit = v ?? _unit)),
                 ),
-                overflow: TextOverflow.ellipsis,
-              ),
+                BkUi.two(
+                  BkUi.field(_rate, 'Rate (₹)', '0', Icons.sell_outlined, number: true),
+                  BkUi.field(_plc, 'PLC (₹)', '0', Icons.star_outline_rounded, number: true),
+                ),
+                BkUi.field(_amount, 'Amount (₹)', '0', Icons.currency_rupee_rounded, number: true),
+              ],
+              color: const Color(0xFF8A5A14)),
+          BkUi.section(Icons.gavel_rounded, 'Registry Details', [
+            BkUi.two(
+              BkUi.field(_registryNo, 'Registry No *', 'e.g. REG/2026/101', Icons.numbers_rounded),
+              BkUi.field(_deedCtrl, 'Deed Date *', 'dd/mm/yyyy', Icons.event, onTap: () async {
+                final d = await BkUi.date(context, _deed);
+                if (d != null) setState(() => (_deed = d, _deedCtrl.text = BkUi.uiDate(d)));
+              }),
             ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_none_rounded, color: AppColors.text, size: 26),
-            onPressed: () => context.go('/notifications'),
-          ),
-          const SizedBox(width: 8),
+            BkUi.two(
+              BkUi.field(_subRegistrar, 'Sub Registrar', 'Office name', Icons.account_balance_outlined),
+              BkUi.field(_stamp, 'Stamp Duty (₹)', '0', Icons.local_post_office_outlined, number: true),
+            ),
+            BkUi.field(_remarks, 'Remarks', 'Optional', Icons.notes_rounded, lines: 2),
+          ]),
+          const SizedBox(height: 16),
+          BkUi.primaryButton('Save Registry', Icons.verified_rounded, _saving, _submit, color: BkUi.green),
         ],
       ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(18),
-            children: [
-              const Text('Process Plot Registry', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text)),
-              const SizedBox(height: 4),
-              const Text('Record official plot registry, stamp duty charges, and registry office authorization', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-              const SizedBox(height: 16),
-
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
-                ),
-                child: Column(
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: const BoxDecoration(
-                        color: AppColors.maroon,
-                        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.draw_outlined, color: Colors.white, size: 20),
-                          SizedBox(width: 8),
-                          Text('Plot Registry Information', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _plotNoCtrl,
-                                  decoration: const InputDecoration(labelText: 'Plot Number *', prefixIcon: Icon(Icons.numbers, color: AppColors.maroon)),
-                                  validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _customerNameCtrl,
-                                  decoration: const InputDecoration(labelText: 'Customer Name *', prefixIcon: Icon(Icons.person, color: AppColors.maroon)),
-                                  validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _amountCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(labelText: 'Registry Amount (₹) *', prefixIcon: Icon(Icons.payments_outlined, color: AppColors.maroon)),
-                                  validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _stampDutyCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(labelText: 'Stamp Duty (₹)', prefixIcon: Icon(Icons.receipt, color: AppColors.maroon)),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-
-                          TextFormField(
-                            controller: _officeCtrl,
-                            decoration: const InputDecoration(labelText: 'Registry Office Location *', hintText: 'Sub-Registrar Office, District HQ', prefixIcon: Icon(Icons.location_city, color: AppColors.maroon)),
-                            validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
-                          ),
-                          const SizedBox(height: 18),
-
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.maroon,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(double.infinity, 48),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                            onPressed: _isSaving ? null : _submitRegistry,
-                            icon: _isSaving
-                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                : const Icon(Icons.check_circle_rounded, size: 20),
-                            label: Text(_isSaving ? 'Processing...' : 'Confirm Plot Registry', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      bottomNavigationBar: _buildCustomBottomNavBar(context),
     );
-  }
-
-  Widget _buildCustomBottomNavBar(BuildContext context) {
-    return AdminBottomNavBar(currentIndex: _currentNavIndex);
   }
 }

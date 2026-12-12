@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import '../../admin_plot_models/plot_cancellation_model.dart';
-import '../../admin_plot_services/plot_cancellation_service.dart';
-import '../../core/constants/app_assets.dart';
-import '../../core/theme/app_theme.dart';
-import '../../features/admin/common/widgets/admin_drawer.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../admin_plot_models/booking_model.dart';
+import '../../admin_plot_services/booking_service.dart';
+import '../../features/admin/common/widgets/admin_drawer.dart';
+import 'booking_screen.dart' show BkUi, PlotFinder;
+
+/// Cancel Plot List  –  GET /api/bookings  (only cancelled ones)
 class CancelPlotListScreen extends StatefulWidget {
   const CancelPlotListScreen({super.key});
 
@@ -14,157 +14,131 @@ class CancelPlotListScreen extends StatefulWidget {
 }
 
 class _CancelPlotListScreenState extends State<CancelPlotListScreen> {
-  final int _currentNavIndex = 1;
-  final _searchCtrl = TextEditingController();
-
-  bool _isLoading = false;
-  List<PlotCancellationRecord> _items = [];
+  final _search = TextEditingController();
+  PlotFilter _f = const PlotFilter();
+  List<CancellationRecord> _all = [];
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadCancellations();
+    _load();
   }
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
+    _search.dispose();
     super.dispose();
   }
 
-  Future<void> _loadCancellations() async {
-    setState(() => _isLoading = true);
-    final list = await PlotCancellationService.fetchCancellationList(query: _searchCtrl.text.trim());
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _items = list;
-    });
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final list = await BookingService.cancelledList(); // GET /plots/cancelled
+      if (mounted) setState(() => _all = list);
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final q = _search.text.trim().toLowerCase();
+    final list = _all
+        .where((b) => _f.matches(
+        customerId: b.customerId,
+        associateId: b.associateId,
+        date: bkStr(b.raw, ['cancelDate', 'createdAt']),
+        bookingNo: b.bookingNo,
+        site: b.siteName,
+        sector: b.sector,
+        block: b.block,
+        plotNumber: b.plotNumber))
+        .where((b) => q.isEmpty || [b.bookingNo, b.customerName, b.plotNumber, b.siteName, b.customerId].any((x) => x.toLowerCase().contains(q)))
+        .toList();
     return Scaffold(
+      backgroundColor: BkUi.cream,
       drawer: const AdminDrawer(),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        titleSpacing: 0,
-        leading: Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.menu_rounded, color: AppColors.text, size: 28), onPressed: () => Scaffold.of(ctx).openDrawer())),
-        title: Row(
-          children: [
-            Image.asset(AppAssets.logo, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: AppColors.maroon, size: 28)),
-            const SizedBox(width: 8),
-            const Flexible(
-              child: Text(
-                'Cancel Plot List',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.text,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        actions: [IconButton(icon: const Icon(Icons.notifications_none_rounded, color: AppColors.text, size: 26), onPressed: () => context.go('/notifications')), const SizedBox(width: 8)],
-      ),
-      body: SafeArea(
+      appBar: const AdminPremiumAppBar(title: 'Cancel Plot List', icon: Icons.event_busy_rounded),
+      bottomNavigationBar: const AdminBottomNavBar(currentIndex: 1),
+      body: RefreshIndicator(
+        color: BkUi.maroon,
+        onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
           children: [
-            const Text('Cancelled Plot Bookings Directory', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text)),
-            const SizedBox(height: 4),
-            const Text('Inspect cancelled plot bookings, refund amounts, and cancellation reasons', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const SizedBox(height: 16),
-
-            // Search Card
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    TextField(
-                      controller: _searchCtrl,
-                      decoration: const InputDecoration(labelText: 'Search Cancelled Booking / Plot', hintText: 'e.g. BK-2024-089 / Plot #408', prefixIcon: Icon(Icons.search, color: AppColors.maroon)),
+            BkUi.hero(Icons.event_busy_rounded, 'Cancelled Bookings', '${_all.length} booking(s) cancelled'),
+            PlotFinder(
+              title: 'Search & Filter',
+              buttonLabel: 'Search',
+              filterMode: true,
+              initiallyOpen: false,
+              showPeople: true,
+              showDates: true,
+              showBookingNo: true,
+              onSubmit: (f) => setState(() => _f = f),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: BkUi.deco('Search booking no, customer, plot...', Icons.search_rounded).copyWith(fillColor: Colors.white),
+            ),
+            if (_loading && _all.isEmpty)
+              const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: BkUi.maroon)))
+            else if (list.isEmpty)
+              BkUi.empty(Icons.check_circle_outline_rounded, _all.isEmpty ? 'No cancelled booking' : 'Nothing matches your search')
+            else
+              for (final b in list)
+                Container(
+                  margin: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BkUi.card(),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(color: BkUi.red.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+                        child: const Icon(Icons.cancel_rounded, color: BkUi.red),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(b.customerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: BkUi.ink)),
+                          Text('${b.bookingNo} • ${b.siteName} • Plot ${b.plotNumber}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, color: BkUi.slate, fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
+                      BkUi.pill('Cancelled', BkUi.red),
+                    ]),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: BkUi.cream, borderRadius: BorderRadius.circular(12)),
+                      child: Column(children: [
+                        BkUi.kv('Booked on', b.bookingDate.isEmpty ? '—' : b.bookingDate),
+                        BkUi.kv('Cancelled on', b.cancelDate.isEmpty ? '—' : b.cancelDate),
+                        BkUi.kv('Total Paid', BkUi.rs(b.totalPaid)),
+                        BkUi.kv('Deduction', BkUi.rs(b.deduction), color: BkUi.red),
+                        BkUi.kv('Refund', '${BkUi.rs(b.refundAmount)}${b.refundMode.isEmpty ? '' : '  (${b.refundMode})'}',
+                            color: BkUi.green, bold: true),
+                        if (b.refundRefNo.isNotEmpty) BkUi.kv('Refund Ref.', b.refundRefNo),
+                        if (b.reason.isNotEmpty) BkUi.kv('Reason', b.reason),
+                      ]),
                     ),
-                    const SizedBox(height: 14),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.maroon, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                      onPressed: _loadCancellations,
-                      icon: const Icon(Icons.search, size: 18),
-                      label: const Text('Search Records', style: TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                  ],
+                  ]),
                 ),
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // Table Card
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-              child: Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: const BoxDecoration(color: Colors.red, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                    child: const Row(children: [Icon(Icons.event_busy_outlined, color: Colors.white, size: 20), SizedBox(width: 8), Text('Cancelled Bookings List', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold))]),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: _isLoading
-                        ? const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()))
-                        : SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: DataTable(
-                              headingRowColor: WidgetStateProperty.all(const Color(0xFFFFF9EE)),
-                              columnSpacing: 16,
-                              columns: const [
-                                DataColumn(label: Text('Cancellation ID', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Booking No.', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Customer Info', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Plot Info', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Booking Date', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Cancel Date', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Refund (₹)', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                              ],
-                              rows: _items.map((item) => DataRow(cells: [
-                                DataCell(Text(item.cancellationId, style: const TextStyle(fontWeight: FontWeight.bold))),
-                                DataCell(Text(item.bookingNumber)),
-                                DataCell(Text('${item.customerName} (${item.associateName})', style: const TextStyle(fontWeight: FontWeight.bold))),
-                                DataCell(Text('${item.siteName} - ${item.plotNumber}')),
-                                DataCell(Text(item.bookingDate)),
-                                DataCell(Text(item.cancellationDate)),
-                                DataCell(Text('₹ ${item.refundAmount.toStringAsFixed(0)}', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold))),
-                                DataCell(
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                    decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(8)),
-                                    child: Text(item.status, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.red)),
-                                  ),
-                                ),
-                              ])).toList(),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),
-      bottomNavigationBar: _buildCustomBottomNavBar(context),
     );
-  }
-
-  Widget _buildCustomBottomNavBar(BuildContext context) {
-    return AdminBottomNavBar(currentIndex: _currentNavIndex);
   }
 }

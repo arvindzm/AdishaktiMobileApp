@@ -1,187 +1,88 @@
 library;
 
-/// Data models for the Accounts Module in Adi Shakti.
+import '../admin_plot_models/booking_model.dart' show bkStr, bkNum, bkDate;
 
-class PendingPaymentItem {
-  final String srNo;
-  final String associateDetails;
-  final String customerDetails;
-  final String plotInfo;
-  final String paymentMode;
-  final String transactionDetails;
+/// One record from any Accounts API (kept as the raw JSON map, read with flexible keys).
+class AcRow {
+  final Map<String, dynamic> raw;
+  const AcRow(this.raw);
+
+  String s(List<String> keys) => bkStr(raw, keys);
+  double n(List<String> keys) => bkNum(raw, keys);
+  String d(List<String> keys) => bkDate(bkStr(raw, keys));
+
+  String get id => s(['_id', 'id']);
+  String get status => s(['status', 'paymentStatus', 'verificationStatus']);
+  String get remarks => s(['remarks', 'statusNotes', 'description', 'narration']);
+}
+
+/// Opening / closing summary of Day Book and Balance Sheet.
+class AcSummary {
+  final double opening;
+  final double credit;
+  final double debit;
+  final double net;
+  final double closing;
+  const AcSummary({this.opening = 0, this.credit = 0, this.debit = 0, this.net = 0, this.closing = 0});
+
+  factory AcSummary.fromApi(dynamic j) {
+    if (j is! Map) return const AcSummary();
+    return AcSummary(
+      opening: bkNum(j, ['openingBalance', 'opening']),
+      credit: bkNum(j, ['totalCredit', 'credit']),
+      debit: bkNum(j, ['totalDebit', 'debit']),
+      net: bkNum(j, ['netBalance', 'net', 'netOperationalSurplus']),
+      closing: bkNum(j, ['closingBalance', 'closing']),
+    );
+  }
+}
+
+/// GET /accounts/day-book
+class DayBookResult {
+  final List<AcRow> rows;
+  final AcSummary summary;
+  final List<String> headTypes;
+  final List<String> subHeads;
+  const DayBookResult(this.rows, this.summary, this.headTypes, this.subHeads);
+}
+
+/// A label + amount line (balance sheet groups, charts).
+class AcLine {
+  final String label;
   final double amount;
-  String status; // 'Pending', 'Approved', 'Rejected'
-
-  PendingPaymentItem({
-    required this.srNo,
-    required this.associateDetails,
-    required this.customerDetails,
-    required this.plotInfo,
-    required this.paymentMode,
-    required this.transactionDetails,
-    required this.amount,
-    this.status = 'Pending',
-  });
+  final double amount2;
+  const AcLine(this.label, this.amount, [this.amount2 = 0]);
 }
 
-class PendingPayoutItem {
-  final String srNo;
-  final String associateId;
-  final String associateName;
-  final double walletBalance;
-  final double pendingAmount;
-  final String status;
-
-  PendingPayoutItem({
-    required this.srNo,
-    required this.associateId,
-    required this.associateName,
-    required this.walletBalance,
-    required this.pendingAmount,
-    this.status = 'Pending Payout',
+/// GET /accounts/balance-sheet
+class BalanceSheetResult {
+  final List<AcLine> assets;
+  final List<AcLine> liabilities;
+  final List<AcLine> equity;
+  final Map<String, dynamic> summary;
+  final List<AcLine> monthlyTrend; // amount = credit, amount2 = debit
+  final List<AcLine> byCategory;
+  final List<AcLine> byPaymentMode;
+  final List<String> headTypes;
+  final List<String> subHeads;
+  final List<String> paymentModes;
+  final List<AcRow> transactions;
+  const BalanceSheetResult({
+    this.assets = const [],
+    this.liabilities = const [],
+    this.equity = const [],
+    this.summary = const {},
+    this.monthlyTrend = const [],
+    this.byCategory = const [],
+    this.byPaymentMode = const [],
+    this.headTypes = const [],
+    this.subHeads = const [],
+    this.paymentModes = const [],
+    this.transactions = const [],
   });
-}
 
-class TrialBalanceItem {
-  final String srNo;
-  final String date;
-  final String narration;
-  final double creditAmount;
-  final double debitAmount;
-  final double balance;
-
-  TrialBalanceItem({
-    required this.srNo,
-    required this.date,
-    required this.narration,
-    required this.creditAmount,
-    required this.debitAmount,
-    required this.balance,
-  });
-}
-
-class MemberDetails {
-  final String memberId;
-  final String memberName;
-  final String email;
-  final String mobile;
-  final String address;
-  final String accountNumber;
-  final String bankName;
-  final String ifscCode;
-  final String aadhaarNo;
-  final String panNo;
-
-  MemberDetails({
-    required this.memberId,
-    required this.memberName,
-    required this.email,
-    required this.mobile,
-    required this.address,
-    required this.accountNumber,
-    required this.bankName,
-    required this.ifscCode,
-    required this.aadhaarNo,
-    required this.panNo,
-  });
-}
-
-class AdvancePaymentRecord {
-  final String paymentDate;
-  final String memberDetails;
-  final double amount;
-  final String paymentMode;
-  final String referenceBank;
-  final String description;
-  final String status;
-
-  AdvancePaymentRecord({
-    required this.paymentDate,
-    required this.memberDetails,
-    required this.amount,
-    required this.paymentMode,
-    required this.referenceBank,
-    required this.description,
-    this.status = 'Completed',
-  });
-}
-
-class DayBookItem {
-  final String srNo;
-  final String nameAccountHead;
-  final String date;
-  final String narration;
-  final String paymentMode;
-  final String transactionDetails;
-  final double debitAmount;
-  final double creditAmount;
-  final double balance;
-
-  DayBookItem({
-    required this.srNo,
-    required this.nameAccountHead,
-    required this.date,
-    required this.narration,
-    required this.paymentMode,
-    required this.transactionDetails,
-    required this.debitAmount,
-    required this.creditAmount,
-    required this.balance,
-  });
-}
-
-class ExpenseRecord {
-  final String id;
-  final String loginId;
-  final String accountHead;
-  final String date;
-  final double amount;
-  final String paymentMode;
-  final String narration;
-
-  ExpenseRecord({
-    required this.id,
-    required this.loginId,
-    required this.accountHead,
-    required this.date,
-    required this.amount,
-    required this.paymentMode,
-    required this.narration,
-  });
-}
-
-class OtherIncomeRecord {
-  final String id;
-  final String associateId;
-  final double amount;
-  final String date;
-  final String narration;
-
-  OtherIncomeRecord({
-    required this.id,
-    required this.associateId,
-    required this.amount,
-    required this.date,
-    required this.narration,
-  });
-}
-
-class BalanceSheetItem {
-  final String srNo;
-  final String particular;
-  final String transactionNo;
-  final String transactionDate;
-  final double debitAmount;
-  final double creditAmount;
-  final double balanceAmount;
-
-  BalanceSheetItem({
-    required this.srNo,
-    required this.particular,
-    required this.transactionNo,
-    required this.transactionDate,
-    required this.debitAmount,
-    required this.creditAmount,
-    required this.balanceAmount,
-  });
+  double get totalAssets => bkNum(summary, ['totalAssets']) != 0 ? bkNum(summary, ['totalAssets']) : assets.fold(0, (a, l) => a + l.amount);
+  double get totalLiabEquity => bkNum(summary, ['totalLiabilitiesAndEquity', 'totalLiabilitiesEquity', 'totalLiabilities_equity']) != 0
+      ? bkNum(summary, ['totalLiabilitiesAndEquity', 'totalLiabilitiesEquity', 'totalLiabilities_equity'])
+      : [...liabilities, ...equity].fold(0, (a, l) => a + l.amount);
 }

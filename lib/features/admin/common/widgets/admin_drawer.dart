@@ -1,44 +1,351 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:dio/dio.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/storage/session_storage.dart';
+import '../../../../admin_permissions_models/permissions_model.dart';
+import '../../../../admin_permissions_services/permissions_service.dart';
 import '../../../shared/presentation/notifications_screen.dart';
+
+// ════════════════════════════════════════════════════════════════════
+//  PREMIUM ADMIN DRAWER (side bar)
+// ════════════════════════════════════════════════════════════════════
 
 class PremiumDrawerItem {
   final IconData icon;
   final String title;
   final String path;
-  const PremiumDrawerItem({
-    required this.icon,
-    required this.title,
-    required this.path,
-  });
+  const PremiumDrawerItem({required this.icon, required this.title, required this.path});
 }
 
 class PremiumDrawerGroup {
   final IconData icon;
   final String title;
   final List<PremiumDrawerItem> items;
-  const PremiumDrawerGroup({
-    required this.icon,
-    required this.title,
-    required this.items,
-  });
+  const PremiumDrawerGroup({required this.icon, required this.title, required this.items});
 }
 
+const List<PremiumDrawerGroup> _adminMenu = [
+  PremiumDrawerGroup(icon: Icons.store_outlined, title: 'Masters', items: [
+    PremiumDrawerItem(icon: Icons.domain, title: 'Project Masters', path: '/admin/masters?step=0'),
+    PremiumDrawerItem(icon: Icons.map_outlined, title: 'Sector Master', path: '/admin/masters?step=1'),
+    PremiumDrawerItem(icon: Icons.grid_on, title: 'Block Master', path: '/admin/masters?step=2'),
+    PremiumDrawerItem(icon: Icons.aspect_ratio, title: 'Plot Size Master', path: '/admin/masters?step=3'),
+    PremiumDrawerItem(icon: Icons.grade_outlined, title: 'PLC Master', path: '/admin/masters?step=4'),
+    PremiumDrawerItem(icon: Icons.home_work_outlined, title: 'Plot Master', path: '/admin/masters?step=5'),
+    PremiumDrawerItem(icon: Icons.account_balance, title: 'Add Bank', path: '/admin/masters?step=6'),
+    PremiumDrawerItem(icon: Icons.percent_rounded, title: 'Set Charges', path: '/admin/masters?step=7'),
+  ]),
+  PremiumDrawerGroup(icon: Icons.admin_panel_settings_outlined, title: 'Permission', items: [
+    PremiumDrawerItem(icon: Icons.person_add_outlined, title: 'Add Users', path: '/admin/permissions?tab=0'),
+    PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'User List', path: '/admin/permissions?tab=1'),
+    PremiumDrawerItem(icon: Icons.security_outlined, title: 'Set Permission', path: '/admin/permissions?tab=2'),
+  ]),
+  PremiumDrawerGroup(icon: Icons.groups_outlined, title: 'Team', items: [
+    PremiumDrawerItem(icon: Icons.account_tree_outlined, title: 'Tree', path: '/admin/team/tree'),
+    PremiumDrawerItem(icon: Icons.person_outline, title: 'Direct', path: '/admin/team/direct'),
+    PremiumDrawerItem(icon: Icons.alt_route_outlined, title: 'Downline', path: '/admin/team/downline'),
+  ]),
+  PremiumDrawerGroup(icon: Icons.badge_outlined, title: 'Associate', items: [
+    PremiumDrawerItem(icon: Icons.app_registration, title: 'Level Registration', path: '/admin/associate/level-registration'),
+    PremiumDrawerItem(icon: Icons.recent_actors_outlined, title: 'Level Associate List', path: '/admin/associate/level-associate-list'),
+    PremiumDrawerItem(icon: Icons.person_add_alt_1_outlined, title: 'Direct Registration', path: '/admin/associate/direct-registration'),
+    PremiumDrawerItem(icon: Icons.format_list_numbered, title: 'Direct Associate List', path: '/admin/associate/direct-associate-list'),
+  ]),
+  PremiumDrawerGroup(icon: Icons.people_outline_rounded, title: 'Customer', items: [
+    PremiumDrawerItem(icon: Icons.person_add_outlined, title: 'Registration', path: '/admin/customer/registration'),
+    PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'List', path: '/admin/customers'),
+  ]),
+  PremiumDrawerGroup(icon: Icons.work_outline_rounded, title: 'HR Management', items: [
+    PremiumDrawerItem(icon: Icons.space_dashboard_outlined, title: 'HRMS Dashboard', path: '/admin/hrms'),
+    PremiumDrawerItem(icon: Icons.badge_outlined, title: 'Employees', path: '/admin/hrms/employees'),
+    PremiumDrawerItem(icon: Icons.apartment_outlined, title: 'Departments', path: '/admin/hrms/departments'),
+    PremiumDrawerItem(icon: Icons.how_to_reg_outlined, title: 'Attendance', path: '/admin/hrms/attendance'),
+    PremiumDrawerItem(icon: Icons.event_busy_outlined, title: 'Leaves', path: '/admin/hrms/leaves'),
+    PremiumDrawerItem(icon: Icons.celebration_outlined, title: 'Holidays', path: '/admin/hrms/holidays'),
+    PremiumDrawerItem(icon: Icons.more_time_outlined, title: 'Overtime', path: '/admin/hrms/overtime'),
+    PremiumDrawerItem(icon: Icons.account_balance_wallet_outlined, title: 'Salary Structures', path: '/admin/hrms/salary-structures'),
+    PremiumDrawerItem(icon: Icons.payments_outlined, title: 'Monthly Payroll', path: '/admin/hrms/payroll'),
+    PremiumDrawerItem(icon: Icons.receipt_long_outlined, title: 'Payslips', path: '/admin/hrms/payslips'),
+    PremiumDrawerItem(icon: Icons.history_outlined, title: 'Payroll History', path: '/admin/hrms/payroll-history'),
+  ]),
+  PremiumDrawerGroup(icon: Icons.agriculture_outlined, title: 'Kisan Management', items: [
+    PremiumDrawerItem(icon: Icons.person_add_alt_outlined, title: 'Registration', path: '/admin/kisan/registration'),
+    PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'Kisan List', path: '/admin/kisan/list'),
+    PremiumDrawerItem(icon: Icons.receipt_long_outlined, title: 'Kisan Ledger', path: '/admin/kisan/ledger'),
+  ]),
+  PremiumDrawerGroup(icon: Icons.trending_up_rounded, title: 'Investor', items: [
+    PremiumDrawerItem(icon: Icons.person_add_alt_1_outlined, title: 'Registration', path: '/admin/investor/registration'),
+    PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'List', path: '/admin/investor/list'),
+    PremiumDrawerItem(icon: Icons.receipt_long_outlined, title: 'Investor Ledger', path: '/admin/investor/ledger'),
+  ]),
+  PremiumDrawerGroup(icon: Icons.location_city_outlined, title: 'Plot', items: [
+    PremiumDrawerItem(icon: Icons.book_online_outlined, title: 'Booking', path: '/admin/plot/booking'),
+    PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'List', path: '/admin/plot/booking-list'),
+    PremiumDrawerItem(icon: Icons.payments_outlined, title: 'Pay Plot Amount', path: '/admin/plot/pay-amount'),
+    PremiumDrawerItem(icon: Icons.price_check_outlined, title: 'Pay EMI', path: '/admin/plot/pay-emi'),
+    PremiumDrawerItem(icon: Icons.cancel_outlined, title: 'Cancel Plot', path: '/admin/plot/cancel'),
+    PremiumDrawerItem(icon: Icons.event_busy_outlined, title: 'Cancel Plot List', path: '/admin/plot/cancel-list'),
+    PremiumDrawerItem(icon: Icons.front_hand_outlined, title: 'Hold Plot', path: '/admin/plot/hold'),
+    PremiumDrawerItem(icon: Icons.list_alt, title: 'Plot Hold List', path: '/admin/plot/hold-list'),
+    PremiumDrawerItem(icon: Icons.draw_outlined, title: 'Plot Registry', path: '/admin/plot/registry'),
+    PremiumDrawerItem(icon: Icons.description_outlined, title: 'Plot Registry List', path: '/admin/plot/registry-list'),
+    PremiumDrawerItem(icon: Icons.receipt_outlined, title: 'Print Receipt', path: '/admin/plot/print-receipt'),
+    PremiumDrawerItem(icon: Icons.grid_view_outlined, title: 'Plot Status', path: '/admin/plot/status'),
+  ]),
+  PremiumDrawerGroup(icon: Icons.account_balance_wallet_outlined, title: 'Accounts', items: [
+    PremiumDrawerItem(icon: Icons.rule_folder_outlined, title: 'Approve Payment', path: '/admin/accounts/approve-payment'),
+    PremiumDrawerItem(icon: Icons.payments_outlined, title: 'Pay Payout', path: '/admin/accounts/pay-payout'),
+    PremiumDrawerItem(icon: Icons.account_balance_outlined, title: 'Trial Balance', path: '/admin/accounts/trial-balance'),
+    PremiumDrawerItem(icon: Icons.payment_outlined, title: 'Advance Payment', path: '/admin/accounts/advance-payment'),
+    PremiumDrawerItem(icon: Icons.format_list_bulleted_outlined, title: 'Advance Payment List', path: '/admin/accounts/advance-payment-list'),
+    PremiumDrawerItem(icon: Icons.book_outlined, title: 'Day Book', path: '/admin/accounts/day-book'),
+    PremiumDrawerItem(icon: Icons.receipt_long_outlined, title: 'Expense Entry', path: '/admin/accounts/expense-entry'),
+    PremiumDrawerItem(icon: Icons.add_card_outlined, title: 'Credit Other Income', path: '/admin/accounts/credit-other-income'),
+    PremiumDrawerItem(icon: Icons.balance_outlined, title: 'Balance Sheet', path: '/admin/accounts/balance-sheet'),
+  ]),
+  PremiumDrawerGroup(icon: Icons.bar_chart_rounded, title: 'Reports', items: [
+    PremiumDrawerItem(icon: Icons.summarize_outlined, title: 'Payout Report', path: '/admin/reports/payout'),
+    PremiumDrawerItem(icon: Icons.handshake_outlined, title: 'Direct Payout Report', path: '/admin/reports/direct-payout'),
+    PremiumDrawerItem(icon: Icons.calendar_month_outlined, title: 'Monthly Payout Report', path: '/admin/reports/monthly-payout'),
+    PremiumDrawerItem(icon: Icons.emoji_events_outlined, title: 'Associate Performance', path: '/admin/reports/club-income'),
+    PremiumDrawerItem(icon: Icons.collections_bookmark_outlined, title: 'Payment Collection Report', path: '/admin/reports/collection'),
+    PremiumDrawerItem(icon: Icons.event_repeat_outlined, title: 'Due Installment Statement', path: '/admin/reports/due-installment'),
+    PremiumDrawerItem(icon: Icons.money_off_outlined, title: 'Bounced Cheque Records', path: '/admin/reports/cheque-bounce'),
+    PremiumDrawerItem(icon: Icons.account_balance_outlined, title: 'Bank Statement', path: '/admin/reports/bank-transactions'),
+    PremiumDrawerItem(icon: Icons.groups_outlined, title: 'Self & Team Business', path: '/admin/reports/self-team-business'),
+    PremiumDrawerItem(icon: Icons.pie_chart_outline, title: 'Project Plot Summary', path: '/admin/reports/plot-count'),
+  ]),
+  PremiumDrawerGroup(icon: Icons.menu_book_outlined, title: 'Ledger', items: [
+    PremiumDrawerItem(icon: Icons.badge_outlined, title: 'Associate Ledger', path: '/admin/ledger/associate'),
+    PremiumDrawerItem(icon: Icons.work_outline, title: 'Employee Ledger', path: '/admin/ledger/employee'),
+    PremiumDrawerItem(icon: Icons.people_outline, title: 'Customer Ledger', path: '/admin/ledger/customer'),
+  ]),
+  PremiumDrawerGroup(icon: Icons.settings_outlined, title: 'Settings', items: [
+    PremiumDrawerItem(icon: Icons.manage_accounts_outlined, title: 'Account Settings', path: '/settings'),
+  ]),
+];
+
+/// Name / ID / email shown in the drawer header.
 class DrawerIdentity {
   final String name;
   final String id;
   final String email;
-  const DrawerIdentity({
-    required this.name,
-    required this.id,
-    required this.email,
-  });
+  const DrawerIdentity({this.name = '', this.id = '', this.email = ''});
 }
 
+/// Initials for the round avatar (top-right): always from the person's NAME
+/// (e.g. "Rajiv Admin" -> "RA"). Never digits from the login ID.
+Future<String> sessionInitials({String fallback = 'AD'}) async {
+  var name = ((await SessionStorage.getUserName()) ?? '').trim();
+  if (name.isEmpty && await AdminSidebarAccess.isEmployee()) {
+    final u = AdminSidebarAccess.me ?? await AdminSidebarAccess.savedUser();
+    name = (u?.fullName ?? '').trim();
+  }
+  return initialsOf(name, fallback: fallback);
+}
+
+String initialsOf(String name, {String fallback = 'AD'}) {
+  final parts = name.split(RegExp(r'[\s@._-]+')).where((p) => p.isNotEmpty && RegExp(r'[A-Za-z]').hasMatch(p[0])).toList();
+  if (parts.isEmpty) return fallback;
+  return parts.take(2).map((p) => p[0].toUpperCase()).join();
+}
+
+Future<DrawerIdentity> _loadAdminIdentity() async {
+  var name = ((await SessionStorage.getUserName()) ?? '').trim();
+  final userId = ((await SessionStorage.getUserId()) ?? '').trim();
+  final code = ((await SessionStorage.getUserCode()) ?? '').trim();
+  var email = ((await SessionStorage.getUserEmail()) ?? '').trim();
+  // Employee: name/email from the saved employee record
+  if (await AdminSidebarAccess.isEmployee()) {
+    final u = AdminSidebarAccess.me ?? await AdminSidebarAccess.savedUser();
+    if (name.isEmpty && u != null) name = u.fullName.trim();
+    if (email.isEmpty && u != null) email = u.email.trim();
+  }
+  // Never show a bare login number as the name ("123654") – show it as the ID chip instead
+  final nameIsId = name.isEmpty || name == userId || RegExp(r'^[0-9]+$').hasMatch(name);
+  return DrawerIdentity(
+    name: nameIsId ? '' : name,
+    id: code.isNotEmpty ? code : userId,
+    email: email.isNotEmpty ? email : (userId.contains('@') ? userId : ''),
+  );
+}
+
+// ═══════════════════ SIDEBAR PERMISSIONS ═══════════════════
+// Every admin sidebar option becomes a permission in "Set Permission":
+//   menu_<group>_<item>_<action>   e.g. menu_masters_project-masters_view
+// A sub-admin user only sees the sidebar options whose "View" is allowed.
+
+/// Admin sidebar menu (read-only), used by the Set Permission screen.
+List<PremiumDrawerGroup> get adminSidebarMenu => _adminMenu;
+
+String _permSlug(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
+
+/// Actions offered for an option of [group]
+List<String> sidebarActions(String group) =>
+    group.toLowerCase().contains('report') ? const ['View', 'Export'] : const ['View', 'Create', 'Edit', 'Delete'];
+
+String sidebarPermKey(String group, String item, String action) => 'menu_${_permSlug(group)}_${_permSlug(item)}_${action.toLowerCase()}';
+
+/// Permission catalog built from the admin sidebar (same groups & options).
+List<PermCatalogGroup> adminSidebarPermissionCatalog() => [
+  for (final g in _adminMenu)
+    PermCatalogGroup(g.title, [
+      for (final i in g.items)
+        PermCatalogItem(i.title, [for (final a in sidebarActions(g.title)) PermAction(a, sidebarPermKey(g.title, i.title, a))]),
+    ]),
+];
+
+/// Which sidebar options the logged-in user may see.
+///  • Main admin (not in User List)      -> everything
+///  • Admin-panel user with menu_ perms   -> only allowed options
+///  • EMPLOYEE login                      -> ONLY allowed options (nothing if none given)
+class AdminSidebarAccess {
+  static Set<String>? _allowed; // null = full access (main admin)
+  static UserDetailItem? me; // logged-in Permission-module user (employee)
+  static const _kPerms = 'employee_permissions';
+  static const _kUser = 'employee_user_json';
+
+  static void reset() {
+    _allowed = null;
+    me = null;
+  }
+
+  static String _n(String s) => s.trim().toLowerCase();
+
+  static Future<bool> isEmployee() async => _n((await SessionStorage.getRole()) ?? '') == 'employee';
+
+  /// Called by the login screen for an employee login (user object from the login API).
+  static Future<void> saveLoginUser(Map<String, dynamic>? user) async {
+    final p = await SharedPreferences.getInstance();
+    final perms = user?['permissions'];
+    await p.setStringList(_kPerms, perms is List ? perms.map((e) => '$e').toList() : const []);
+    await p.setString(_kUser, jsonEncode(user ?? const {}));
+    reset();
+  }
+
+  static Future<Set<String>> _savedPerms() async {
+    final p = await SharedPreferences.getInstance();
+    return (p.getStringList(_kPerms) ?? const []).toSet();
+  }
+
+  /// Employee record saved at login (name, code, photo …)
+  static Future<UserDetailItem?> savedUser() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final s = p.getString(_kUser);
+      if (s == null || s.isEmpty) return null;
+      final m = jsonDecode(s);
+      return m is Map && m.isNotEmpty ? UserDetailItem.fromApi(Map<String, dynamic>.from(m)) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fresh permissions: GET /users (match login ID). Employee falls back to the login copy.
+  static Future<Set<String>?> load() async {
+    final meId = _n((await SessionStorage.getUserId()) ?? '');
+    if (meId.isEmpty) return null;
+    final employee = await isEmployee();
+    Set<String>? allowed;
+    UserDetailItem? found;
+    try {
+      final users = await PermissionsService.fetchUsers().timeout(const Duration(seconds: 8));
+      final hit = users.where((u) => [u.loginId, u.empCode, u.email, u.mobile].map(_n).contains(meId));
+      if (hit.isNotEmpty) found = hit.first;
+    } catch (_) {}
+
+    if (employee) {
+      found ??= await savedUser();
+      allowed = found != null && found.permissions.isNotEmpty ? found.permissions.toSet() : await _savedPerms();
+      if (found != null) {
+        final p = await SharedPreferences.getInstance();
+        await p.setStringList(_kPerms, allowed.toList());
+      }
+      me = found;
+    } else if (found != null) {
+      final perms = found.permissions.toSet();
+      // Sidebar permissions not set yet for this user -> keep old behaviour (full menu)
+      if (!_n(found.userType).contains('super') && perms.any((k) => k.startsWith('menu_'))) allowed = perms;
+    }
+    _allowed = allowed;
+    return allowed;
+  }
+
+  static Set<String>? get current => _allowed;
+
+  static List<PremiumDrawerGroup> filter(Set<String>? allowed) {
+    if (allowed == null) return _adminMenu;
+    return [
+      for (final g in _adminMenu)
+        if (g.items.any((i) => allowed.contains(sidebarPermKey(g.title, i.title, 'View'))))
+          PremiumDrawerGroup(
+            icon: g.icon,
+            title: g.title,
+            items: [
+              for (final i in g.items)
+                if (allowed.contains(sidebarPermKey(g.title, i.title, 'View'))) i
+            ],
+          ),
+    ];
+  }
+
+  /// Route guard for employees: may this path be opened? (uses the saved permissions)
+  static Future<bool> employeeMayOpen(String path) async {
+    final allowed = _allowed ?? await _savedPerms();
+    for (final g in filter(allowed)) {
+      for (final i in g.items) {
+        final base = i.path.split('?').first;
+        if (path == base || path.startsWith('$base/')) return true;
+      }
+    }
+    return false;
+  }
+
+  /// True if [action] is allowed on a sidebar option (use in screens for Add/Edit/Delete buttons).
+  static bool can(String group, String item, String action) => _allowed == null || _allowed!.contains(sidebarPermKey(group, item, action));
+}
+
+class AdminDrawer extends StatefulWidget {
+  const AdminDrawer({super.key});
+
+  @override
+  State<AdminDrawer> createState() => _AdminDrawerState();
+}
+
+class _AdminDrawerState extends State<AdminDrawer> {
+  List<PremiumDrawerGroup> _groups = AdminSidebarAccess.filter(AdminSidebarAccess.current);
+  bool _employee = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AdminSidebarAccess.isEmployee().then((e) {
+      if (mounted && e) setState(() => _employee = true);
+    });
+    AdminSidebarAccess.load().then((a) {
+      if (mounted) setState(() => _groups = AdminSidebarAccess.filter(a));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PremiumAppDrawer(
+      key: ValueKey('${_groups.length}-$_employee'),
+      roleLabel: _employee ? 'EMPLOYEE' : 'ADMINISTRATOR',
+      dashboardPath: _employee ? '/employee' : '/admin',
+      footerLabel: _employee ? 'Ādi Shakti Employee • v1.0.0' : 'Ādi Shakti Admin • v1.0.0',
+      fallbackName: _employee ? 'Employee' : 'Admin',
+      groups: _groups,
+      loadIdentity: _loadAdminIdentity,
+    );
+  }
+}
+
+/// Premium side bar used by Admin, Associate and Customer.
 class PremiumAppDrawer extends StatefulWidget {
   const PremiumAppDrawer({
     super.key,
@@ -62,6 +369,8 @@ class PremiumAppDrawer extends StatefulWidget {
 }
 
 class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
+  late final Future<DrawerIdentity> _identity = widget.loadIdentity().catchError((_) => const DrawerIdentity());
+
   static const _maroon = Color(0xFF6B0F1A);
   static const _deepMaroon = Color(0xFF380808);
   static const _gold = Color(0xFFD4AF37);
@@ -69,79 +378,39 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
   static const _ink = Color(0xFF261042);
   static const _slate = Color(0xFF64748B);
 
-  final TextEditingController _searchCtrl = TextEditingController();
+  /// Single-open accordion
   String? _expandedMenu;
-  DrawerIdentity? _identity;
-  bool _isLoadingIdentity = true;
-  String _searchQuery = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchIdentity();
-  }
-
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
+  String _query = '';
+  String _location = '';
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _autoExpandCurrentRouteGroup();
-  }
-
-  void _autoExpandCurrentRouteGroup() {
     try {
-      final location = GoRouterState.of(context).uri.toString();
-      for (final g in widget.groups) {
-        for (final item in g.items) {
-          if (location == item.path || (item.path.length > 1 && location.startsWith(item.path))) {
-            _expandedMenu = g.title;
-            return;
-          }
-        }
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _fetchIdentity() async {
-    try {
-      final id = await widget.loadIdentity();
-      if (mounted) {
-        setState(() {
-          _identity = id;
-          _isLoadingIdentity = false;
-        });
-      }
+      _location = GoRouterState.of(context).uri.toString();
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _identity = DrawerIdentity(name: widget.fallbackName, id: '', email: '');
-          _isLoadingIdentity = false;
-        });
+      _location = '';
+    }
+    // Auto-open the group of the current page (only first time)
+    if (_expandedMenu == null) {
+      for (final g in widget.groups) {
+        if (g.items.any((i) => _isActive(i.path))) {
+          _expandedMenu = g.title;
+          break;
+        }
       }
     }
   }
 
-  void _navigateTo(String path) {
+  bool _isActive(String path) {
+    if (_location.isEmpty) return false;
+    return _location == path || Uri.decodeFull(_location) == path;
+  }
+
+  void _navigateTo(BuildContext context, String path) {
     HapticFeedback.selectionClick();
     Navigator.pop(context);
     context.go(path);
-  }
-
-  bool _isCurrentRoute(String path) {
-    try {
-      final location = GoRouterState.of(context).uri.toString();
-      if (path == widget.dashboardPath) {
-        return location == path || location == '$path/';
-      }
-      return location == path || (path.length > 1 && location.startsWith(path));
-    } catch (_) {
-      return false;
-    }
   }
 
   @override
@@ -154,64 +423,17 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          // 1. HEADER SECTION
-          _buildHeader(context),
-
-          // 2. SEARCH BAR
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-            child: Container(
-              height: 44,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2D8D6)),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x06000000), blurRadius: 6, offset: Offset(0, 2)),
-                ],
-              ),
-              child: TextField(
-                controller: _searchCtrl,
-                onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
-                style: const TextStyle(fontSize: 13, color: _ink, fontWeight: FontWeight.w600),
-                decoration: InputDecoration(
-                  hintText: 'Search menu...',
-                  hintStyle: const TextStyle(fontSize: 13, color: _slate, fontWeight: FontWeight.w500),
-                  prefixIcon: const Icon(Icons.search_rounded, color: _maroon, size: 20),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear, size: 16, color: _slate),
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        )
-                      : null,
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 11),
-                ),
-              ),
-            ),
-          ),
-
-          // 3. BODY MENU CONTENT (SEARCH RESULTS OR ACCORDION GROUPS)
-          Expanded(
-            child: _searchQuery.isNotEmpty ? _buildSearchResults() : _buildMenuContent(),
-          ),
-
-          // 4. FOOTER (LOGOUT + VERSION)
-          _buildFooter(context),
+          _header(context),
+          _searchBox(),
+          Expanded(child: _query.trim().isEmpty ? _menuList(context) : _searchResults(context)),
+          _footer(context),
         ],
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    final nameStr = (_identity?.name.trim().isNotEmpty ?? false) ? _identity!.name.trim() : widget.fallbackName;
-    final emailStr = _identity?.email.trim() ?? '';
-    final idStr = _identity?.id.trim() ?? '';
-    final showEmail = emailStr.isNotEmpty && emailStr.toLowerCase() != nameStr.toLowerCase();
-
+  // ── Header ──
+  Widget _header(BuildContext context) {
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
@@ -221,751 +443,486 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
           end: Alignment.bottomRight,
         ),
       ),
-      child: SafeArea(
-        bottom: false,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(right: -60, top: -60, child: _ring(200, 0.12)),
-            Positioned(left: -40, bottom: -30, child: _ring(120, 0.10)),
-            Positioned(right: 20, bottom: -40, child: _ring(150, 0.15)),
-
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 1.5,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [
-                    _gold.withValues(alpha: 0),
-                    _gold.withValues(alpha: 0.8),
-                    _gold.withValues(alpha: 0),
-                  ]),
-                ),
+      child: Stack(
+        children: [
+          // Decorative gold rings
+          Positioned(right: -60, top: -60, child: _ring(200, 0.18)),
+          Positioned(right: -20, top: -20, child: _ring(120, 0.14)),
+          Positioned(left: -40, bottom: -70, child: _ring(150, 0.10)),
+          // Gold bottom hairline
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 1.5,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [
+                  _gold.withValues(alpha: 0),
+                  _gold.withValues(alpha: 0.8),
+                  _gold.withValues(alpha: 0),
+                ]),
               ),
             ),
-
-            Padding(
+          ),
+          SafeArea(
+            bottom: false,
+            child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
               child: SizedBox(
                 width: double.infinity,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Image.asset(
-                      AppAssets.logo,
-                      height: 84,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.admin_panel_settings, color: _gold, size: 48),
+                    // Logo on a white card so the maroon "Adi Shakti" text stays visible
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: _gold.withValues(alpha: 0.7), width: 1.2),
+                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 14, offset: const Offset(0, 6))],
+                      ),
+                      child: Image.asset(
+                        AppAssets.logo,
+                        height: 62,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.admin_panel_settings, color: _deepMaroon, size: 44),
+                      ),
                     ),
                     const SizedBox(height: 14),
-
-                    if (_isLoadingIdentity)
-                      const Text('...', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold))
-                    else
-                      Text(
-                        nameStr,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-
-                    if (showEmail) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        emailStr,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.65),
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-
-                    const SizedBox(height: 8),
-
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(colors: [_gold, _goldLight]),
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: const [
-                              BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 2)),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.verified_rounded, size: 12, color: _deepMaroon),
-                              const SizedBox(width: 4),
+                    FutureBuilder<DrawerIdentity>(
+                      future: _identity,
+                      builder: (context, snap) {
+                        final loading = snap.connectionState != ConnectionState.done;
+                        final idn = snap.data ?? const DrawerIdentity();
+                        final name = idn.name.trim().isNotEmpty ? idn.name.trim() : widget.fallbackName;
+                        final showEmail = idn.email.trim().isNotEmpty && idn.email.trim() != name;
+                        return Column(
+                          children: [
+                            loading
+                                ? Container(
+                              width: 140,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            )
+                                : Text(
+                              name,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 18,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                            if (showEmail) ...[
+                              const SizedBox(height: 3),
                               Text(
-                                widget.roleLabel,
-                                style: const TextStyle(
-                                  color: _deepMaroon,
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.8,
+                                idn.email.trim(),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.65),
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ],
-                          ),
-                        ),
-
-                        if (idStr.isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: _gold.withValues(alpha: 0.35)),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(colors: [_goldLight, _gold]),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                    const Icon(Icons.verified_rounded, size: 12, color: _deepMaroon),
+                                    const SizedBox(width: 4),
+                                    Text(widget.roleLabel,
+                                        style: const TextStyle(color: _deepMaroon, fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: 0.8)),
+                                  ]),
+                                ),
+                                if (idn.id.trim().isNotEmpty)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.10),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                                    ),
+                                    child: Text('ID: ${idn.id.trim()}',
+                                        style: const TextStyle(color: _goldLight, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                                  ),
+                              ],
                             ),
-                            child: Text(
-                              'ID: $idStr',
-                              style: const TextStyle(
-                                color: _goldLight,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                      ],
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _ring(double size, double alpha) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: _gold.withValues(alpha: alpha), width: 1.2),
-        ),
-      );
-
-  Widget _buildSearchResults() {
-    final results = <Map<String, dynamic>>[];
-    for (final group in widget.groups) {
-      final gMatch = group.title.toLowerCase().contains(_searchQuery);
-      for (final item in group.items) {
-        if (gMatch || item.title.toLowerCase().contains(_searchQuery)) {
-          results.add({'item': item, 'group': group.title});
-        }
-      }
-    }
-
-    if (results.isEmpty) {
-      return Container(
-        alignment: Alignment.center,
-        padding: const EdgeInsets.all(24),
-        child: const Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.search_off_rounded, size: 36, color: _slate),
-            SizedBox(height: 8),
-            Text('No menu found', style: TextStyle(color: _slate, fontWeight: FontWeight.w600, fontSize: 13)),
-          ],
-        ),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      itemCount: results.length,
-      itemBuilder: (context, idx) {
-        final item = results[idx]['item'] as PremiumDrawerItem;
-        final groupTitle = results[idx]['group'] as String;
-        final isSel = _isCurrentRoute(item.path);
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Material(
-            color: isSel ? const Color(0xFFFFF2F2) : Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => _navigateTo(item.path),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: isSel ? _maroon.withValues(alpha: 0.3) : const Color(0xFFF0E9E7)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(item.icon, size: 18, color: _maroon),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(item.title, style: TextStyle(fontSize: 13, fontWeight: isSel ? FontWeight.w800 : FontWeight.w600, color: isSel ? _maroon : _ink)),
-                          Text(groupTitle, style: const TextStyle(fontSize: 10, color: _slate, fontWeight: FontWeight.w500)),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right_rounded, size: 16, color: _slate),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildMenuContent() {
-    final isDashActive = _isCurrentRoute(widget.dashboardPath);
-
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      children: [
-        // DASHBOARD CARD
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => _navigateTo(widget.dashboardPath),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                gradient: isDashActive
-                    ? const LinearGradient(colors: [_maroon, _deepMaroon])
-                    : null,
-                color: isDashActive ? null : Colors.white,
-                border: Border.all(
-                  color: isDashActive ? _gold.withValues(alpha: 0.5) : const Color(0xFFF0E9E7),
-                ),
-                boxShadow: isDashActive
-                    ? [BoxShadow(color: _maroon.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 4))]
-                    : const [BoxShadow(color: Color(0x06000000), blurRadius: 4, offset: Offset(0, 2))],
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.dashboard_rounded,
-                    color: isDashActive ? _goldLight : _maroon,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Dashboard',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: isDashActive ? FontWeight.w900 : FontWeight.w700,
-                        color: isDashActive ? Colors.white : _ink,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: isDashActive ? _goldLight : _slate,
-                    size: 18,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // MANAGEMENT SECTION LABEL
-        const Padding(
-          padding: EdgeInsets.only(left: 6, bottom: 8),
-          child: Text(
-            'MANAGEMENT',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1.4,
-              color: _slate,
-            ),
-          ),
-        ),
-
-        // GROUPS LIST
-        for (final group in widget.groups) _buildGroupTile(group),
-      ],
-    );
-  }
-
-  Widget _buildGroupTile(PremiumDrawerGroup group) {
-    final isOpen = _expandedMenu == group.title;
-    final hasActiveChild = group.items.any((it) => _isCurrentRoute(it.path));
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isOpen
-                ? _maroon.withValues(alpha: 0.4)
-                : (hasActiveChild ? _gold.withValues(alpha: 0.4) : const Color(0xFFF0E9E7)),
-            width: isOpen ? 1.2 : 1,
-          ),
-          boxShadow: isOpen
-              ? [BoxShadow(color: _maroon.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3))]
-              : const [BoxShadow(color: Color(0x04000000), blurRadius: 4, offset: Offset(0, 1))],
-        ),
-        child: Column(
-          children: [
-            InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() {
-                  _expandedMenu = isOpen ? null : group.title;
-                });
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(11),
-                        gradient: LinearGradient(
-                          colors: isOpen
-                              ? [_maroon, _deepMaroon]
-                              : [_maroon.withValues(alpha: 0.12), _gold.withValues(alpha: 0.12)],
-                        ),
-                      ),
-                      child: Icon(
-                        group.icon,
-                        size: 18,
-                        color: isOpen ? _goldLight : _maroon,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        group.title,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: isOpen || hasActiveChild ? FontWeight.w800 : FontWeight.w700,
-                          color: isOpen ? _maroon : _ink,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: isOpen ? _maroon : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '${group.items.length}',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: isOpen ? Colors.white : _slate,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    AnimatedRotation(
-                      turns: isOpen ? 0.25 : 0.0,
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOutCubic,
-                      child: Icon(
-                        Icons.chevron_right_rounded,
-                        size: 18,
-                        color: isOpen ? _maroon : _slate,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            AnimatedSize(
-              duration: const Duration(milliseconds: 280),
-              curve: Curves.easeOutCubic,
-              child: isOpen
-                  ? Container(
-                      decoration: BoxDecoration(
-                        border: Border(
-                          left: BorderSide(color: _gold.withValues(alpha: 0.4), width: 1.5),
-                        ),
-                      ),
-                      margin: const EdgeInsets.only(left: 18, right: 6, bottom: 8),
-                      child: Column(
-                        children: group.items.map((item) => _buildSubItem(item)).toList(),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSubItem(PremiumDrawerItem item) {
-    final active = _isCurrentRoute(item.path);
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => _navigateTo(item.path),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: active ? const Color(0xFFFFF2F2) : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  item.icon,
-                  size: 17,
-                  color: active ? _maroon : _maroon.withValues(alpha: 0.7),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    item.title,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                      color: active ? _maroon : _ink,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: active ? _maroon : _slate,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFooter(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0xFFEDE4E2), width: 1)),
-      ),
-      child: Column(
-        children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () async {
-                final ok = await showPremiumLogoutDialog(context);
-                if (!ok || !context.mounted) return;
-                final router = GoRouter.of(context);
-                Navigator.of(context).maybePop(); // close the drawer
-                await SessionStorage.clear();
-                router.go('/');
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [_maroon, _deepMaroon]),
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(color: _maroon.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3)),
-                  ],
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.logout_rounded, color: _goldLight, size: 18),
-                    SizedBox(width: 8),
-                    Text(
-                      'Logout',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            widget.footerLabel,
-            style: const TextStyle(fontSize: 10, color: _slate, fontWeight: FontWeight.w500),
           ),
         ],
       ),
     );
   }
-}
 
-/// Helper function to load Admin identity
-Future<DrawerIdentity> _loadAdminIdentity() async {
-  String name = (await SessionStorage.getUserName() ?? '').trim();
-  String email = (await SessionStorage.getUserEmail() ?? '').trim();
-  String code = (await SessionStorage.getUserCode() ?? '').trim();
+  Widget _ring(double size, double alpha) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(color: _gold.withValues(alpha: alpha), width: 1.2),
+    ),
+  );
 
-  if (name.isEmpty) {
-    try {
-      final token = await SessionStorage.getToken();
-      if (token != null && token.isNotEmpty) {
-        final dio = Dio(BaseOptions(
-          connectTimeout: const Duration(seconds: 4),
-          receiveTimeout: const Duration(seconds: 5),
-          headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
-        ));
+  // ── Search ──
+  Widget _searchBox() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      child: Container(
+        height: 44,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFEDE4E2)),
+          boxShadow: [BoxShadow(color: _maroon.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
+        ),
+        child: TextField(
+          onChanged: (v) => setState(() => _query = v),
+          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: _ink),
+          decoration: const InputDecoration(
+            hintText: 'Search menu...',
+            hintStyle: TextStyle(fontSize: 13, color: _slate, fontWeight: FontWeight.w500),
+            prefixIcon: Icon(Icons.search_rounded, color: _maroon, size: 20),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            contentPadding: EdgeInsets.symmetric(vertical: 12),
+          ),
+        ),
+      ),
+    );
+  }
 
-        final baseUrls = ['http://10.0.2.2:5000/api', 'http://192.168.1.15:5000/api'];
-        final profileEndpoints = ['/auth/me', '/auth/profile', '/admin/profile', '/users/me'];
+  // ── Menu list ──
+  Widget _menuList(BuildContext context) {
+    final onDashboard = _location == widget.dashboardPath || _location.isEmpty;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+      children: [
+        // Dashboard (highlighted)
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => _navigateTo(context, widget.dashboardPath),
+            child: Ink(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              decoration: BoxDecoration(
+                gradient: onDashboard ? const LinearGradient(colors: [_maroon, _deepMaroon]) : null,
+                color: onDashboard ? null : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: onDashboard ? _gold.withValues(alpha: 0.5) : const Color(0xFFF0E9E7)),
+                boxShadow: onDashboard ? [BoxShadow(color: _maroon.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 4))] : null,
+              ),
+              child: Row(children: [
+                _iconTile(Icons.dashboard_rounded, active: onDashboard),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text('Dashboard',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
+                        color: onDashboard ? Colors.white : _ink,
+                      )),
+                ),
+                Icon(Icons.arrow_forward_ios_rounded, size: 13, color: onDashboard ? _goldLight : _slate.withValues(alpha: 0.6)),
+              ]),
+            ),
+          ),
+        ),
+        if (widget.dashboardPath == '/employee') ...[
+          const SizedBox(height: 6),
+          _workspaceTile(context, Icons.fingerprint_rounded, 'My Attendance', '/employee/attendance'),
+          const SizedBox(height: 6),
+          _workspaceTile(context, Icons.beach_access_rounded, 'My Leaves', '/employee/leaves'),
+        ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 16, 6, 8),
+          child: Text(widget.dashboardPath == '/employee' ? 'ASSIGNED MODULES' : 'MANAGEMENT',
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: _slate)),
+        ),
+        for (final g in widget.groups) _group(context, g),
+      ],
+    );
+  }
 
-        for (final baseUrl in baseUrls) {
-          dio.options.baseUrl = baseUrl;
-          bool success = false;
-          for (final ep in profileEndpoints) {
-            try {
-              final response = await dio.get(ep);
-              if (response.statusCode == 200 && response.data != null) {
-                final data = response.data;
-                Map<String, dynamic>? userObj;
-                if (data is Map) {
-                  if (data['user'] is Map) {
-                    userObj = Map<String, dynamic>.from(data['user']);
-                  } else if (data['admin'] is Map) {
-                    userObj = Map<String, dynamic>.from(data['admin']);
-                  } else if (data['data'] is Map && data['data']['user'] is Map) {
-                    userObj = Map<String, dynamic>.from(data['data']['user']);
-                  } else if (data['data'] is Map) {
-                    userObj = Map<String, dynamic>.from(data['data']);
-                  } else {
-                    userObj = Map<String, dynamic>.from(data);
-                  }
-                }
-                if (userObj != null) {
-                  final fName = (userObj['firstName'] ?? userObj['first_name'] ?? '').toString().trim();
-                  final lName = (userObj['lastName'] ?? userObj['last_name'] ?? '').toString().trim();
-                  final combined = '$fName $lName'.trim();
-                  name = (userObj['name'] ?? userObj['fullName'] ?? userObj['full_name'] ?? userObj['username'] ?? (combined.isNotEmpty ? combined : null) ?? '').toString().trim();
-                  email = (userObj['email'] ?? userObj['emailId'] ?? '').toString().trim();
-                  code = (userObj['associateCode'] ?? userObj['adminCode'] ?? userObj['code'] ?? userObj['userCode'] ?? userObj['employeeId'] ?? userObj['loginId'] ?? userObj['_id'] ?? '').toString().trim();
-                  if (name.isNotEmpty) await SessionStorage.saveUserName(name);
-                  if (email.isNotEmpty) await SessionStorage.saveUserEmail(email);
-                  if (code.isNotEmpty) await SessionStorage.saveUserCode(code);
-                  success = true;
-                  break;
-                }
-              }
-            } catch (_) {}
-          }
-          if (success) break;
+  /// Employee self-service item (My Attendance / My Leaves)
+  Widget _workspaceTile(BuildContext context, IconData icon, String title, String path) {
+    final active = _location == path;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _navigateTo(context, path),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            gradient: active ? const LinearGradient(colors: [_maroon, _deepMaroon]) : null,
+            color: active ? null : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: active ? _gold.withValues(alpha: 0.5) : const Color(0xFFF0E9E7)),
+          ),
+          child: Row(children: [
+            _iconTile(icon, active: active),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: active ? Colors.white : _ink)),
+            ),
+            Icon(Icons.arrow_forward_ios_rounded, size: 13, color: active ? _goldLight : _slate.withValues(alpha: 0.6)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _iconTile(IconData icon, {bool active = false}) => Container(
+    width: 36,
+    height: 36,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(11),
+      gradient: active
+          ? LinearGradient(colors: [Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0.08)])
+          : LinearGradient(
+        colors: [_maroon.withValues(alpha: 0.10), _gold.withValues(alpha: 0.10)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+    ),
+    child: Icon(icon, size: 19, color: active ? _goldLight : _maroon),
+  );
+
+  Widget _group(BuildContext context, PremiumDrawerGroup g) {
+    final open = _expandedMenu == g.title;
+    final hasActive = g.items.any((i) => _isActive(i.path));
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: open ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: open ? const Color(0xFFF0E6E3) : Colors.transparent),
+          boxShadow: open ? [BoxShadow(color: _maroon.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4))] : null,
+        ),
+        child: Column(
+          children: [
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _expandedMenu = open ? null : g.title);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  child: Row(children: [
+                    _iconTile(g.icon),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(g.title,
+                          style: TextStyle(
+                            fontWeight: open || hasActive ? FontWeight.w800 : FontWeight.w700,
+                            fontSize: 14,
+                            color: open || hasActive ? _maroon : _ink,
+                          )),
+                    ),
+                    if (hasActive && !open)
+                      Container(
+                        width: 7,
+                        height: 7,
+                        margin: const EdgeInsets.only(right: 8),
+                        decoration: const BoxDecoration(color: _gold, shape: BoxShape.circle),
+                      ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: open ? _maroon : const Color(0xFFF3EEEC),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text('${g.items.length}',
+                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: open ? Colors.white : _slate)),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedRotation(
+                      turns: open ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 250),
+                      child: Icon(Icons.keyboard_arrow_down_rounded, color: open ? _maroon : _slate, size: 22),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: open
+                  ? Padding(
+                padding: const EdgeInsets.fromLTRB(28, 0, 8, 10),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border(left: BorderSide(color: _gold.withValues(alpha: 0.45), width: 1.5)),
+                  ),
+                  child: Column(children: [for (final it in g.items) _subItem(context, it)]),
+                ),
+              )
+                  : const SizedBox(width: double.infinity),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _subItem(BuildContext context, PremiumDrawerItem it, {String? groupTitle}) {
+    final active = _isActive(it.path);
+    return Padding(
+      padding: const EdgeInsets.only(left: 8, top: 2, bottom: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _navigateTo(context, it.path),
+          child: Ink(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            decoration: BoxDecoration(
+              color: active ? const Color(0xFFFBEFEC) : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(children: [
+              Icon(it.icon, size: 17, color: active ? _maroon : _maroon.withValues(alpha: 0.75)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(it.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                          color: active ? _maroon : _ink,
+                        )),
+                    if (groupTitle != null) Text(groupTitle, style: const TextStyle(fontSize: 10.5, color: _slate, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 17, color: active ? _maroon : _slate.withValues(alpha: 0.5)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── Search results ──
+  Widget _searchResults(BuildContext context) {
+    final q = _query.trim().toLowerCase();
+    final results = <Widget>[];
+    for (final g in widget.groups) {
+      for (final it in g.items) {
+        if (it.title.toLowerCase().contains(q) || g.title.toLowerCase().contains(q)) {
+          results.add(_subItem(context, it, groupTitle: g.title));
         }
       }
-    } catch (_) {}
-  }
-
-  if (name.isEmpty) {
-    final fallbackId = await SessionStorage.getUserId();
-    name = (fallbackId != null && fallbackId.trim().isNotEmpty) ? fallbackId.trim() : 'Admin';
-  }
-  if (email.isEmpty) {
-    final fallbackEmail = await SessionStorage.getUserId();
-    if (fallbackEmail != null && fallbackEmail.contains('@')) {
-      email = fallbackEmail.trim();
     }
+    if (results.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.search_off_rounded, size: 40, color: _slate),
+            SizedBox(height: 6),
+            Text('No menu found', style: TextStyle(fontWeight: FontWeight.w700, color: _slate)),
+          ]),
+        ),
+      );
+    }
+    return ListView(padding: const EdgeInsets.fromLTRB(6, 6, 12, 12), children: results);
   }
 
-  return DrawerIdentity(name: name, id: code, email: email);
-}
-
-class AdminDrawer extends StatelessWidget {
-  const AdminDrawer({super.key});
-
-  static const _groups = [
-    PremiumDrawerGroup(
-      icon: Icons.store_outlined,
-      title: 'Masters',
-      items: [
-        PremiumDrawerItem(icon: Icons.domain, title: 'Project Masters', path: '/admin/masters?step=0'),
-        PremiumDrawerItem(icon: Icons.map_outlined, title: 'Sector Master', path: '/admin/masters?step=1'),
-        PremiumDrawerItem(icon: Icons.grid_on, title: 'Block Master', path: '/admin/masters?step=2'),
-        PremiumDrawerItem(icon: Icons.aspect_ratio, title: 'Plot Size Master', path: '/admin/masters?step=3'),
-        PremiumDrawerItem(icon: Icons.grade_outlined, title: 'PLC Master', path: '/admin/masters?step=4'),
-        PremiumDrawerItem(icon: Icons.home_work_outlined, title: 'Plot Master', path: '/admin/masters?step=5'),
-        PremiumDrawerItem(icon: Icons.account_balance, title: 'Add Bank', path: '/admin/masters?step=6'),
-        PremiumDrawerItem(icon: Icons.percent_rounded, title: 'Set Charges', path: '/admin/masters?step=7'),
-      ],
-    ),
-    PremiumDrawerGroup(
-      icon: Icons.admin_panel_settings_outlined,
-      title: 'Permission',
-      items: [
-        PremiumDrawerItem(icon: Icons.person_add_outlined, title: 'Add Users', path: '/admin/permissions?tab=0'),
-        PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'User List', path: '/admin/permissions?tab=1'),
-        PremiumDrawerItem(icon: Icons.security_outlined, title: 'Set Permission', path: '/admin/permissions?tab=2'),
-      ],
-    ),
-    PremiumDrawerGroup(
-      icon: Icons.groups_outlined,
-      title: 'Team',
-      items: [
-        PremiumDrawerItem(icon: Icons.account_tree_outlined, title: 'Tree', path: '/admin/team/tree'),
-        PremiumDrawerItem(icon: Icons.person_outline, title: 'Direct', path: '/admin/team/direct'),
-      ],
-    ),
-    PremiumDrawerGroup(
-      icon: Icons.badge_outlined,
-      title: 'Associate',
-      items: [
-        PremiumDrawerItem(icon: Icons.app_registration, title: 'Level Registration', path: '/admin/associate/level-registration'),
-        PremiumDrawerItem(icon: Icons.recent_actors_outlined, title: 'Level Associate List', path: '/admin/associate/level-associate-list'),
-        PremiumDrawerItem(icon: Icons.person_add_alt_1_outlined, title: 'Direct Registration', path: '/admin/associate/direct-registration'),
-        PremiumDrawerItem(icon: Icons.format_list_numbered, title: 'Direct Associate List', path: '/admin/associate/direct-associate-list'),
-      ],
-    ),
-    PremiumDrawerGroup(
-      icon: Icons.people_outline_rounded,
-      title: 'Customer',
-      items: [
-        PremiumDrawerItem(icon: Icons.person_add_outlined, title: 'Registration', path: '/admin/customer/registration'),
-        PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'List', path: '/admin/customers'),
-      ],
-    ),
-    PremiumDrawerGroup(
-      icon: Icons.work_outline_rounded,
-      title: 'HR Management',
-      items: [
-        PremiumDrawerItem(icon: Icons.payments_outlined, title: 'Employee Salary', path: '/admin/hr/salary'),
-        PremiumDrawerItem(icon: Icons.receipt_long_outlined, title: 'Employee Salary Slip', path: '/admin/hr/salary-slip'),
-        PremiumDrawerItem(icon: Icons.how_to_reg_outlined, title: 'Apply Attendance', path: '/admin/hr/apply-attendance'),
-        PremiumDrawerItem(icon: Icons.event_note_outlined, title: 'Attendance Report', path: '/admin/hr/attendance-report'),
-      ],
-    ),
-    PremiumDrawerGroup(
-      icon: Icons.agriculture_outlined,
-      title: 'Kisan Management',
-      items: [
-        PremiumDrawerItem(icon: Icons.person_add_alt_outlined, title: 'Registration', path: '/admin/kisan/registration'),
-        PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'Kisan List', path: '/admin/kisan/list'),
-        PremiumDrawerItem(icon: Icons.receipt_long_outlined, title: 'Kisan Ledger', path: '/admin/kisan/ledger'),
-      ],
-    ),
-    PremiumDrawerGroup(
-      icon: Icons.trending_up_rounded,
-      title: 'Investor',
-      items: [
-        PremiumDrawerItem(icon: Icons.person_add_alt_1_outlined, title: 'Registration', path: '/admin/investor/registration'),
-        PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'List', path: '/admin/investor/list'),
-        PremiumDrawerItem(icon: Icons.receipt_long_outlined, title: 'Investor Ledger', path: '/admin/investor/ledger'),
-      ],
-    ),
-    PremiumDrawerGroup(
-      icon: Icons.location_city_outlined,
-      title: 'Plot',
-      items: [
-        PremiumDrawerItem(icon: Icons.book_online_outlined, title: 'Booking', path: '/admin/plot/booking'),
-        PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'List', path: '/admin/plot/booking-list'),
-        PremiumDrawerItem(icon: Icons.payments_outlined, title: 'Pay Plot Amount', path: '/admin/plot/pay-amount'),
-        PremiumDrawerItem(icon: Icons.price_check_outlined, title: 'Pay EMI', path: '/admin/plot/pay-emi'),
-        PremiumDrawerItem(icon: Icons.cancel_outlined, title: 'Cancel Plot', path: '/admin/plot/cancel'),
-        PremiumDrawerItem(icon: Icons.event_busy_outlined, title: 'Cancel Plot List', path: '/admin/plot/cancel-list'),
-        PremiumDrawerItem(icon: Icons.front_hand_outlined, title: 'Hold Plot', path: '/admin/plot/hold'),
-        PremiumDrawerItem(icon: Icons.list_alt, title: 'Plot Hold List', path: '/admin/plot/hold-list'),
-        PremiumDrawerItem(icon: Icons.draw_outlined, title: 'Plot Registry', path: '/admin/plot/registry'),
-        PremiumDrawerItem(icon: Icons.description_outlined, title: 'Plot Registry List', path: '/admin/plot/registry-list'),
-        PremiumDrawerItem(icon: Icons.receipt_outlined, title: 'Print Receipt', path: '/admin/plot/print-receipt'),
-        PremiumDrawerItem(icon: Icons.grid_view_outlined, title: 'Plot Status', path: '/admin/plot/status'),
-      ],
-    ),
-    PremiumDrawerGroup(
-      icon: Icons.account_balance_wallet_outlined,
-      title: 'Accounts',
-      items: [
-        PremiumDrawerItem(icon: Icons.rule_folder_outlined, title: 'Approve Payment', path: '/admin/accounts/approve-payment'),
-        PremiumDrawerItem(icon: Icons.payments_outlined, title: 'Pay Payout', path: '/admin/accounts/pay-payout'),
-        PremiumDrawerItem(icon: Icons.account_balance_outlined, title: 'Trial Balance', path: '/admin/accounts/trial-balance'),
-        PremiumDrawerItem(icon: Icons.payment_outlined, title: 'Advance Payment', path: '/admin/accounts/advance-payment'),
-        PremiumDrawerItem(icon: Icons.format_list_bulleted_outlined, title: 'Advance Payment List', path: '/admin/accounts/advance-payment-list'),
-        PremiumDrawerItem(icon: Icons.book_outlined, title: 'Day Book', path: '/admin/accounts/day-book'),
-        PremiumDrawerItem(icon: Icons.receipt_long_outlined, title: 'Expense Entry', path: '/admin/accounts/expense-entry'),
-        PremiumDrawerItem(icon: Icons.add_card_outlined, title: 'Credit Other Income', path: '/admin/accounts/credit-other-income'),
-        PremiumDrawerItem(icon: Icons.balance_outlined, title: 'Balance Sheet', path: '/admin/accounts/balance-sheet'),
-      ],
-    ),
-    PremiumDrawerGroup(
-      icon: Icons.bar_chart_rounded,
-      title: 'Reports',
-      items: [
-        PremiumDrawerItem(icon: Icons.summarize_outlined, title: 'Payout Report', path: '/admin/reports/payout'),
-        PremiumDrawerItem(icon: Icons.handshake_outlined, title: 'Direct Payout Report', path: '/admin/reports/direct-payout'),
-        PremiumDrawerItem(icon: Icons.card_membership_outlined, title: 'Club Income', path: '/admin/reports/club-income'),
-        PremiumDrawerItem(icon: Icons.collections_bookmark_outlined, title: 'Collection Report', path: '/admin/reports/collection'),
-        PremiumDrawerItem(icon: Icons.event_repeat_outlined, title: 'Due Installment Report', path: '/admin/reports/due-installment'),
-        PremiumDrawerItem(icon: Icons.history_toggle_off_outlined, title: 'Cheque Bounce Report', path: '/admin/reports/cheque-bounce'),
-        PremiumDrawerItem(icon: Icons.account_balance_outlined, title: 'Bank Transactions', path: '/admin/reports/bank-transactions'),
-        PremiumDrawerItem(icon: Icons.groups_outlined, title: 'Self & Team Business Report', path: '/admin/reports/self-team-business'),
-        PremiumDrawerItem(icon: Icons.pie_chart_outline, title: 'Plot Count Report', path: '/admin/reports/plot-count'),
-        PremiumDrawerItem(icon: Icons.calendar_month_outlined, title: 'Monthly Payout Report', path: '/admin/reports/monthly-payout'),
-      ],
-    ),
-    PremiumDrawerGroup(
-      icon: Icons.menu_book_outlined,
-      title: 'Ledger',
-      items: [
-        PremiumDrawerItem(icon: Icons.badge_outlined, title: 'Associate Ledger', path: '/admin/ledger/associate'),
-        PremiumDrawerItem(icon: Icons.work_outline, title: 'Employee Ledger', path: '/admin/ledger/employee'),
-        PremiumDrawerItem(icon: Icons.people_outline, title: 'Customer Ledger', path: '/admin/ledger/customer'),
-      ],
-    ),
-    PremiumDrawerGroup(
-      icon: Icons.settings_outlined,
-      title: 'Settings',
-      items: [
-        PremiumDrawerItem(icon: Icons.manage_accounts_outlined, title: 'Account Settings', path: '/settings'),
-      ],
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return const PremiumAppDrawer(
-      roleLabel: 'ADMINISTRATOR',
-      dashboardPath: '/admin',
-      footerLabel: 'Ādi Shakti Admin • v1.0.0',
-      fallbackName: 'Admin',
-      groups: _groups,
-      loadIdentity: _loadAdminIdentity,
+  // ── Footer ──
+  Widget _footer(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Color(0xFFF0E9E7))),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () async {
+                  // Ask first – same popup as the profile sheet
+                  final ok = await showPremiumLogoutDialog(context);
+                  if (!ok || !context.mounted) return;
+                  final router = GoRouter.of(context);
+                  Navigator.of(context).maybePop(); // close the drawer
+                  await SessionStorage.clear();
+                  router.go('/');
+                },
+                borderRadius: BorderRadius.circular(14),
+                child: Ink(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [_maroon, _deepMaroon]),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(color: _maroon.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 4)),
+                    ],
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.logout_rounded, color: _goldLight, size: 19),
+                      SizedBox(width: 8),
+                      Text('Logout', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14.5)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(widget.footerLabel, style: const TextStyle(fontSize: 10, color: _slate, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -984,13 +941,13 @@ class PremiumProfileAction {
 }
 
 Future<void> showPremiumProfileSheet(
-  BuildContext context, {
-  required String roleLabel,
-  required List<PremiumProfileAction> actions,
-  String fallbackName = '',
-  String fallbackId = '',
-  String extraInfo = '',
-}) {
+    BuildContext context, {
+      required String roleLabel,
+      required List<PremiumProfileAction> actions,
+      String fallbackName = '',
+      String fallbackId = '',
+      String extraInfo = '',
+    }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -1051,7 +1008,7 @@ class _PremiumProfileSheetState extends State<_PremiumProfileSheet> {
 
   Future<void> _logout() async {
     final ok = await showPremiumLogoutDialog(context);
-    if (!ok || !mounted) return;
+    if (ok != true || !mounted) return;
     Navigator.pop(context);
     await SessionStorage.clear();
     if (widget.parentContext.mounted) widget.parentContext.go('/');
@@ -1129,20 +1086,16 @@ class _PremiumProfileSheetState extends State<_PremiumProfileSheet> {
       builder: (context, snap) {
         String v(int i) => (snap.data != null && snap.data!.length > i) ? (snap.data![i] ?? '').trim() : '';
         final userId = v(3);
-        final name = v(0).isNotEmpty
-            ? v(0)
+        final saved = v(0);
+        final name = saved.isNotEmpty && !RegExp(r'^[0-9]+$').hasMatch(saved)
+            ? saved
             : widget.fallbackName.trim().isNotEmpty
-                ? widget.fallbackName.trim()
-                : (userId.isNotEmpty ? userId : 'My Account');
+            ? widget.fallbackName.trim()
+            : 'My Account';
         final email = v(1);
         final id = v(2).isNotEmpty ? v(2) : (widget.fallbackId.isNotEmpty ? widget.fallbackId : userId);
         final showEmail = email.isNotEmpty && email != name;
-        final initials = name
-            .split(RegExp(r'[\s@._-]+'))
-            .where((p) => p.isNotEmpty)
-            .take(2)
-            .map((p) => p[0].toUpperCase())
-            .join();
+        final initials = initialsOf(name);
 
         return Container(
           decoration: const BoxDecoration(
@@ -1359,7 +1312,6 @@ class AdminBottomNavBar extends StatelessWidget {
 
   final int currentIndex;
 
-  static int? _slideFrom;
   static const _routes = ['/admin', '/admin/plots', '/admin/associate/level-associate-list', '/admin/customers'];
   static const _labels = ['Dashboard', 'Properties', 'Associates', 'Clients'];
   static const _icons = [Icons.dashboard_outlined, Icons.home_work_outlined, Icons.groups_outlined, Icons.people_outline_rounded];
@@ -1369,6 +1321,10 @@ class AdminBottomNavBar extends StatelessWidget {
   static const _maroon = Color(0xFF6B0F1A);
   static const _gold = Color(0xFFD4AF37);
   static const _goldLight = Color(0xFFFFE08A);
+
+  /// Tab that was active when the user tapped – the next page's bar
+  /// starts its gold pill here and glides to the new tab.
+  static int? _slideFrom;
 
   void _onTap(BuildContext context, int i) {
     HapticFeedback.selectionClick();
@@ -1485,13 +1441,13 @@ class AdminBottomNavBar extends StatelessWidget {
                               curve: Curves.easeOutBack,
                               child: active
                                   ? ShaderMask(
-                                      shaderCallback: (r) => const LinearGradient(
-                                        colors: [_goldLight, _gold],
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                      ).createShader(r),
-                                      child: Icon(_activeIcons[i], color: Colors.white, size: 23),
-                                    )
+                                shaderCallback: (r) => const LinearGradient(
+                                  colors: [_goldLight, _gold],
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                ).createShader(r),
+                                child: Icon(_activeIcons[i], color: Colors.white, size: 23),
+                              )
                                   : Icon(_icons[i], color: Colors.white.withValues(alpha: 0.6), size: 22),
                             ),
                             const SizedBox(height: 3),
@@ -1522,6 +1478,11 @@ class AdminBottomNavBar extends StatelessWidget {
   }
 }
 
+// ════════════════════════════════════════════════════════════════════
+//  PREMIUM PAGE APP BAR – same look as the Dashboard header
+//  (menu button • logo • page title + role pill • bell • avatar ring)
+//  Use on pages opened from the bottom bar: Properties / Associates / Clients.
+// ════════════════════════════════════════════════════════════════════
 class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AdminPremiumAppBar({
     super.key,
@@ -1557,23 +1518,23 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
   }
 
   Widget _square({required Widget child, required VoidCallback onTap}) => Material(
-        color: _pCream,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
+    color: _pCream,
+    borderRadius: BorderRadius.circular(14),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        width: 42,
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Container(
-            width: 42,
-            height: 42,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _pGold.withValues(alpha: 0.25)),
-            ),
-            child: child,
-          ),
+          border: Border.all(color: _pGold.withValues(alpha: 0.25)),
         ),
-      );
+        child: child,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -1591,6 +1552,7 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  // Menu (opens drawer)
                   Builder(
                     builder: (ctx) => _square(
                       onTap: () {
@@ -1608,6 +1570,7 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
                     errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: _pMaroon, size: 30),
                   ),
                   const SizedBox(width: 8),
+                  // Page title + role pill
                   Expanded(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -1618,9 +1581,7 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
                         ShaderMask(
                           blendMode: BlendMode.srcIn,
                           shaderCallback: (r) => const LinearGradient(colors: [_pGoldDark, _pGold]).createShader(r),
-                          child: Text(title,
-                              maxLines: 1,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.1)),
+                          child: Text(title, maxLines: 1, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.1)),
                         ),
                         const SizedBox(width: 7),
                         Container(
@@ -1631,13 +1592,13 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
                             border: Border.all(color: _pGold.withValues(alpha: 0.6), width: 0.8),
                           ),
                           child: Text(portalLabel,
-                              style: const TextStyle(
-                                  fontSize: 9, fontWeight: FontWeight.w900, color: _pGoldLight, letterSpacing: 0.7)),
+                              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: _pGoldLight, letterSpacing: 0.7)),
                         ),
                       ]),
                     ),
                   ),
                   const SizedBox(width: 8),
+                  // Bell with live unread count
                   ValueListenableBuilder<int>(
                     valueListenable: NotificationStore.unreadCount,
                     builder: (context, count, _) => Stack(clipBehavior: Clip.none, children: [
@@ -1665,6 +1626,7 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
                     ]),
                   ),
                   const SizedBox(width: 10),
+                  // Avatar ring
                   GestureDetector(
                     onTap: () {
                       HapticFeedback.selectionClick();
@@ -1683,13 +1645,11 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
                           child: CircleAvatar(
                             radius: 17,
                             backgroundColor: _pDeep,
-                            child: FutureBuilder<String?>(
-                              future: SessionStorage.getUserId(),
+                            child: FutureBuilder<String>(
+                              future: sessionInitials(fallback: portalLabel.toUpperCase().startsWith('EMP') ? 'EM' : 'AD'),
                               builder: (context, snap) {
-                                final id = (snap.data ?? '').trim();
-                                final t = id.isNotEmpty ? id.substring(0, id.length >= 2 ? 2 : 1).toUpperCase() : 'AD';
-                                return Text(t,
-                                    style: const TextStyle(color: _pGoldLight, fontWeight: FontWeight.w900, fontSize: 12));
+                                final t = snap.data ?? '';
+                                return Text(t, style: const TextStyle(color: _pGoldLight, fontWeight: FontWeight.w900, fontSize: 12));
                               },
                             ),
                           ),
@@ -1713,6 +1673,7 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
                 ]),
               ),
             ),
+            // Gold hairline at the bottom
             Positioned(
               left: 0,
               right: 0,
@@ -1735,10 +1696,15 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
   }
 }
 
+// ════════════════════════════════════════════════════════════════════
+//  LOGOUT CONFIRMATION (same popup for Drawer + Profile sheet,
+//  Admin / Associate / Customer)
+// ════════════════════════════════════════════════════════════════════
 const _lgRed = Color(0xFFDC2626);
 const _lgInk = Color(0xFF1E293B);
 const _lgSlate = Color(0xFF64748B);
 
+/// Shows "Logout? Are you sure…" and returns true only when the user taps Logout.
 Future<bool> showPremiumLogoutDialog(BuildContext context) async {
   HapticFeedback.mediumImpact();
   final ok = await showDialog<bool>(

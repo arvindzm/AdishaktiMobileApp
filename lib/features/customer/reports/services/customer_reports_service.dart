@@ -1,33 +1,24 @@
-import 'dart:async';
-import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint;
+
+import '../../../../admin_plot_models/booking_model.dart';
+import '../../../../admin_plot_services/booking_service.dart';
 import '../../../../core/storage/session_storage.dart';
+import '../../../associate/common/associate_api.dart';
 import '../models/customer_reports_model.dart';
 
+/// ============================================================
+///  CUSTOMER PANEL – API LINKS (sirf yahan path badlo)
+/// ============================================================
+class CustomerEndpoints {
+  static const myBookings = '/customers/my-bookings'; // GET – customer ki apni bookings
+}
+
 class CustomerReportsService {
-  static String get baseUrl => kIsWeb ? 'http://192.168.1.15:5000/api' : 'http://192.168.1.15:5000/api';
+  /// Last call me demo data dikhaya gaya tha?
+  static bool lastBookingsWereDemo = false;
 
-  static final Dio _dio = Dio(
-    BaseOptions(
-      baseUrl: baseUrl,
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 15),
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-    ),
-  );
-
-  static Future<Options> _getAuthOptions() async {
-    final token = await SessionStorage.getToken();
-    if (token == null || token.trim().isEmpty) {
-      throw Exception('Unauthorized [401]: JWT session token missing.');
-    }
-    return Options(headers: {'Authorization': 'Bearer $token'});
-  }
-
-  /// Fetches Booking Details report records from API with filter criteria.
+  /// Customer ki bookings.
+  /// 1) Customer wali API  2) /bookings me se sirf meri bookings  3) Demo data
   static Future<List<CustomerBookingDetailRecord>> fetchBookingDetails({
     String? site,
     String? sector,
@@ -39,49 +30,72 @@ class CustomerReportsService {
     DateTime? fromDate,
     DateTime? toDate,
   }) async {
+    final me = ((await SessionStorage.getUserId()) ?? '').trim().toUpperCase();
+    List<CustomerBookingDetailRecord>? list;
+    lastBookingsWereDemo = false;
+
+    // 1) Customer API
     try {
-      final options = await _getAuthOptions();
-      final userId = await SessionStorage.getUserId() ?? '';
+      final rows = AssociateApi.listOf(await AssociateApi.get(CustomerEndpoints.myBookings));
+      list = [for (var i = 0; i < rows.length; i++) _fromRecord(BookingApiRecord.fromApi(rows[i]), i + 1)];
+    } catch (e) {
+      debugPrint('[CUSTOMER] my-bookings API not ready: $e');
+    }
 
-      final candidateEndpoints = [
-        '/customer/bookings?customerId=$userId',
-        '/reports/customer-bookings?customerId=$userId',
-        '/plot-bookings?customerId=$userId',
-      ];
-
-      for (final endpoint in candidateEndpoints) {
-        try {
-          final response = await _dio.get(endpoint, options: options);
-          if (response.statusCode == 200 && response.data is Map) {
-            final dataList = response.data['data'] ?? response.data['bookings'];
-            if (dataList is List && dataList.isNotEmpty) {
-              // Parse response if API data exists
-            }
-          }
-        } on DioException catch (e) {
-          if (e.response?.statusCode == 404) continue;
-        } catch (_) {}
+    // 2) /bookings me se sirf is customer ki
+    if (list == null) {
+      try {
+        final all = await BookingService.getBookings();
+        final mine = all.where((b) => b.customerId.trim().toUpperCase() == me).toList();
+        list = [for (var i = 0; i < mine.length; i++) _fromRecord(mine[i], i + 1)];
+      } catch (e) {
+        debugPrint('[CUSTOMER] /bookings fallback failed: $e');
       }
-    } catch (_) {}
+    }
 
-    // Clean mock dataset filter response
-    await Future.delayed(const Duration(milliseconds: 300));
-    final list = CustomerBookingDetailRecord.sampleBookings;
+    // 3) Demo
+    if (list == null) {
+      lastBookingsWereDemo = true;
+      list = CustomerBookingDetailRecord.sampleBookings;
+    }
 
+    bool has(String? f) => f != null && f.trim().isNotEmpty && !f.startsWith('All ');
+    bool like(String v, String? f) => !has(f) || v.toLowerCase().contains(f!.trim().toLowerCase());
     return list.where((b) {
-      final matchesSite = site == null || site == 'All Sites' || b.siteName.toLowerCase().contains(site.toLowerCase());
-      final matchesSector = sector == null || sector == 'All Sectors' || b.sector.toLowerCase().contains(sector.toLowerCase());
-      final matchesBlock = block == null || block == 'All Blocks' || b.block.toLowerCase().contains(block.toLowerCase());
-      final matchesPlot = plotNo == null || plotNo.trim().isEmpty || b.plotInfo.toLowerCase().contains(plotNo.trim().toLowerCase());
-      final matchesAssoc = associateId == null || associateId.trim().isEmpty || b.associateId.toLowerCase().contains(associateId.trim().toLowerCase());
-      final matchesCust = customerId == null || customerId.trim().isEmpty || b.customerId.toLowerCase().contains(customerId.trim().toLowerCase());
-      final matchesBookingNo = bookingNo == null || bookingNo.trim().isEmpty || b.bookingNo.toLowerCase().contains(bookingNo.trim().toLowerCase());
-
-      return matchesSite && matchesSector && matchesBlock && matchesPlot && matchesAssoc && matchesCust && matchesBookingNo;
+      return like(b.siteName, site) &&
+          like(b.sector, sector) &&
+          like(b.block, block) &&
+          like(b.plotInfo, plotNo) &&
+          like(b.associateId, associateId) &&
+          like(b.customerId, customerId) &&
+          like(b.bookingNo, bookingNo);
     }).toList();
   }
 
-  /// Fetches Plot Availability inventory matrix records.
+  static CustomerBookingDetailRecord _fromRecord(BookingApiRecord b, int sr) {
+    final emi = b.emiMonths > 0 ? '${b.emiMonths} x ${AssociateApi.rupees(b.emiAmount)}' : '-';
+    return CustomerBookingDetailRecord(
+      srNo: sr,
+      customerName: b.customerName,
+      customerId: b.customerId,
+      associateName: b.associateName,
+      associateId: b.associateId,
+      plotInfo: [b.plotNumber, b.plotSize].where((x) => x.isNotEmpty).join(' • '),
+      siteName: b.siteName,
+      sector: b.sectorName,
+      block: b.blockName,
+      bookingNo: b.bookingNumber,
+      bookingAmount: AssociateApi.rupees(b.totalAmount),
+      paidAmount: AssociateApi.rupees(b.paidAmount),
+      plan: b.paymentPlan.isEmpty ? '-' : b.paymentPlan,
+      totalEmi: emi,
+      dueAmount: AssociateApi.rupees(b.balanceAmount),
+      status: b.status,
+      bookingDate: b.bookingDate,
+    );
+  }
+
+  /// Plot availability – GET /plots/inventory. API na chale to demo data.
   static Future<List<CustomerPlotRecord>> fetchPlotAvailability({
     String? site,
     String? sector,
@@ -89,41 +103,42 @@ class CustomerReportsService {
     String? plotNo,
     String? status,
   }) async {
+    List<CustomerPlotRecord> list;
     try {
-      final options = await _getAuthOptions();
+      final plots = await BookingService.fetchAllPlots();
+      list = plots.map((pl) {
+        return CustomerPlotRecord(
+          plotNo: pl.plotNumber,
+          siteName: pl.siteName,
+          sector: pl.sectorName,
+          block: pl.blockName,
+          areaSqFt: pl.area > 0 ? '${pl.area.toStringAsFixed(pl.area % 1 == 0 ? 0 : 1)} Sq.Ft.' : pl.sizeLabel,
+          ratePerSqFt: AssociateApi.rupees(pl.rate),
+          totalAmount: AssociateApi.rupees(pl.totalCost),
+          facing: AssociateApi.pick(pl.raw, ['facing', 'direction'], '-'),
+          status: _status(pl.status),
+        );
+      }).toList();
+    } catch (e) {
+      debugPrint('[CUSTOMER] plot inventory failed, showing demo: $e');
+      list = CustomerPlotRecord.samplePlots;
+    }
 
-      final candidateEndpoints = [
-        '/plots/availability',
-        '/plots/inventory',
-        '/site-plots',
-      ];
-
-      for (final endpoint in candidateEndpoints) {
-        try {
-          final response = await _dio.get(endpoint, options: options);
-          if (response.statusCode == 200 && response.data is Map) {
-            final dataList = response.data['data'] ?? response.data['plots'];
-            if (dataList is List && dataList.isNotEmpty) {
-              // Parse response if API data exists
-            }
-          }
-        } on DioException catch (e) {
-          if (e.response?.statusCode == 404) continue;
-        } catch (_) {}
-      }
-    } catch (_) {}
-
-    await Future.delayed(const Duration(milliseconds: 300));
-    final list = CustomerPlotRecord.samplePlots;
-
+    bool has(String? f) => f != null && f.trim().isNotEmpty && !f.startsWith('All');
+    bool like(String v, String? f) => !has(f) || v.toLowerCase().contains(f!.trim().toLowerCase());
     return list.where((p) {
-      final matchesSite = site == null || site == 'All Sites' || p.siteName.toLowerCase().contains(site.toLowerCase());
-      final matchesSector = sector == null || sector == 'All Sectors' || p.sector.toLowerCase().contains(sector.toLowerCase());
-      final matchesBlock = block == null || block == 'All Blocks' || p.block.toLowerCase().contains(block.toLowerCase());
-      final matchesPlot = plotNo == null || plotNo.trim().isEmpty || p.plotNo.toLowerCase().contains(plotNo.trim().toLowerCase());
-      final matchesStatus = status == null || status == 'All Statuses' || status == 'All' || p.status.toLowerCase() == status.toLowerCase();
-
-      return matchesSite && matchesSector && matchesBlock && matchesPlot && matchesStatus;
+      final matchesStatus = !has(status) || p.status.toLowerCase() == status!.toLowerCase();
+      return like(p.siteName, site) && like(p.sector, sector) && like(p.block, block) && like(p.plotNo, plotNo) && matchesStatus;
     }).toList();
+  }
+
+  /// Backend status -> screen ka naam (Available / On Hold / Booked / Allotted)
+  static String _status(String s) {
+    final v = s.toLowerCase();
+    if (v.contains('avail') || v.isEmpty) return 'Available';
+    if (v.contains('hold')) return 'On Hold';
+    if (v.contains('regist') || v.contains('allot')) return 'Allotted';
+    if (v.contains('book') || v.contains('sold')) return 'Booked';
+    return s;
   }
 }

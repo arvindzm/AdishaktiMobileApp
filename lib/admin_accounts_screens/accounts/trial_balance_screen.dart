@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../admin_accounts_models/accounts_model.dart';
 import '../../admin_accounts_services/accounts_service.dart';
-import '../../core/constants/app_assets.dart';
-import '../../core/theme/app_theme.dart';
-import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../admin_plot_screens/plot/booking_screen.dart' show BkUi;
+import 'approve_payment_screen.dart' show AcUi;
 
+/// Associate Payout List – GET /monthly-payouts/admin?status=Approved,Paid&fromDate=&toDate=
+/// (route /admin/accounts/trial-balance, same as the website)
 class TrialBalanceScreen extends StatefulWidget {
   const TrialBalanceScreen({super.key});
 
@@ -14,212 +15,99 @@ class TrialBalanceScreen extends StatefulWidget {
 }
 
 class _TrialBalanceScreenState extends State<TrialBalanceScreen> {
-  final int _currentNavIndex = 0;
-
-  DateTime? _fromDate;
-  DateTime? _toDate;
-
-  bool _isLoading = false;
-  List<TrialBalanceItem> _items = [];
+  DateTime? _from;
+  DateTime? _to;
+  final _search = TextEditingController();
+  List<AcRow> _all = [];
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadTrialBalance();
+    _load();
   }
 
-  Future<void> _loadTrialBalance() async {
-    if (_fromDate != null && _toDate != null && _toDate!.isBefore(_fromDate!)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('To Date cannot be earlier than From Date.'), backgroundColor: Colors.red, behavior: SnackBarBehavior.floating),
-      );
-      return;
-    }
-
-    setState(() => _isLoading = true);
-    final list = await AccountsService.fetchTrialBalance(fromDate: _fromDate, toDate: _toDate);
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _items = list;
-    });
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
-  Future<void> _pickDate(bool isFrom) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(primary: AppColors.maroon),
-          ),
-          child: child!,
-        );
-      },
-    );
-
-    if (picked != null) {
-      setState(() {
-        if (isFrom) {
-          _fromDate = picked;
-        } else {
-          _toDate = picked;
-        }
-      });
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final l = await AccountsService.approvedPayouts(from: _from, to: _to);
+      if (mounted) setState(() => _all = l);
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      drawer: const AdminDrawer(),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        titleSpacing: 0,
-        leading: Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.menu_rounded, color: AppColors.text, size: 28), onPressed: () => Scaffold.of(ctx).openDrawer())),
-        title: Row(
-          children: [
-            Image.asset(AppAssets.logo, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: AppColors.maroon, size: 28)),
-            const SizedBox(width: 8),
-            const Flexible(
-              child: Text('Financial Ledger Statement', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text), overflow: TextOverflow.ellipsis),
-            ),
+    final list = _all.where((r) => AcUi.has(r, _search.text, ['associateCode', 'associateName', 'payoutNo', 'transactionRef', 'name'])).toList();
+    final gross = AccountsService.sum(list, ['grossCommission', 'grossComm', 'grossAmount']);
+    final ded = list.fold<double>(0, (a, r) => a + r.n(['tds', 'tdsAmount']) + r.n(['adminCharge', 'adminChargeAmount']));
+    final net = AccountsService.sum(list, ['netPayout', 'paidAmount', 'payableAmount']);
+    return AcUi.page(
+      context,
+      title: 'Associate Payout List',
+      icon: Icons.fact_check_rounded,
+      onRefresh: _load,
+      children: [
+        BkUi.hero(Icons.fact_check_rounded, 'Associate Payout List', 'Approved & paid monthly payouts'),
+        AcUi.filterCard('Select Date Range', Icons.filter_alt_rounded, [
+          BkUi.two(AcUi.date(context, 'From Date', _from, (d) => setState(() => _from = d)),
+              AcUi.date(context, 'To Date', _to, (d) => setState(() => _to = d))),
+          const SizedBox(height: 14),
+          BkUi.primaryButton('Filter Payouts', Icons.search_rounded, _loading, _loading ? null : _load),
+        ]),
+        AcUi.goldHeader('Approved Associate Payouts', Icons.receipt_long_rounded, badge: 'Total Records: ${list.length}'),
+        AcUi.search(_search, 'Search associate, payout no…', () => setState(() {})),
+        if (_loading)
+          AcUi.loading()
+        else if (list.isEmpty)
+          BkUi.empty(Icons.inbox_outlined, 'No payout found')
+        else ...[
+            for (var i = 0; i < list.length; i++) _card(i + 1, list[i]),
+            AcUi.totals([
+              ('Gross Comm.', BkUi.rs(gross), Colors.white),
+              ('TDS + Admin', '-${BkUi.rs(ded)}', const Color(0xFFFCA5A5)),
+              ('Net Payout', BkUi.rs(net), BkUi.goldLight),
+            ]),
           ],
-        ),
-        actions: [IconButton(icon: const Icon(Icons.notifications_none_rounded, color: AppColors.text, size: 26), onPressed: () => context.go('/notifications')), const SizedBox(width: 8)],
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            const Text('Trial Balance Statement', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text)),
-            const SizedBox(height: 4),
-            const Text('Select date range to inspect debit, credit, and running company ledger balance', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const SizedBox(height: 16),
-
-            // Date Range Card
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-              child: Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: const BoxDecoration(color: AppColors.maroon, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                    child: const Row(children: [Icon(Icons.calendar_today_outlined, color: Colors.white, size: 20), SizedBox(width: 8), Text('Select Date Range', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold))]),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
-                                onTap: () => _pickDate(true),
-                                child: InputDecorator(
-                                  decoration: const InputDecoration(labelText: 'From Date', prefixIcon: Icon(Icons.calendar_today_outlined, color: AppColors.maroon)),
-                                  child: Text(_fromDate != null ? '${_fromDate!.day}/${_fromDate!.month}/${_fromDate!.year}' : 'Select Date', style: TextStyle(color: _fromDate != null ? AppColors.text : AppColors.muted)),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () => _pickDate(false),
-                                child: InputDecorator(
-                                  decoration: const InputDecoration(labelText: 'To Date', prefixIcon: Icon(Icons.calendar_month_outlined, color: AppColors.maroon)),
-                                  child: Text(_toDate != null ? '${_toDate!.day}/${_toDate!.month}/${_toDate!.year}' : 'Select Date', style: TextStyle(color: _toDate != null ? AppColors.text : AppColors.muted)),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.maroon, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                          onPressed: _loadTrialBalance,
-                          icon: const Icon(Icons.analytics_outlined, size: 18),
-                          label: const Text('Generate Ledger', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Transactions Card
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-              child: Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: const BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                    child: const Row(children: [Icon(Icons.list_alt, color: Colors.white, size: 20), SizedBox(width: 8), Text('Transaction History', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold))]),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: _isLoading
-                        ? const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()))
-                        : _items.isEmpty
-                            ? Container(
-                                padding: const EdgeInsets.all(28),
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(16)),
-                                child: const Column(
-                                  children: [
-                                    Icon(Icons.account_balance_wallet_outlined, size: 48, color: AppColors.muted),
-                                    SizedBox(height: 8),
-                                    Text('No transactions found for the selected period.', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.bold)),
-                                  ],
-                                ),
-                              )
-                            : SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: DataTable(
-                                  headingRowColor: WidgetStateProperty.all(const Color(0xFFFFF9EE)),
-                                  columnSpacing: 18,
-                                  columns: const [
-                                    DataColumn(label: Text('Sr No.', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                    DataColumn(label: Text('Date', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                    DataColumn(label: Text('Narration / Details', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                    DataColumn(label: Text('Credit (₹)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green))),
-                                    DataColumn(label: Text('Debit (₹)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red))),
-                                    DataColumn(label: Text('Balance (₹)', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                  ],
-                                  rows: _items.map((item) => DataRow(cells: [
-                                    DataCell(Text(item.srNo)),
-                                    DataCell(Text(item.date)),
-                                    DataCell(Text(item.narration, style: const TextStyle(fontWeight: FontWeight.bold))),
-                                    DataCell(Text(item.creditAmount > 0 ? '₹ ${item.creditAmount.toStringAsFixed(0)}' : '-', style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold))),
-                                    DataCell(Text(item.debitAmount > 0 ? '₹ ${item.debitAmount.toStringAsFixed(0)}' : '-', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold))),
-                                    DataCell(Text('₹ ${item.balance.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                  ])).toList(),
-                                ),
-                              ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _buildCustomBottomNavBar(context),
+      ],
     );
   }
 
-  Widget _buildCustomBottomNavBar(BuildContext context) {
-    return AdminBottomNavBar(currentIndex: _currentNavIndex);
+  Widget _card(int no, AcRow r) {
+    final code = r.s(['associateCode', 'associateId', 'loginId']);
+    final name = r.s(['associateName', 'name']);
+    final bank = [
+      r.s(['bankName', 'debitBank'])
+    ].where((x) => x.isNotEmpty).join();
+    return AcUi.record(
+      no: no,
+      title: name.isEmpty ? code : '$name ($code)',
+      subtitle: [
+        r.s(['payoutNo', 'payoutId', 'transactionRef']),
+        'Month: ${r.s(['month', 'payoutMonth'])}',
+        r.s(['paymentMode'])
+      ].where((x) => x.isNotEmpty && x != 'Month: ').join(' • '),
+      status: r.status,
+      amount: BkUi.rs(r.n(['netPayout', 'paidAmount', 'payableAmount'])),
+      rows: [
+        [
+          AcUi.cell('Payout Date', r.d(['payoutDate', 'transactionDate', 'paidAt', 'updatedAt'])),
+          AcUi.cell('Gross Comm.', BkUi.rs(r.n(['grossCommission', 'grossComm', 'grossAmount'])))
+        ],
+        [
+          AcUi.cell('TDS + Admin', '-${BkUi.rs(r.n(['tds', 'tdsAmount']) + r.n(['adminCharge', 'adminChargeAmount']))}', color: BkUi.red),
+          AcUi.cell('Bank', bank),
+        ],
+      ],
+    );
   }
 }

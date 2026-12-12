@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../models/associate_team_member_model.dart';
+import '../services/associate_team_service.dart';
 import '../widgets/team_data_table.dart';
 import '../widgets/team_search_filter_bar.dart';
 
@@ -32,17 +33,15 @@ class _AssociateDirectListScreenState extends State<AssociateDirectListScreen> {
     super.dispose();
   }
 
-  void _loadData() {
+  Future<void> _loadData() async {
+    setState(() => _isLoading = true);
+    final list = await AssociateTeamService.fetchDirect(force: true);
+    if (!mounted) return;
     setState(() {
-      _isLoading = true;
-      _allMembers = List.from(AssociateTeamMemberModel.sampleDirectList);
+      _allMembers = List.from(list);
+      _isLoading = false;
     });
-
     _applyFilters();
-
-    Future.delayed(const Duration(milliseconds: 300), () {
-      if (mounted) setState(() => _isLoading = false);
-    });
   }
 
   void _applyFilters() {

@@ -1,95 +1,214 @@
-import 'dart:async';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+
+import '../admin_accounts_services/accounts_service.dart';
+import '../admin_masters_services/masters_service.dart';
+import '../admin_plot_services/booking_service.dart';
 import '../admin_reports_models/reports_model.dart';
+import '../core/storage/session_storage.dart';
 
-/// Service handling data queries and operations for all 10 Report screens.
+/// Result of running a report
+/// KPI sent by the backend: { label, value, format: number | currency | text }
+class ServerKpi {
+  final String label;
+  final dynamic value;
+  final String format;
+  const ServerKpi(this.label, this.value, this.format);
+
+  String get text {
+    final n = value is num ? (value as num).toDouble() : double.tryParse('$value');
+    if (format == 'currency' && n != null) return rShort(n);
+    if (format == 'number' && n != null) return n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toStringAsFixed(2);
+    if (format == 'percent' && n != null) return '${n.toStringAsFixed(n == n.roundToDouble() ? 0 : 1)}%';
+    return '${value ?? ''}';
+  }
+}
+
+class ReportResult {
+  final List<ReportRow> rows;
+  final String endpoint; // which backend route answered ('' when demo)
+  final bool demo; // backend route not ready -> demo rows
+  final List<ServerKpi> kpis; // from the backend (shown instead of local KPIs)
+  final List<Map<String, dynamic>> breakdown; // e.g. associateBreakdown
+  const ReportResult(this.rows, this.endpoint, this.demo, {this.kpis = const [], this.breakdown = const []});
+}
+
+class ReportNoAccess implements Exception {
+  final String message;
+  ReportNoAccess(this.message);
+  @override
+  String toString() => message;
+}
+
+class _RouteMissing implements Exception {}
+
+/// Admin → Reports (backend). Each report tries its sources in order
+/// (see ReportRegistry). Query params = filter values (empty ones dropped).
 class ReportsService {
-  // Payout Report Data
-  static Future<List<PayoutReportItem>> fetchPayoutReport({String? payoutNo, DateTime? fromDate, DateTime? toDate}) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return [
-      PayoutReportItem(srNo: '1', loginId: 'AS-10201', firstName: 'Albert', payoutNo: 'PO-2025-01', closingDate: '31/01/2025', directIncome: 45000.0, differenceIncome: 12000.0, grossAmount: 57000.0, tdsAmount: 2850.0),
-      PayoutReportItem(srNo: '2', loginId: 'AS-10202', firstName: 'Dicky', payoutNo: 'PO-2025-01', closingDate: '31/01/2025', directIncome: 30000.0, differenceIncome: 8000.0, grossAmount: 38000.0, tdsAmount: 1900.0),
-    ];
+  static List<String> get _bases =>
+      kIsWeb ? ['http://${BookingService.serverIp}:5000/api'] : ['http://${BookingService.serverIp}:5000/api', 'http://10.0.2.2:5000/api'];
+  static String? _base;
+
+  static final Dio _dio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 5),
+    receiveTimeout: const Duration(seconds: 40),
+  ));
+
+  static Future<dynamic> _get(String path, Map<String, dynamic> query) async {
+    final token = (await SessionStorage.getToken()) ?? '';
+    final opts = Options(headers: {
+      'Accept': 'application/json',
+      if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+    });
+    final q = Map<String, dynamic>.from(query)..removeWhere((k, v) => v == null || '$v'.trim().isEmpty);
+    for (final base in [if (_base != null) _base!, ..._bases.where((b) => b != _base)]) {
+      try {
+        final res = await _dio.get('$base$path', queryParameters: q, options: opts);
+        _base = base;
+        debugPrint('[REPORTS] GET $path $q -> ${res.statusCode}');
+        final d = res.data;
+        if (d is Map && d['success'] == false) throw Exception((d['message'] ?? 'Request failed').toString());
+        if (d is String) throw _RouteMissing(); // HTML page, not an API
+        return d;
+      } on DioException catch (e) {
+        if (e.response == null) continue;
+        _base = base;
+        final code = e.response?.statusCode ?? 0;
+        final body = e.response?.data;
+        debugPrint('[REPORTS] GET $path -> $code');
+        if (code == 404) throw _RouteMissing();
+        final m = body is Map ? (body['message'] ?? body['error'] ?? '').toString() : '';
+        if (code == 401) throw Exception('Session expired. Please login again.');
+        if (code == 403) throw ReportNoAccess(m.isNotEmpty ? m : 'You do not have permission to view this report.');
+        throw Exception(m.isNotEmpty ? m : 'Request failed ($code).');
+      }
+    }
+    throw Exception('Server not reachable (${BookingService.serverIp}:5000). Check backend is running.');
   }
 
-  // Direct Payout Report Data
-  static Future<List<DirectPayoutReportItem>> fetchDirectPayoutReport({String? payoutNo, DateTime? fromDate, DateTime? toDate}) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return [
-      DirectPayoutReportItem(srNo: '1', associateCode: 'AS-10201', associateName: 'Albert Yoga', payoutNo: 'PO-2025-01', closingDate: '31/01/2025', selfBiz: 1500000.0, teamBiz: 3500000.0, directIncome: 45000.0, differenceIncome: 12000.0, grossAmount: 57000.0, tdsAmount: 2850.0),
-      DirectPayoutReportItem(srNo: '2', associateCode: 'AS-10202', associateName: 'Dicky Carlo', payoutNo: 'PO-2025-01', closingDate: '31/01/2025', selfBiz: 1000000.0, teamBiz: 2000000.0, directIncome: 30000.0, differenceIncome: 8000.0, grossAmount: 38000.0, tdsAmount: 1900.0),
-    ];
+  static List _list(dynamic res, List<String> keys) {
+    if (res is List) return res;
+    if (res is Map) {
+      for (final k in [
+        ...keys,
+        'data',
+        'rows',
+        'items',
+        'results',
+        'records',
+        'list',
+        'report',
+        'payouts',
+        'payments',
+        'bookings',
+        'plots',
+        'transactions'
+      ]) {
+        final v = res[k];
+        if (v is List) return v;
+        if (v is Map) {
+          final inner = _list(v, keys);
+          if (inner.isNotEmpty) return inner;
+        }
+      }
+    }
+    return const [];
   }
 
-  // Club Income Data
-  static Future<List<ClubIncomeItem>> fetchClubIncome() async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return [
-      ClubIncomeItem(srNo: '1', associateCode: 'AS-10201', associateName: 'Albert Yoga', clubName: 'Gold Star Club', target: 5000000.0, highestTeamBiz: 3500000.0, bestBusiness: 5000000.0, rewardStatus: 'Achieved'),
-      ClubIncomeItem(srNo: '2', associateCode: 'AS-10202', associateName: 'Dicky Carlo', clubName: 'Silver Club', target: 3000000.0, highestTeamBiz: 2000000.0, bestBusiness: 3000000.0, rewardStatus: 'In Progress'),
-    ];
+  /// Query params sent to backend
+  static Map<String, dynamic> _query(ReportDefinition def, Map<String, String> f) {
+    final q = <String, dynamic>{};
+    for (final x in def.filters) {
+      final v = (f[x.key] ?? '').trim();
+      if (v.isEmpty) continue;
+      q[x.apiKey ?? x.key] = v;
+    }
+    return q;
   }
 
-  // Collection Report Data
-  static Future<List<CollectionReportItem>> fetchCollectionReport({DateTime? fromDate, DateTime? toDate, String? site, String? plotNo}) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return [
-      CollectionReportItem(srNo: '1', plotHolder: 'Rajesh Kumar (CUST-1001)', associate: 'Albert Yoga (AS-10201)', propertyInfo: 'Green Valley Enclave - Plot #102', receiptNo: 'RCP-2025-101', paymentDate: '15/01/2025', mode: 'RTGS/NEFT', transactionDetails: 'Ref: RTGS98112233', amount: 500000.0),
-      CollectionReportItem(srNo: '2', plotHolder: 'Sunita Sharma (CUST-1002)', associate: 'Adi Shakti Head Office', propertyInfo: 'Sunrise City - Plot #204', receiptNo: 'RCP-2025-102', paymentDate: '20/01/2025', mode: 'Cheque', transactionDetails: 'HDFC Chq #501920', amount: 600000.0),
-    ];
+  /// Local filtering so results are right even if backend ignores a param
+  static List<ReportRow> applyLocal(ReportDefinition def, List<ReportRow> rows, Map<String, String> f) {
+    DateTime? d(String? s) => s == null || s.isEmpty ? null : DateTime.tryParse(s);
+    return rows.where((r) {
+      for (final x in def.filters) {
+        final v = (f[x.key] ?? '').trim().toLowerCase();
+        if (v.isEmpty) continue;
+        if (x.role == 'from' || x.role == 'to') {
+          final rd = r.date(def.dateKeys);
+          final fd = d(f[x.key]);
+          if (rd == null || fd == null) continue;
+          final day = DateTime(rd.year, rd.month, rd.day);
+          if (x.role == 'from' && day.isBefore(fd)) return false;
+          if (x.role == 'to' && day.isAfter(fd)) return false;
+          continue;
+        }
+        if (x.match.isEmpty) continue;
+        final rv = x.match.map((k) => r.s([k]).toLowerCase()).where((s) => s.isNotEmpty).toList();
+        if (rv.isEmpty) continue; // field not in this API -> can't filter locally
+        if (x.exact ? !rv.contains(v) : !rv.any((s) => s.contains(v))) return false;
+      }
+      return true;
+    }).toList();
   }
 
-  // Due Installment Report Data
-  static Future<List<DueInstallmentItem>> fetchDueInstallments({String? site, String? plotNo}) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return [
-      DueInstallmentItem(srNo: '1', customerInfo: 'Rajesh Kumar (CUST-1001)', associateInfo: 'Albert Yoga (AS-10201)', plotInfo: 'Green Valley - Plot #102', bookingNo: 'BK-1001', totalBooking: 1500000.0, paidAmount: 1000000.0, dueAmount: 500000.0, dueDate: '15/02/2025'),
-      DueInstallmentItem(srNo: '2', customerInfo: 'Anil Sharma (AJIC54343)', associateInfo: 'Dicky Carlo (AS-10202)', plotInfo: 'Residency - Plot #305', bookingNo: 'BK-1003', totalBooking: 2000000.0, paidAmount: 1500000.0, dueAmount: 500000.0, dueDate: '28/02/2025'),
-    ];
+  static Future<ReportResult> run(ReportDefinition def, Map<String, String> filters) async {
+    final q = _query(def, filters);
+    for (final src in def.sources) {
+      try {
+        final res = await _get(src.endpoint, {...src.fixedQuery, ...q});
+        var list = _list(res, [...src.listKeys, 'rows']).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        if (src.transform != null) list = src.transform!(list, filters);
+        final rows = applyLocal(def, list.map(ReportRow.new).toList(), filters);
+        final kpis = <ServerKpi>[];
+        final breakdown = <Map<String, dynamic>>[];
+        if (res is Map) {
+          final k = res['kpis'];
+          if (k is List) {
+            for (final e in k.whereType<Map>()) {
+              kpis.add(ServerKpi('${e['label'] ?? ''}', e['value'], '${e['format'] ?? 'text'}'));
+            }
+          }
+          final b = res['associateBreakdown'] ?? res['breakdown'];
+          if (b is List) breakdown.addAll(b.whereType<Map>().map((e) => Map<String, dynamic>.from(e)));
+        }
+        return ReportResult(rows, src.endpoint, false, kpis: kpis, breakdown: breakdown);
+      } on _RouteMissing {
+        continue; // try next source
+      }
+    }
+    // no backend route yet -> typed demo rows
+    final rows = applyLocal(def, def.demo().map(ReportRow.new).toList(), filters);
+    return ReportResult(rows, '', true);
   }
 
-  // Cheque Bounce Report Data
-  static Future<List<ChequeBounceItem>> fetchChequeBounceReport({String? site, String? plotNo}) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return [
-      ChequeBounceItem(srNo: '1', plotHolder: 'Sunita Sharma (CUST-1002)', associate: 'Dicky Carlo (AS-10202)', propertyDetails: 'Sunrise City - Plot #204', receiptNo: 'RCP-2025-089', chequeDate: '10/01/2025', bankDetails: 'HDFC Bank - Chq #409182', amount: 150000.0, status: 'Bounced'),
-    ];
-  }
+  // ── dropdown options ──
+  static final Map<ROptions, List<String>> _cache = {};
 
-  // Bank Transactions Data
-  static Future<List<BankTransactionItem>> fetchBankTransactions({String? bankName, DateTime? fromDate, DateTime? toDate}) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return [
-      BankTransactionItem(srNo: '1', date: '15/01/2025', refTransNo: 'RTGS98112233', particular: 'Customer Plot Booking Advance', mode: 'RTGS/NEFT', bankName: 'State Bank of India', creditAmount: 500000.0, debitAmount: 0.0, balance: 2500000.0),
-      BankTransactionItem(srNo: '2', date: '20/01/2025', refTransNo: 'CHQ-501920', particular: 'Kisan Land Acquisition Advance', mode: 'Cheque', bankName: 'HDFC Bank', creditAmount: 0.0, debitAmount: 200000.0, balance: 2300000.0),
-    ];
-  }
-
-  // Self & Team Business Report Data
-  static Future<List<BusinessReportItem>> fetchBusinessReport({String? associateId, DateTime? fromDate, DateTime? toDate}) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return [
-      BusinessReportItem(bookingNo: 'BK-1001', customerName: 'Rajesh Kumar', associateCode: 'AS-10201', associateName: 'Albert Yoga', siteProject: 'Green Valley Enclave', plotDetails: 'Plot #102 (1200 Sq.ft.)', bookingAmount: 1500000.0, selfBiz: 1500000.0, teamBiz: 3500000.0),
-      BusinessReportItem(bookingNo: 'BK-1002', customerName: 'Sunita Sharma', associateCode: 'AS-10202', associateName: 'Dicky Carlo', siteProject: 'Sunrise City Colony', plotDetails: 'Plot #204 (1500 Sq.ft.)', bookingAmount: 1800000.0, selfBiz: 1800000.0, teamBiz: 2000000.0),
-    ];
-  }
-
-  // Plot Count Report Data
-  static Future<List<PlotCountReportItem>> fetchPlotCountReport({String? siteProject}) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return [
-      PlotCountReportItem(srNo: '1', siteProject: 'Green Valley Enclave', totalPlots: 120, bookedPlots: 85, registeredPlots: 45, allottedPlots: 35, totalAreaSqFt: 180000.0),
-      PlotCountReportItem(srNo: '2', siteProject: 'Sunrise City Colony', totalPlots: 90, bookedPlots: 60, registeredPlots: 30, allottedPlots: 25, totalAreaSqFt: 135000.0),
-      PlotCountReportItem(srNo: '3', siteProject: 'Adi Shakti Residency', totalPlots: 150, bookedPlots: 110, registeredPlots: 70, allottedPlots: 55, totalAreaSqFt: 225000.0),
-    ];
-  }
-
-  // Monthly Payout Report Data
-  static Future<List<MonthlyPayoutItem>> fetchMonthlyPayoutReport({String? associateId, String? month, String? year}) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return [
-      MonthlyPayoutItem(loginId: 'AS-10201', name: 'Albert Yoga', percentage: 12.0, directIncome: 45000.0, differenceIncome: 12000.0, grossIncome: 57000.0, processingFee: 500.0, tds: 2850.0, selfBusiness: 1500000.0, teamBusiness: 3500000.0),
-      MonthlyPayoutItem(loginId: 'AS-10202', name: 'Dicky Carlo', percentage: 10.0, directIncome: 30000.0, differenceIncome: 8000.0, grossIncome: 38000.0, processingFee: 500.0, tds: 1900.0, selfBusiness: 1000000.0, teamBusiness: 2000000.0),
-    ];
+  static Future<List<String>> options(ROptions o) async {
+    if (_cache[o] != null) return _cache[o]!;
+    List<String> out;
+    switch (o) {
+      case ROptions.sites:
+        out = (await MastersService.fetchProjects()).map((p) => p.name).toList();
+      case ROptions.sectors:
+        out = (await MastersService.fetchAllSectors()).map((s) => s.name).toList();
+      case ROptions.blocks:
+        out = (await MastersService.fetchAllBlocks()).map((b) => b.name).toList();
+      case ROptions.banks:
+        out = (await AccountsService.banks()).map((b) => b.s(['bankName', 'name'])).toList();
+      case ROptions.paymentModes:
+        out = const ['Cash', 'Cheque', 'NEFT', 'RTGS', 'IMPS', 'UPI', 'DD', 'Bank Transfer', 'Card'];
+      case ROptions.paymentTypes:
+        out = const ['Booking Amount', 'Down Payment', 'EMI Installment', 'Full Payment', 'Other'];
+      case ROptions.months:
+        out = ReportRegistry.monthNames;
+      case ROptions.years:
+        out = [for (var y = DateTime.now().year + 1; y >= 2022; y--) '$y'];
+      case ROptions.none:
+        out = const [];
+    }
+    out = out.where((s) => s.trim().isNotEmpty).toSet().toList();
+    if (o != ROptions.months && o != ROptions.years) _cache[o] = out;
+    return out;
   }
 }

@@ -8,12 +8,20 @@ class SessionStorage {
   static const _emailKey = 'demo_user_email';
   static const _codeKey = 'demo_user_code';
   static const _photoKey = 'demo_user_photo';
+  static const _ownerKey = 'demo_user_name_owner'; // user ID the saved name/email belong to
 
   static String? _cachedRole;
   static String? _cachedUserId;
   static String? _cachedToken;
 
   static Future<void> saveSession(String role, String userId) async {
+    final prefs0 = await SharedPreferences.getInstance();
+    // A different user is logging in -> forget the previous user's name/email
+    if ((prefs0.getString(_ownerKey) ?? '').trim().toUpperCase() != userId.trim().toUpperCase()) {
+      await prefs0.remove(_nameKey);
+      await prefs0.remove(_emailKey);
+      await prefs0.remove(_ownerKey);
+    }
     _cachedRole = role;
     _cachedUserId = userId;
     final prefs = await SharedPreferences.getInstance();
@@ -54,23 +62,45 @@ class SessionStorage {
     return _cachedRole;
   }
 
+  /// Saved name/email are tied to the logged-in user ID.
+  /// If another user logs in on this device, the old name is never shown.
+  static Future<bool> _ownedByCurrentUser(SharedPreferences prefs) async {
+    final me = ((await getUserId()) ?? '').trim().toUpperCase();
+    final owner = (prefs.getString(_ownerKey) ?? '').trim().toUpperCase();
+    return me.isNotEmpty && owner == me;
+  }
+
+  static Future<void> _claim(SharedPreferences prefs) async {
+    final me = ((await getUserId()) ?? '').trim().toUpperCase();
+    final owner = (prefs.getString(_ownerKey) ?? '').trim().toUpperCase();
+    if (owner != me) {
+      await prefs.remove(_nameKey);
+      await prefs.remove(_emailKey);
+      await prefs.setString(_ownerKey, me);
+    }
+  }
+
   static Future<void> saveUserName(String v) async {
     final prefs = await SharedPreferences.getInstance();
+    await _claim(prefs);
     await prefs.setString(_nameKey, v);
   }
 
   static Future<String?> getUserName() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!await _ownedByCurrentUser(prefs)) return null;
     return prefs.getString(_nameKey);
   }
 
   static Future<void> saveUserEmail(String v) async {
     final prefs = await SharedPreferences.getInstance();
+    await _claim(prefs);
     await prefs.setString(_emailKey, v);
   }
 
   static Future<String?> getUserEmail() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!await _ownedByCurrentUser(prefs)) return null;
     return prefs.getString(_emailKey);
   }
 
@@ -112,5 +142,6 @@ class SessionStorage {
     await prefs.remove(_nameKey);
     await prefs.remove(_emailKey);
     await prefs.remove(_codeKey);
+    await prefs.remove(_ownerKey);
   }
 }

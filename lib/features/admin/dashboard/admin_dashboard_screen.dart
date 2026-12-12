@@ -1,13 +1,14 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import '../../shared/presentation/notifications_screen.dart';
 import '../../../admin_associate_services/associate_service.dart';
 import '../../../admin_customer_services/customer_service.dart';
+import '../../../admin_plot_models/booking_model.dart';
+import '../../../admin_plot_services/booking_service.dart';
 import '../../../core/constants/app_assets.dart';
-import '../../../core/storage/session_storage.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../features/shared/presentation/notifications_screen.dart';
 import '../../../shared/widgets/dashboard_stat_card.dart';
 import '../../../shared/widgets/offer_carousel_slider.dart';
 import '../common/widgets/admin_drawer.dart';
@@ -27,14 +28,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   bool _isLoadingCustomersCount = true;
   String _customersCount = '...';
 
-  @override
-  void initState() {
-    super.initState();
-    NotificationStore.unreadCount.addListener(_onNotificationsChanged);
-    NotificationStore.load();
-    _loadDashboardCounts();
-  }
-
   void _onNotificationsChanged() {
     if (mounted) setState(() {});
   }
@@ -45,110 +38,49 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    NotificationStore.unreadCount.addListener(_onNotificationsChanged);
+    NotificationStore.load();
+    _loadDashboardCounts();
+  }
+
   Future<void> _loadDashboardCounts() async {
     if (!mounted) return;
-    // Purana count screen par rehne do; '...' sirf pehli baar dikhao.
     setState(() {
-      if (_associatesCount == '...' || _associatesCount == 'Error') {
-        _associatesCount = '...';
-        _isLoadingAssociatesCount = true;
-      }
-      if (_customersCount == '...' || _customersCount == 'Error') {
-        _customersCount = '...';
-        _isLoadingCustomersCount = true;
-      }
+      _isLoadingAssociatesCount = true;
+      _isLoadingCustomersCount = true;
     });
 
-    // Dono alag-alag chalein: ek slow ho to doosra turant dikhe.
-    await Future.wait([
-      _loadAssociatesCount(),
-      _loadCustomersCount(),
-    ]);
-  }
-
-  Future<void> _loadAssociatesCount() async {
     try {
-      final count = await AssociateService.fetchTotalAssociatesCount()
-          .timeout(const Duration(seconds: 20));
+      final results = await Future.wait([
+        AssociateService.fetchTotalAssociatesCount(),
+        CustomerService.fetchTotalCustomersCount(),
+      ]);
+
       if (!mounted) return;
+
+      final assocCount = results[0];
+      final custCount = results[1];
+
       setState(() {
-        _associatesCount = count.toString();
         _isLoadingAssociatesCount = false;
+        _associatesCount = assocCount.toString();
+
+        _isLoadingCustomersCount = false;
+        _customersCount = custCount.toString();
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _isLoadingAssociatesCount = false;
+        _isLoadingCustomersCount = false;
         if (_associatesCount == '...') _associatesCount = 'Error';
-      });
-    }
-  }
-
-  Future<void> _loadCustomersCount() async {
-    try {
-      final count = await CustomerService.fetchTotalCustomersCount()
-          .timeout(const Duration(seconds: 20));
-      if (!mounted) return;
-      setState(() {
-        _customersCount = count.toString();
-        _isLoadingCustomersCount = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isLoadingCustomersCount = false;
         if (_customersCount == '...') _customersCount = 'Error';
       });
     }
   }
-
-  final List<RecentBookingItem> _recentBookings = [
-    RecentBookingItem(
-      bookingNo: 'BK-2025-0101',
-      customerName: 'Anil Kumar',
-      plotNo: 'Plot #42 (Phase 1)',
-      amount: '₹ 15,00,000',
-      status: 'Confirmed',
-      initials: 'AK',
-      type: 'Plot Booking',
-      projectInfo: 'Green Valley - Plot No. 102',
-      location: 'Noida',
-      date: '24 Oct 2024',
-      imagePath: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?q=80&w=400&auto=format&fit=crop',
-      avatarBg: const Color(0xFFFEF3C7),
-      avatarTextColor: const Color(0xFFB45309),
-    ),
-    RecentBookingItem(
-      bookingNo: 'BK-2025-0102',
-      customerName: 'Sunita Sharma',
-      plotNo: 'Plot #18 (Phase 2)',
-      amount: '₹ 18,50,000',
-      status: 'Pending',
-      initials: 'SS',
-      type: 'Home Booking',
-      projectInfo: 'Sunrise Residency - Flat A-204',
-      location: 'Greater Noida',
-      date: '22 Oct 2024',
-      imagePath: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?q=80&w=400&auto=format&fit=crop',
-      avatarBg: const Color(0xFFDBEAFE),
-      avatarTextColor: const Color(0xFF1D4ED8),
-    ),
-    RecentBookingItem(
-      bookingNo: 'BK-2025-0103',
-      customerName: 'Rajesh Verma',
-      plotNo: 'Plot #09 (Phase 1)',
-      amount: '₹ 12,00,000',
-      status: 'Processing',
-      initials: 'RV',
-      type: 'Villa Booking',
-      projectInfo: 'Maple Homes - Villa 12',
-      location: 'Noida',
-      date: '20 Oct 2024',
-      imagePath: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=400&auto=format&fit=crop',
-      avatarBg: const Color(0xFFFCE7F3),
-      avatarTextColor: const Color(0xFFBE185D),
-    ),
-  ];
 
   void _showProfileModal(BuildContext context) {
     showPremiumProfileSheet(
@@ -157,7 +89,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       fallbackName: 'Admin',
       actions: const [
         PremiumProfileAction(Icons.manage_accounts_outlined, 'Account Settings', 'Edit profile photo & change password', '/settings'),
-        PremiumProfileAction(Icons.notifications_none_rounded, 'Notifications', 'Bookings, payouts & updates', '/notifications'),
+        PremiumProfileAction(Icons.notifications_none_rounded, 'Notifications', 'Bookings, payouts & team updates', '/notifications'),
       ],
     );
   }
@@ -174,12 +106,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         onAvatarTap: () => _showProfileModal(context),
       ),
       body: SafeArea(
-        child: switch (_currentNavIndex) {
-          1 => _buildPropertiesTab(context),
-          2 => _buildBookingsTab(context),
-          3 => _buildClientsTab(context),
-          _ => _buildDashboardTab(context),
-        },
+        child: IndexedStack(
+          index: _currentNavIndex,
+          children: [
+            _buildDashboardTab(context),
+            _buildPropertiesTab(context),
+            _buildBookingsTab(context),
+            _buildClientsTab(context),
+          ],
+        ),
       ),
       bottomNavigationBar: _buildCustomBottomNavBar(context),
     );
@@ -282,7 +217,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           const SizedBox(height: 24),
 
           // 1. Property Status Card (Donut Chart + Breakdown Rows)
-          const _PropertyStatusCard(totalProperties: '120'),
+          const _PropertyStatusCard(),
           const SizedBox(height: 16),
 
           // 2. Client Source Card (Donut Chart + Channel Breakdown)
@@ -290,8 +225,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           const SizedBox(height: 20),
 
           // 3. Recent Bookings Card (Modern Card Tiles)
-          _RecentBookingsCard(recentBookings: _recentBookings),
-          const SizedBox(height: 24),
+          const _RecentBookingsCard(),
+          const SizedBox(height: 36),
+
+          // 4. Brand Footer (Logo)
           const _DashboardBrandFooter(),
           const SizedBox(height: 110),
         ],
@@ -475,6 +412,13 @@ class RecentBookingItem {
   final String imagePath;
   final Color avatarBg;
   final Color avatarTextColor;
+  final String mobile;
+  final String associate;
+  final double paid;
+  final double balance;
+  final String plotSize;
+  final String paymentPlan;
+  final DateTime? sortDate;
 
   RecentBookingItem({
     required this.bookingNo,
@@ -490,6 +434,13 @@ class RecentBookingItem {
     this.imagePath = '',
     this.avatarBg = const Color(0xFFFEF3C7),
     this.avatarTextColor = const Color(0xFFB45309),
+    this.mobile = '',
+    this.associate = '',
+    this.paid = 0,
+    this.balance = 0,
+    this.plotSize = '',
+    this.paymentPlan = '',
+    this.sortDate,
   });
 }
 
@@ -520,34 +471,165 @@ class _BreakdownItem {
   const _BreakdownItem(this.label, this.count, this.color, this.icon);
 }
 
-class _PropertyStatusCard extends StatelessWidget {
-  const _PropertyStatusCard({required this.totalProperties});
+class _PropertyStatusCard extends StatefulWidget {
+  const _PropertyStatusCard();
 
-  final String totalProperties;
+  @override
+  State<_PropertyStatusCard> createState() => _PropertyStatusCardState();
+}
+
+/// Live counts from GET /api/plots (Plot Master), filterable by site.
+class _PropertyStatusCardState extends State<_PropertyStatusCard> {
+  static const _maroon = Color(0xFF6B0F1A);
+  static const _gold = Color(0xFFD4AF37);
+  static const _all = 'All Sites';
+
+  List<BookingPlot>? _plots;
+  List<CancellationRecord> _cancelled = const [];
+  String _site = _all;
+  bool _failed = false;
+  String _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (_plots != null) setState(() => _plots = null);
+    try {
+      final l = await BookingService.fetchAllPlots();
+      List<CancellationRecord> c = const [];
+      try {
+        c = await BookingService.cancelledList();
+      } catch (e) {
+        debugPrint('[PROPERTY STATUS] cancelled list: $e');
+      }
+      if (mounted) setState(() => (_plots = l, _cancelled = c, _failed = false, _error = ''));
+    } catch (e) {
+      debugPrint('[PROPERTY STATUS] $e');
+      if (mounted) {
+        setState(() {
+          _plots = const [];
+          _failed = true;
+          _error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  /// Plot status (GET /plots) → dashboard bucket. Cancelled comes from GET /plots/cancelled.
+  static String? _bucket(String status) {
+    final s = status.trim().toLowerCase();
+    if (s.isEmpty || s == 'available') return 'Available';
+    if (s.contains('sold') || s.contains('regist')) return 'Sold';
+    if (s.contains('book') || s.contains('allot') || s.contains('hold')) return 'Booked';
+    if (s.contains('cancel')) return 'Cancelled';
+    return null; // any other status is not shown
+  }
+
+  Widget _siteChip(List<String> sites) {
+    return PopupMenuButton<String>(
+      initialValue: _site,
+      tooltip: 'Select site',
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      constraints: const BoxConstraints(maxHeight: 360, minWidth: 180),
+      onSelected: (v) {
+        HapticFeedback.selectionClick();
+        setState(() => _site = v);
+      },
+      itemBuilder: (_) => [
+        for (final s in sites)
+          PopupMenuItem(
+            value: s,
+            child: Row(children: [
+              Icon(s == _all ? Icons.public_rounded : Icons.domain_rounded, size: 16, color: s == _site ? _maroon : const Color(0xFF64748B)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(s,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: s == _site ? FontWeight.w800 : FontWeight.w500,
+                        color: s == _site ? _maroon : const Color(0xFF1E293B))),
+              ),
+            ]),
+          ),
+      ],
+      child: Container(
+        height: 34,
+        constraints: const BoxConstraints(maxWidth: 132),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _gold.withValues(alpha: 0.35)),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.domain_rounded, size: 14, color: _maroon),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(_site,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _maroon)),
+          ),
+          const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: _maroon),
+        ]),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isLoading = int.tryParse(totalProperties) == null;
-    final total = int.tryParse(totalProperties) ?? 0;
-    final available = (total * 0.50).round();
-    final sold = (total * 0.29).round();
-    final booked = (total * 0.13).round();
-    final underReview = (total - (available + sold + booked)).clamp(0, total);
+    final plots = _plots ?? const <BookingPlot>[];
+    final sites = [
+      _all,
+      ...({
+        for (final p in plots)
+          if (p.siteName.trim().isNotEmpty) p.siteName.trim()
+      }.toList()
+        ..sort())
+    ];
+    if (!sites.contains(_site)) _site = _all;
+    final list = _site == _all ? plots : plots.where((p) => p.siteName.trim() == _site).toList();
+    final c = <String, int>{'Available': 0, 'Sold': 0, 'Booked': 0, 'Cancelled': 0};
+    for (final p in list) {
+      final b = _bucket(p.status);
+      if (b != null) c[b] = c[b]! + 1;
+    }
+    c['Cancelled'] = c['Cancelled']! + _cancelled.where((x) => _site == _all || x.siteName.trim() == _site).length;
 
     return _PremiumBreakdownCard(
       title: 'Property Status',
-      subtitle: 'All properties by current status',
+      subtitle: _failed ? _error : (_site == _all ? 'All sites • live from Plot Master' : '$_site • live'),
       headerIcon: Icons.apartment_rounded,
       centerCaption: 'Properties',
-      unitWord: 'properties',
-      route: '/admin/plots',
-      isLoading: isLoading,
+      unitWord: 'plots',
+      route: '/admin/plot/status',
+      isLoading: _plots == null,
       tint: const Color(0xFFFDF3F1),
+      trailing: _failed
+          ? InkWell(
+        onTap: _load,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(color: _maroon, borderRadius: BorderRadius.circular(12)),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.refresh_rounded, size: 16, color: _gold),
+            SizedBox(width: 4),
+            Text('Retry', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
+          ]),
+        ),
+      )
+          : _siteChip(sites),
       items: [
-        _BreakdownItem('Available', available, const Color(0xFFD4AF37), Icons.home_rounded),
-        _BreakdownItem('Sold', sold, const Color(0xFF6B0F1A), Icons.verified_rounded),
-        _BreakdownItem('Booked', booked, const Color(0xFFF58220), Icons.event_available_rounded),
-        _BreakdownItem('Under Review', underReview, const Color(0xFF64748B), Icons.schedule_rounded),
+        _BreakdownItem('Available', c['Available']!, const Color(0xFFD4AF37), Icons.home_rounded),
+        _BreakdownItem('Sold', c['Sold']!, const Color(0xFF6B0F1A), Icons.verified_rounded),
+        _BreakdownItem('Booked', c['Booked']!, const Color(0xFFF58220), Icons.event_available_rounded),
+        _BreakdownItem('Cancelled', c['Cancelled']!, const Color(0xFFDC2626), Icons.cancel_rounded),
       ],
     );
   }
@@ -597,7 +679,11 @@ class _PremiumBreakdownCard extends StatefulWidget {
     required this.items,
     required this.isLoading,
     required this.tint,
+    this.trailing,
   });
+
+  /// Replaces the period selector when given (e.g. site selector).
+  final Widget? trailing;
 
   final String title;
   final String subtitle;
@@ -669,6 +755,7 @@ class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with Singl
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // ── Header ──
           Row(
             children: [
               Container(
@@ -690,8 +777,7 @@ class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with Singl
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(widget.title,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _maroon, letterSpacing: -0.2)),
+                    Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _maroon, letterSpacing: -0.2)),
                     const SizedBox(height: 2),
                     Text(widget.subtitle,
                         maxLines: 1,
@@ -701,57 +787,62 @@ class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with Singl
                 ),
               ),
               const SizedBox(width: 6),
-              PopupMenuButton<String>(
-                initialValue: _range,
-                tooltip: 'Select period',
-                color: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                onSelected: (v) {
-                  setState(() => _range = v);
-                  _anim.forward(from: 0);
-                },
-                itemBuilder: (_) => _ranges
-                    .map((r) => PopupMenuItem(
-                          value: r,
-                          child: Text(r,
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: r == _range ? FontWeight.w800 : FontWeight.w500,
-                                  color: r == _range ? _maroon : _ink)),
-                        ))
-                    .toList(),
-                child: Container(
-                  height: 34,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
+              widget.trailing ??
+                  PopupMenuButton<String>(
+                    initialValue: _range,
+                    tooltip: 'Select period',
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _gold.withValues(alpha: 0.35)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    onSelected: (v) {
+                      setState(() => _range = v);
+                      _anim.forward(from: 0);
+                    },
+                    itemBuilder: (_) => _ranges
+                        .map((r) => PopupMenuItem(
+                      value: r,
+                      child: Text(r,
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: r == _range ? FontWeight.w800 : FontWeight.w500,
+                              color: r == _range ? _maroon : _ink)),
+                    ))
+                        .toList(),
+                    child: Container(
+                      height: 34,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _gold.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.calendar_month_rounded, size: 14, color: _maroon),
+                        const SizedBox(width: 4),
+                        Text(_range, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _maroon)),
+                        const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: _maroon),
+                      ]),
+                    ),
                   ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.calendar_month_rounded, size: 14, color: _maroon),
-                    const SizedBox(width: 4),
-                    Text(_range, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _maroon)),
-                    const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: _maroon),
-                  ]),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 20),
+
+          // ── Donut + legend ──
           LayoutBuilder(builder: (context, c) {
             final wide = c.maxWidth >= 440;
             final donut = _donut(total);
             final legend = _legend(total);
             return wide
                 ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                    donut,
-                    const SizedBox(width: 22),
-                    Expanded(child: legend),
-                  ])
+              donut,
+              const SizedBox(width: 22),
+              Expanded(child: legend),
+            ])
                 : Column(children: [donut, const SizedBox(height: 20), legend]);
           }),
           const SizedBox(height: 16),
+
+          // ── Insight strip ──
           if (!widget.isLoading && top != null && total > 0)
             InkWell(
               onTap: () => context.go(widget.route),
@@ -773,9 +864,7 @@ class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with Singl
                         children: [
                           const TextSpan(text: 'Top: '),
                           TextSpan(text: top.label, style: const TextStyle(fontWeight: FontWeight.w800, color: _maroon)),
-                          TextSpan(
-                              text:
-                                  ' • ${top.count} ${widget.unitWord} (${(top.count / total * 100).toStringAsFixed(0)}%)'),
+                          TextSpan(text: ' • ${top.count} ${widget.unitWord} (${(top.count / total * 100).toStringAsFixed(0)}%)'),
                         ],
                       ),
                     ),
@@ -790,6 +879,7 @@ class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with Singl
     );
   }
 
+  // ── Animated donut with tap-to-select segments ──
   Widget _donut(int total) {
     const size = 170.0;
     final sel = _selected;
@@ -847,12 +937,8 @@ class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with Singl
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(centerValue,
-                          style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w900,
-                              color: selItem?.color ?? _ink,
-                              letterSpacing: -0.5,
-                              height: 1.1)),
+                          style:
+                          TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: selItem?.color ?? _ink, letterSpacing: -0.5, height: 1.1)),
                       const SizedBox(height: 2),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -869,8 +955,7 @@ class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with Singl
                             color: selItem!.color.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Text(centerPct,
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: selItem.color)),
+                          child: Text(centerPct, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: selItem.color)),
                         ),
                     ],
                   ),
@@ -883,6 +968,7 @@ class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with Singl
     );
   }
 
+  // ── Legend rows ──
   Widget _legend(int total) {
     return Column(
       children: List.generate(widget.items.length, (i) {
@@ -908,8 +994,7 @@ class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with Singl
                   decoration: BoxDecoration(
                     color: isSel ? it.color.withValues(alpha: 0.08) : Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                        color: isSel ? it.color.withValues(alpha: 0.55) : const Color(0xFFF0E9E7), width: isSel ? 1.4 : 1),
+                    border: Border.all(color: isSel ? it.color.withValues(alpha: 0.55) : const Color(0xFFF0E9E7), width: isSel ? 1.4 : 1),
                     boxShadow: isSel
                         ? [BoxShadow(color: it.color.withValues(alpha: 0.18), blurRadius: 12, offset: const Offset(0, 4))]
                         : const [BoxShadow(color: Color(0x08000000), blurRadius: 6, offset: Offset(0, 2))],
@@ -932,8 +1017,7 @@ class _PremiumBreakdownCardState extends State<_PremiumBreakdownCard> with Singl
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(it.label,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink)),
+                          child: Text(it.label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink)),
                         ),
                         Text(widget.isLoading ? '–' : '${it.count}',
                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _maroon)),
@@ -1000,6 +1084,7 @@ class _PremiumDonutPainter extends CustomPainter {
     final radius = size.width / 2 - stroke / 2 - 4;
     final rect = Rect.fromCircle(center: center, radius: radius);
 
+    // Track
     canvas.drawCircle(
         center,
         radius,
@@ -1058,8 +1143,7 @@ class _PremiumDonutPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PremiumDonutPainter old) =>
-      old.progress != progress || old.selected != selected || old.values != values;
+  bool shouldRepaint(covariant _PremiumDonutPainter old) => old.progress != progress || old.selected != selected || old.values != values;
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -1073,18 +1157,20 @@ class _BookingStatusStyle {
   const _BookingStatusStyle(this.fg, this.bg, this.icon);
 
   static _BookingStatusStyle of(String status) {
-    switch (status.toLowerCase()) {
-      case 'confirmed':
-        return const _BookingStatusStyle(Color(0xFF15803D), Color(0xFFDCFCE7), Icons.verified_rounded);
-      case 'pending':
-        return const _BookingStatusStyle(Color(0xFFB45309), Color(0xFFFEF3C7), Icons.hourglass_top_rounded);
-      case 'processing':
-        return const _BookingStatusStyle(Color(0xFF1D4ED8), Color(0xFFDBEAFE), Icons.autorenew_rounded);
-      case 'cancelled':
-        return const _BookingStatusStyle(Color(0xFFB91C1C), Color(0xFFFEE2E2), Icons.cancel_rounded);
-      default:
-        return const _BookingStatusStyle(Color(0xFF475569), Color(0xFFF1F5F9), Icons.info_rounded);
+    final l = status.toLowerCase();
+    if (l.contains('cancel') || l.contains('reject')) {
+      return const _BookingStatusStyle(Color(0xFFB91C1C), Color(0xFFFEE2E2), Icons.cancel_rounded);
     }
+    if (l.contains('pending') || l.contains('hold') || l.contains('due')) {
+      return const _BookingStatusStyle(Color(0xFFB45309), Color(0xFFFEF3C7), Icons.hourglass_top_rounded);
+    }
+    if (l.contains('process') || l.contains('registry') || l.contains('review')) {
+      return const _BookingStatusStyle(Color(0xFF1D4ED8), Color(0xFFDBEAFE), Icons.autorenew_rounded);
+    }
+    if (l.contains('confirm') || l.contains('book') || l.contains('active') || l.contains('complet') || l.contains('paid') || l.contains('sold')) {
+      return const _BookingStatusStyle(Color(0xFF15803D), Color(0xFFDCFCE7), Icons.verified_rounded);
+    }
+    return const _BookingStatusStyle(Color(0xFF475569), Color(0xFFF1F5F9), Icons.info_rounded);
   }
 }
 
@@ -1097,9 +1183,7 @@ String _fmtRupeesShort(double v) {
 }
 
 class _RecentBookingsCard extends StatefulWidget {
-  const _RecentBookingsCard({required this.recentBookings});
-
-  final List<RecentBookingItem> recentBookings;
+  const _RecentBookingsCard();
 
   @override
   State<_RecentBookingsCard> createState() => _RecentBookingsCardState();
@@ -1113,14 +1197,135 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
   static const _ink = Color(0xFF1E293B);
 
   String _filter = 'All';
+  List<RecentBookingItem> _items = [];
+  bool _loading = true;
+  String? _error;
+  DateTime? _updatedAt;
+
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static const _avatarColors = [
+    (Color(0xFFFEF3C7), Color(0xFFB45309)),
+    (Color(0xFFDBEAFE), Color(0xFF1D4ED8)),
+    (Color(0xFFFCE7F3), Color(0xFFBE185D)),
+    (Color(0xFFDCFCE7), Color(0xFF15803D)),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  static String _inr(double v) {
+    final s = v.round().abs().toString();
+    if (s.length <= 3) return '₹ $s';
+    final last3 = s.substring(s.length - 3);
+    var rest = s.substring(0, s.length - 3);
+    final parts = <String>[];
+    while (rest.length > 2) {
+      parts.insert(0, rest.substring(rest.length - 2));
+      rest = rest.substring(0, rest.length - 2);
+    }
+    if (rest.isNotEmpty) parts.insert(0, rest);
+    return '₹ ${parts.join(',')},$last3';
+  }
+
+  static DateTime? _parseDate(String s) {
+    final iso = DateTime.tryParse(s);
+    if (iso != null) return iso.toLocal();
+    final m = RegExp(r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})').firstMatch(s);
+    if (m != null) return DateTime(int.parse(m[3]!), int.parse(m[2]!), int.parse(m[1]!));
+    return null;
+  }
+
+  RecentBookingItem _map(BookingApiRecord r, int i) {
+    final words = r.customerName.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final initials = words.isEmpty ? 'CU' : words.take(2).map((w) => w[0].toUpperCase()).join();
+    final d = _parseDate(r.bookingDate);
+    final c = _avatarColors[i % _avatarColors.length];
+    final plotLine = [
+      if (r.sectorName.isNotEmpty) r.sectorName,
+      if (r.blockName.isNotEmpty) r.blockName,
+      if (r.plotNumber.isNotEmpty) 'Plot ${r.plotNumber}',
+    ].join(' • ');
+    return RecentBookingItem(
+      bookingNo: r.bookingNumber.isEmpty ? '—' : r.bookingNumber,
+      customerName: r.customerName.isEmpty ? 'Customer' : r.customerName,
+      plotNo: plotLine.isEmpty ? '—' : plotLine,
+      amount: _inr(r.totalAmount > 0 ? r.totalAmount : r.bookingAmount),
+      status: r.status.isEmpty ? 'Booked' : r.status,
+      initials: initials,
+      type: r.plotNumber.isEmpty ? 'Booking' : r.plotNumber,
+      projectInfo: '${r.siteName.isEmpty ? 'Site' : r.siteName}${r.plotNumber.isEmpty ? '' : ' - Plot No. ${r.plotNumber}'}',
+      location: r.siteName.isEmpty ? '—' : r.siteName,
+      date: d == null ? (r.bookingDate.isEmpty ? '—' : r.bookingDate) : '${d.day.toString().padLeft(2, '0')} ${_months[d.month - 1]} ${d.year}',
+      avatarBg: c.$1,
+      avatarTextColor: c.$2,
+      mobile: r.customerMobile,
+      associate: r.associateName,
+      paid: r.paidAmount,
+      balance: r.balanceAmount,
+      plotSize: r.plotSize,
+      paymentPlan: r.paymentPlan,
+      sortDate: d ?? DateTime.tryParse(bkStr(r.raw, ['createdAt'])),
+    );
+  }
+
+  Future<void> _load() async {
+    if (mounted)
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    try {
+      final list = await BookingService.getBookings();
+      final items = [for (var i = 0; i < list.length; i++) _map(list[i], i)];
+      items.sort((a, b) => (b.sortDate ?? DateTime(1900)).compareTo(a.sortDate ?? DateTime(1900)));
+      if (!mounted) return;
+      setState(() {
+        _items = items.take(6).toList();
+        _updatedAt = DateTime.now();
+        if (_filter != 'All' && !_items.any((b) => b.status == _filter)) _filter = 'All';
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Widget _stateBox(IconData icon, String text, {Widget? action}) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(24),
+    decoration: BoxDecoration(color: const Color(0xFFFBF8F6), borderRadius: BorderRadius.circular(18)),
+    child: Column(children: [
+      Icon(icon, size: 38, color: _slate),
+      const SizedBox(height: 8),
+      Text(text, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, color: _slate)),
+      if (action != null) ...[const SizedBox(height: 12), action],
+    ]),
+  );
+
+  Widget _skeleton() => Column(children: [
+    for (var i = 0; i < 2; i++)
+      Container(
+        height: 128,
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(color: const Color(0xFFF6EFED), borderRadius: BorderRadius.circular(20)),
+        child: const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: _maroon))),
+      ),
+  ]);
 
   @override
   Widget build(BuildContext context) {
-    final all = widget.recentBookings;
-    final statuses = <String>['All', ...{for (final b in all) b.status}];
+    final all = _items;
+    final statuses = <String>[
+      'All',
+      ...{for (final b in all) b.status}
+    ];
     final list = _filter == 'All' ? all : all.where((b) => b.status == _filter).toList();
     final totalValue = all.fold<double>(0, (s, b) => s + _parseRupees(b.amount));
-    final confirmed = all.where((b) => b.status.toLowerCase() == 'confirmed').length;
+    final confirmed = all.where((b) => _BookingStatusStyle.of(b.status).fg == const Color(0xFF15803D)).length;
 
     return Container(
       decoration: BoxDecoration(
@@ -1137,6 +1342,7 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // ── Header ──
           Row(children: [
             Container(
               width: 44,
@@ -1157,13 +1363,10 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Recent Bookings',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _maroon, letterSpacing: -0.2)),
+                  Text('Recent Bookings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _maroon, letterSpacing: -0.2)),
                   SizedBox(height: 2),
                   Text('Latest property bookings & client activity',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: _slate, fontWeight: FontWeight.w500)),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: _slate, fontWeight: FontWeight.w500)),
                 ],
               ),
             ),
@@ -1190,7 +1393,54 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
               ),
             ),
           ]),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
+          Row(children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: (_error == null ? const Color(0xFF16A34A) : const Color(0xFFB91C1C)).withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(color: _error == null ? const Color(0xFF16A34A) : const Color(0xFFB91C1C), shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 5),
+                Text(_error == null ? 'LIVE' : 'OFFLINE',
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                        color: _error == null ? const Color(0xFF15803D) : const Color(0xFFB91C1C))),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            if (_updatedAt != null)
+              Text(
+                  'Updated ${_updatedAt!.hour % 12 == 0 ? 12 : _updatedAt!.hour % 12}:${_updatedAt!.minute.toString().padLeft(2, '0')} ${_updatedAt!.hour < 12 ? 'AM' : 'PM'}',
+                  style: const TextStyle(fontSize: 11, color: _slate, fontWeight: FontWeight.w600)),
+            const Spacer(),
+            Material(
+              color: const Color(0xFFF8F1EF),
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _loading ? null : _load,
+                child: SizedBox(
+                  width: 34,
+                  height: 34,
+                  child: _loading
+                      ? const Padding(padding: EdgeInsets.all(9), child: CircularProgressIndicator(strokeWidth: 2, color: _maroon))
+                      : const Icon(Icons.refresh_rounded, size: 18, color: _maroon),
+                ),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+
+          // ── Summary strip ──
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
@@ -1210,6 +1460,8 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
             ]),
           ),
           const SizedBox(height: 14),
+
+          // ── Filter chips ──
           SizedBox(
             height: 34,
             child: ListView.separated(
@@ -1244,9 +1496,7 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
                         ),
                         const SizedBox(width: 6),
                       ],
-                      Text('$s  $count',
-                          style: TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w700, color: sel ? Colors.white : _ink)),
+                      Text('$s  $count', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: sel ? Colors.white : _ink)),
                     ]),
                   ),
                 );
@@ -1254,56 +1504,68 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
             ),
           ),
           const SizedBox(height: 14),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
-            child: list.isEmpty
-                ? Container(
-                    key: const ValueKey('empty'),
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(26),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFBF8F6),
-                      borderRadius: BorderRadius.circular(18),
+
+          // ── List ──
+          if (_loading && all.isEmpty)
+            _skeleton()
+          else if (_error != null && all.isEmpty)
+            _stateBox(Icons.cloud_off_rounded, _error!,
+                action: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(foregroundColor: _maroon, side: const BorderSide(color: _maroon)),
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Retry', style: TextStyle(fontWeight: FontWeight.w800)),
+                ))
+          else
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: list.isEmpty
+                  ? Container(
+                key: const ValueKey('empty'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(26),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFBF8F6),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Column(children: [
+                  Icon(Icons.event_busy_rounded, size: 40, color: _slate),
+                  SizedBox(height: 6),
+                  Text('No bookings found', style: TextStyle(fontWeight: FontWeight.w700, color: _slate)),
+                ]),
+              )
+                  : Column(
+                key: ValueKey(_filter),
+                children: [
+                  for (var i = 0; i < list.length; i++)
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: Duration(milliseconds: 300 + i * 90),
+                      curve: Curves.easeOutCubic,
+                      builder: (_, v, child) => Opacity(
+                        opacity: v,
+                        child: Transform.translate(offset: Offset(0, (1 - v) * 16), child: child),
+                      ),
+                      child: _bookingTile(list[i]),
                     ),
-                    child: const Column(children: [
-                      Icon(Icons.event_busy_rounded, size: 40, color: _slate),
-                      SizedBox(height: 6),
-                      Text('No bookings found', style: TextStyle(fontWeight: FontWeight.w700, color: _slate)),
-                    ]),
-                  )
-                : Column(
-                    key: ValueKey(_filter),
-                    children: [
-                      for (var i = 0; i < list.length; i++)
-                        TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: 1),
-                          duration: Duration(milliseconds: 300 + i * 90),
-                          curve: Curves.easeOutCubic,
-                          builder: (_, v, child) => Opacity(
-                            opacity: v,
-                            child: Transform.translate(offset: Offset(0, (1 - v) * 16), child: child),
-                          ),
-                          child: _bookingTile(list[i]),
-                        ),
-                    ],
-                  ),
-          ),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 
   Widget _summaryItem(String title, String value) => Expanded(
-        child: Column(children: [
-          Text(title,
-              style: const TextStyle(fontSize: 9.5, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: Color(0xFFFFE6A3))),
-          const SizedBox(height: 3),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Colors.white)),
-          ),
-        ]),
-      );
+    child: Column(children: [
+      Text(title, style: const TextStyle(fontSize: 9.5, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: Color(0xFFFFE6A3))),
+      const SizedBox(height: 3),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Colors.white)),
+      ),
+    ]),
+  );
 
   Widget _vDivider() => Container(width: 1, height: 30, color: Colors.white24);
 
@@ -1325,6 +1587,7 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
             ),
             child: IntrinsicHeight(
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                // status accent
                 Container(
                   width: 5,
                   decoration: BoxDecoration(
@@ -1352,13 +1615,12 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
                                 ),
                                 const SizedBox(width: 6),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                                   decoration: BoxDecoration(color: st.bg, borderRadius: BorderRadius.circular(20)),
                                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                                     Icon(st.icon, size: 11, color: st.fg),
                                     const SizedBox(width: 3),
-                                    Text(b.status,
-                                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: st.fg)),
+                                    Text(b.status, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: st.fg)),
                                   ]),
                                 ),
                               ]),
@@ -1382,20 +1644,18 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
                       Row(children: [
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(b.bookingNo,
-                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: _slate)),
+                            Text(b.bookingNo, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: _slate)),
                             const SizedBox(height: 1),
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
-                              child: Text(b.amount,
-                                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _maroon)),
+                              child: Text(b.amount, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _maroon)),
                             ),
                           ]),
                         ),
-                        _roundAction(Icons.call_rounded, () => _notAvailable('Call')),
+                        _roundAction(Icons.call_rounded, () => _contact(b, call: true)),
                         const SizedBox(width: 8),
-                        _roundAction(Icons.chat_rounded, () => _notAvailable('Message')),
+                        _roundAction(Icons.chat_rounded, () => _contact(b, call: false)),
                         const SizedBox(width: 8),
                         _roundAction(Icons.arrow_forward_rounded, () => _openDetails(b), filled: true),
                       ]),
@@ -1412,8 +1672,22 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
 
   Widget _propertyImage(RecentBookingItem b) {
     final fallback = Container(
-      color: const Color(0xFFF6EDEB),
-      child: const Icon(Icons.home_work_rounded, color: _maroon, size: 30),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(colors: [Color(0xFF8B1A2B), _deepMaroon], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      ),
+      child: Stack(children: [
+        Positioned(right: -14, top: -14, child: Icon(Icons.home_work_rounded, size: 58, color: Colors.white.withValues(alpha: 0.10))),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.landscape_rounded, color: _gold, size: 22),
+              const SizedBox(height: 2),
+              Text(b.initials, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1)),
+            ]),
+          ),
+        ),
+      ]),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
@@ -1424,11 +1698,11 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
           b.imagePath.isEmpty
               ? fallback
               : Image.network(
-                  b.imagePath,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => fallback,
-                  loadingBuilder: (_, child, p) => p == null ? child : fallback,
-                ),
+            b.imagePath,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => fallback,
+            loadingBuilder: (_, child, p) => p == null ? child : fallback,
+          ),
           const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -1443,7 +1717,7 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
             left: 6,
             right: 6,
             bottom: 6,
-            child: Text(b.type,
+            child: Text(b.imagePath.isEmpty ? 'Plot ${b.type}' : b.type,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
@@ -1455,43 +1729,95 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
   }
 
   Widget _metaChip(IconData icon, String text) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8F5F4),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 11, color: _maroon),
-          const SizedBox(width: 3),
-          Flexible(
-            child: Text(text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _slate)),
-          ),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF8F5F4),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 11, color: _maroon),
+      const SizedBox(width: 3),
+      Flexible(
+        child: Text(text,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _slate)),
+      ),
+    ]),
+  );
 
   Widget _roundAction(IconData icon, VoidCallback onTap, {bool filled = false}) => Material(
-        color: filled ? _maroon : const Color(0xFFF8F1EF),
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 36,
-            height: 36,
-            child: Icon(icon, size: 17, color: filled ? Colors.white : _maroon),
-          ),
-        ),
-      );
+    color: filled ? _maroon : const Color(0xFFF8F1EF),
+    shape: const CircleBorder(),
+    child: InkWell(
+      customBorder: const CircleBorder(),
+      onTap: onTap,
+      child: SizedBox(
+        width: 36,
+        height: 36,
+        child: Icon(icon, size: 17, color: filled ? Colors.white : _maroon),
+      ),
+    ),
+  );
 
-  void _notAvailable(String what) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('$what: customer ka mobile number abhi available nahi hai'),
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: _maroon,
-    ));
+  void _contact(RecentBookingItem b, {required bool call}) {
+    final m = b.mobile.trim();
+    if (m.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('${b.customerName}: mobile number is not saved in this booking'),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: _maroon,
+      ));
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: const Color(0xFFE2D8D6), borderRadius: BorderRadius.circular(4))),
+            const SizedBox(height: 16),
+            CircleAvatar(
+              radius: 28,
+              backgroundColor: b.avatarBg,
+              child: Text(b.initials, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: b.avatarTextColor)),
+            ),
+            const SizedBox(height: 8),
+            Text(b.customerName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _ink)),
+            const SizedBox(height: 4),
+            Text('+91 $m', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: _maroon, letterSpacing: 0.5)),
+            const SizedBox(height: 4),
+            Text(call ? 'Copy the number and dial' : 'Copy the number and send WhatsApp / SMS',
+                style: const TextStyle(fontSize: 12, color: _slate, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _maroon,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: m));
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text('Mobile $m copied'),
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: const Color(0xFF15803D),
+                  ));
+                },
+                icon: Icon(call ? Icons.call_rounded : Icons.chat_rounded, size: 19),
+                label: const Text('Copy Number', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   void _openDetails(RecentBookingItem b) {
@@ -1548,16 +1874,13 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text('Booking Amount',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
                 ),
                 const SizedBox(width: 8),
                 Flexible(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(b.amount,
-                        style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                    child: Text(b.amount, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
                   ),
                 ),
               ]),
@@ -1568,6 +1891,14 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
             _detailRow(Icons.grid_view_rounded, 'Plot', b.plotNo),
             _detailRow(Icons.location_on_rounded, 'Location', b.location),
             _detailRow(Icons.calendar_today_rounded, 'Booking Date', b.date),
+            if (b.plotSize.isNotEmpty) _detailRow(Icons.straighten_rounded, 'Plot Size', b.plotSize),
+            if (b.associate.isNotEmpty) _detailRow(Icons.badge_rounded, 'Associate', b.associate),
+            if (b.mobile.isNotEmpty) _detailRow(Icons.phone_rounded, 'Mobile', b.mobile),
+            if (b.paymentPlan.isNotEmpty) _detailRow(Icons.event_repeat_rounded, 'Payment Plan', b.paymentPlan),
+            if (b.paid > 0 || b.balance > 0) ...[
+              _detailRow(Icons.check_circle_rounded, 'Paid', _inr(b.paid)),
+              _detailRow(Icons.account_balance_wallet_rounded, 'Balance', _inr(b.balance)),
+            ],
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -1593,110 +1924,36 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
   }
 
   Widget _detailRow(IconData icon, String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(children: [
-          Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(color: _gold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, size: 16, color: _maroon),
-          ),
-          const SizedBox(width: 10),
-          Text(label, style: const TextStyle(fontSize: 13, color: _slate, fontWeight: FontWeight.w600)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(value,
-                textAlign: TextAlign.right,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13.5, color: _ink, fontWeight: FontWeight.w800)),
-          ),
-        ]),
-      );
-}
-
-class _DashboardBrandFooter extends StatelessWidget {
-  const _DashboardBrandFooter();
-
-  static const _maroon = Color(0xFF6B0F1A);
-  static const _gold = Color(0xFFD4AF37);
-  static const _slate = Color(0xFF94A3B8);
-
-  @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 900),
-      curve: Curves.easeOutCubic,
-      builder: (_, v, child) => Opacity(
-        opacity: v,
-        child: Transform.translate(offset: Offset(0, (1 - v) * 20), child: child),
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(children: [
+      Container(
+        padding: const EdgeInsets.all(7),
+        decoration: BoxDecoration(color: _gold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+        child: Icon(icon, size: 16, color: _maroon),
       ),
-      child: Column(
-        children: [
-          Row(children: [
-            Expanded(
-              child: Container(
-                height: 1,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [_gold.withValues(alpha: 0), _gold.withValues(alpha: 0.6)]),
-                ),
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 10),
-              child: Icon(Icons.wb_sunny_rounded, size: 16, color: _gold),
-            ),
-            Expanded(
-              child: Container(
-                height: 1,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [_gold.withValues(alpha: 0.6), _gold.withValues(alpha: 0)]),
-                ),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 26),
-          Image.asset(
-            AppAssets.logo,
-            height: 120,
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, size: 70, color: _maroon),
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            'Building Trust • Creating Homes',
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: _maroon,
-              letterSpacing: 0.4,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            '© ${DateTime.now().year} Ādi Shakti Coloniser & Homebuilders Pvt. Ltd.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 10.5, color: _slate, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 3),
-          const Text(
-            'Admin Portal • v1.0.0',
-            style: TextStyle(fontSize: 10, color: _slate, fontWeight: FontWeight.w500),
-          ),
-        ],
+      const SizedBox(width: 10),
+      Text(label, style: const TextStyle(fontSize: 13, color: _slate, fontWeight: FontWeight.w600)),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Text(value,
+            textAlign: TextAlign.right,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13.5, color: _ink, fontWeight: FontWeight.w800)),
       ),
-    );
-  }
+    ]),
+  );
 }
 
 // ════════════════════════════════════════════════════════════════════
 //  PREMIUM REVENUE OVERVIEW CHART  (Adi Shakti – Admin Dashboard)
+//  Needs: import 'package:flutter/services.dart';  (HapticFeedback)
 // ════════════════════════════════════════════════════════════════════
 
 class _RevPoint {
   final String label;
   final String fullLabel;
-  final double lakh;
+  final double lakh; // amount in Lakh
   final int bookings;
   const _RevPoint(this.label, this.fullLabel, this.lakh, this.bookings);
 }
@@ -1704,7 +1961,7 @@ class _RevPoint {
 class _RevPeriod {
   final String tab;
   final String compareText;
-  final double previousTotal;
+  final double previousTotal; // previous period total (Lakh) for growth %
   final List<_RevPoint> points;
   const _RevPeriod(this.tab, this.compareText, this.previousTotal, this.points);
 }
@@ -1725,42 +1982,133 @@ class InteractiveRevenueChartCard extends StatefulWidget {
   State<InteractiveRevenueChartCard> createState() => _InteractiveRevenueChartCardState();
 }
 
-class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCard>
-    with SingleTickerProviderStateMixin {
+class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCard> with SingleTickerProviderStateMixin {
   static const _maroon = Color(0xFF6B0F1A);
   static const _deepMaroon = Color(0xFF380808);
   static const _gold = Color(0xFFD4AF37);
   static const _slate = Color(0xFF64748B);
 
-  static const List<_RevPeriod> _periods = [
-    _RevPeriod('Week', 'vs last week', 41.5, [
-      _RevPoint('Mon', 'Monday', 4.5, 2),
-      _RevPoint('Tue', 'Tuesday', 6.8, 3),
-      _RevPoint('Wed', 'Wednesday', 5.2, 2),
-      _RevPoint('Thu', 'Thursday', 9.5, 5),
-      _RevPoint('Fri', 'Friday', 7.4, 4),
-      _RevPoint('Sat', 'Saturday', 8.8, 4),
-      _RevPoint('Sun', 'Sunday', 6.0, 3),
-    ]),
-    _RevPeriod('Month', 'vs last month', 92.0, [
-      _RevPoint('Wk 1', 'Week 1', 12.0, 8),
-      _RevPoint('Wk 2', 'Week 2', 24.0, 14),
-      _RevPoint('Wk 3', 'Week 3', 31.0, 18),
-      _RevPoint('Wk 4', 'Week 4', 38.0, 22),
-    ]),
-    _RevPeriod('Year', 'vs last year', 240.0, [
-      _RevPoint('Q1', 'Quarter 1', 45.0, 30),
-      _RevPoint('Q2', 'Quarter 2', 62.0, 45),
-      _RevPoint('Q3', 'Quarter 3', 80.0, 58),
-      _RevPoint('Q4', 'Quarter 4', 98.0, 72),
-    ]),
-    _RevPeriod('All', 'all-time growth', 0, [
-      _RevPoint('2022', 'Year 2022', 110.0, 90),
-      _RevPoint('2023', 'Year 2023', 180.0, 140),
-      _RevPoint('2024', 'Year 2024', 240.0, 180),
-      _RevPoint('2025', 'Year 2025', 320.0, 220),
-    ]),
+  // LIVE data from GET /bookings  (Revenue = booking value, cancelled excluded)
+  List<_RevPeriod> _periods = _emptyPeriods();
+  bool _loading = true;
+  String? _error;
+
+  static const _dayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _dayFull = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  static const _monShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static const _monFull = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  static List<_RevPeriod> _emptyPeriods() => const [
+    _RevPeriod('Week', 'vs last week', 0, [_RevPoint('-', '-', 0, 0), _RevPoint('-', '-', 0, 0)]),
+    _RevPeriod('Month', 'vs last month', 0, [_RevPoint('-', '-', 0, 0), _RevPoint('-', '-', 0, 0)]),
+    _RevPeriod('Year', 'vs last year', 0, [_RevPoint('-', '-', 0, 0), _RevPoint('-', '-', 0, 0)]),
+    _RevPeriod('All', 'all-time growth', 0, [_RevPoint('-', '-', 0, 0), _RevPoint('-', '-', 0, 0)]),
   ];
+
+  static DateTime? _parseDate(String s) {
+    final iso = DateTime.tryParse(s);
+    if (iso != null) return iso.toLocal();
+    final m = RegExp(r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})').firstMatch(s);
+    return m == null ? null : DateTime(int.parse(m[3]!), int.parse(m[2]!), int.parse(m[1]!));
+  }
+
+  /// Builds Week / Month / Year / All from bookings
+  static List<_RevPeriod> _build(List<(DateTime, double)> b) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    double sum(bool Function(DateTime d) f) => b.where((x) => f(x.$1)).fold<double>(0, (a, x) => a + x.$2) / 100000;
+    int cnt(bool Function(DateTime d) f) => b.where((x) => f(x.$1)).length;
+    DateTime day(DateTime d) => DateTime(d.year, d.month, d.day);
+
+    // Week: this week Monday -> Sunday (days after today stay 0)
+    final monday = today.subtract(Duration(days: today.weekday - 1));
+    final week = <_RevPoint>[];
+    for (var i = 0; i < 7; i++) {
+      final d = monday.add(Duration(days: i));
+      bool f(DateTime x) => day(x) == d;
+      week.add(_RevPoint(_dayShort[i], '${_dayFull[i]}, ${d.day} ${_monShort[d.month - 1]}', sum(f), cnt(f)));
+    }
+    // fair compare: last week Monday -> same weekday as today
+    final prevMon = monday.subtract(const Duration(days: 7));
+    final prevSameDay = today.subtract(const Duration(days: 7));
+    final prevWeek = sum((x) => !day(x).isBefore(prevMon) && !day(x).isAfter(prevSameDay));
+
+    // Month: weeks of the current month (1-7, 8-14, 15-21, 22-28, 29-end)
+    final lastDay = DateTime(now.year, now.month + 1, 0).day;
+    final month = <_RevPoint>[];
+    for (var w = 0; w * 7 < lastDay; w++) {
+      final from = w * 7 + 1;
+      final to = (from + 6).clamp(1, lastDay);
+      bool f(DateTime x) => x.year == now.year && x.month == now.month && x.day >= from && x.day <= to;
+      month.add(_RevPoint('Wk ${w + 1}', 'Week ${w + 1} ($from–$to ${_monShort[now.month - 1]})', sum(f), cnt(f)));
+    }
+    // fair compare: last month 1st -> same date
+    final pm = DateTime(now.year, now.month - 1, 1);
+    final prevMonth = sum((x) => x.year == pm.year && x.month == pm.month && x.day <= now.day);
+
+    // Year: Jan -> current month
+    final year = <_RevPoint>[
+      for (var m = 1; m <= now.month; m++)
+        _RevPoint(_monShort[m - 1], '${_monFull[m - 1]} ${now.year}', sum((x) => x.year == now.year && x.month == m),
+            cnt((x) => x.year == now.year && x.month == m)),
+    ];
+    // fair compare: last year Jan 1 -> same date
+    final prevYear = sum((x) => x.year == now.year - 1 && !day(x).isAfter(DateTime(now.year - 1, now.month, now.day)));
+
+    // All: year-wise from first booking year
+    final firstYear = b.isEmpty ? now.year : b.map((x) => x.$1.year).reduce(math.min);
+    final all = <_RevPoint>[
+      for (var y = math.min(firstYear, now.year - 1); y <= now.year; y++)
+        _RevPoint('$y', 'Year $y', sum((x) => x.year == y), cnt((x) => x.year == y)),
+    ];
+
+    // a line needs at least 2 points
+    List<_RevPoint> two(List<_RevPoint> p) => p.length >= 2 ? p : [const _RevPoint('', 'Start', 0, 0), ...p];
+
+    return [
+      _RevPeriod('Week', 'vs last week', prevWeek, two(week)),
+      _RevPeriod('Month', 'vs last month', prevMonth, two(month)),
+      _RevPeriod('Year', 'vs last year', prevYear, two(year)),
+      _RevPeriod('All', 'all-time growth', 0, two(all)),
+    ];
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final list = await BookingService.getBookings();
+      final data = <(DateTime, double)>[];
+      for (final r in list) {
+        if (r.status.toLowerCase().contains('cancel')) continue;
+        final d = _parseDate(r.bookingDate) ?? _parseDate(bkStr(r.raw, ['createdAt']));
+        if (d == null) continue;
+        data.add((d, r.totalAmount > 0 ? r.totalAmount : r.bookingAmount));
+      }
+      if (!mounted) return;
+      final p = _build(data);
+      setState(() {
+        _periods = p;
+        _activeIndex = _bestIndex(p[_periodIndex].points);
+      });
+      _anim.forward(from: 0);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// select the peak point (or last one) by default
+  static int _bestIndex(List<_RevPoint> p) {
+    var best = p.length - 1;
+    for (var i = 0; i < p.length; i++) {
+      if (p[i].lakh > p[best].lakh) best = i;
+    }
+    return best;
+  }
 
   int _periodIndex = 0;
   int _activeIndex = 3;
@@ -1775,6 +2123,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
   void initState() {
     super.initState();
     _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
+    _load();
   }
 
   @override
@@ -1790,7 +2139,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
     HapticFeedback.selectionClick();
     setState(() {
       _periodIndex = i;
-      _activeIndex = _periods[i].points.length - 1;
+      _activeIndex = _bestIndex(_periods[i].points);
     });
     _anim.forward(from: 0);
   }
@@ -1806,7 +2155,16 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
     final roughStep = raw / 4;
     final mag = _pow10((roughStep).floor().toString().length - 1);
     final norm = roughStep / mag;
-    final step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+    final step = (norm <= 1
+        ? 1
+        : norm <= 2
+        ? 2
+        : norm <= 2.5
+        ? 2.5
+        : norm <= 5
+        ? 5
+        : 10) *
+        mag;
     return step * 4;
   }
 
@@ -1826,10 +2184,14 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
     final total = pts.fold<double>(0, (s, p) => s + p.lakh);
     final bookings = pts.fold<int>(0, (s, p) => s + p.bookings);
     final peak = pts.reduce((a, b) => a.lakh >= b.lakh ? a : b);
-    final growth = _period.previousTotal > 0
+    final firstNonZero = pts.firstWhere((p) => p.lakh > 0, orElse: () => pts.first);
+    // null = nothing to compare with (previous period had no bookings)
+    final double? growth = _period.previousTotal > 0
         ? ((total - _period.previousTotal) / _period.previousTotal) * 100
-        : ((pts.last.lakh - pts.first.lakh) / pts.first.lakh) * 100;
-    final isUp = growth >= 0;
+        : (_period.tab == 'All' && firstNonZero.lakh > 0 && pts.last.lakh > 0 && !identical(firstNonZero, pts.last))
+        ? ((pts.last.lakh - firstNonZero.lakh) / firstNonZero.lakh) * 100
+        : null;
+    final isUp = (growth ?? 0) >= 0;
     final maxY = _niceMax(peak.lakh * 1.1);
 
     return Semantics(
@@ -1847,6 +2209,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // ── Header ──
             Row(
               children: [
                 Container(
@@ -1864,23 +2227,44 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                   child: const Icon(Icons.insights_rounded, color: _gold, size: 24),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Revenue Overview',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _maroon, letterSpacing: -0.2)),
+                    children: const [
+                      Text('Revenue Overview', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _maroon, letterSpacing: -0.2)),
                       SizedBox(height: 2),
                       Text('Business growth & bookings performance',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: _slate, fontWeight: FontWeight.w500)),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: _slate, fontWeight: FontWeight.w500)),
                     ],
+                  ),
+                ),
+                Material(
+                  color: const Color(0xFFF8F1EF),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _loading ? null : _load,
+                    child: SizedBox(
+                      width: 34,
+                      height: 34,
+                      child: _loading
+                          ? const Padding(padding: EdgeInsets.all(9), child: CircularProgressIndicator(strokeWidth: 2, color: _maroon))
+                          : Icon(_error == null ? Icons.refresh_rounded : Icons.cloud_off_rounded,
+                          size: 18, color: _error == null ? _maroon : const Color(0xFFB91C1C)),
+                    ),
                   ),
                 ),
               ],
             ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('Could not load live data: $_error  (pull to refresh)',
+                    style: const TextStyle(fontSize: 11, color: Color(0xFFB91C1C), fontWeight: FontWeight.w600)),
+              ),
             const SizedBox(height: 16),
+
+            // ── Segmented period control ──
             Container(
               height: 40,
               padding: const EdgeInsets.all(4),
@@ -1935,6 +2319,8 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
               }),
             ),
             const SizedBox(height: 18),
+
+            // ── Total + growth ──
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -1942,8 +2328,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('TOTAL REVENUE',
-                          style: TextStyle(fontSize: 10.5, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: _slate)),
+                      const Text('TOTAL REVENUE', style: TextStyle(fontSize: 10.5, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: _slate)),
                       const SizedBox(height: 4),
                       TweenAnimationBuilder<double>(
                         key: ValueKey(_periodIndex),
@@ -1952,8 +2337,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                         curve: Curves.easeOutCubic,
                         builder: (_, v, __) => Text(
                           _fmtLakh(v),
-                          style: const TextStyle(
-                              fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF1E293B), letterSpacing: -0.5),
+                          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF1E293B), letterSpacing: -0.5),
                         ),
                       ),
                     ],
@@ -1972,11 +2356,9 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                         Icon(isUp ? Icons.trending_up_rounded : Icons.trending_down_rounded,
                             size: 15, color: isUp ? const Color(0xFF15803D) : const Color(0xFFB91C1C)),
                         const SizedBox(width: 3),
-                        Text('${isUp ? '+' : ''}${growth.toStringAsFixed(1)}%',
+                        Text(growth == null ? (total > 0 ? 'New' : '0%') : '${isUp ? '+' : ''}${growth.toStringAsFixed(1)}%',
                             style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: isUp ? const Color(0xFF15803D) : const Color(0xFFB91C1C))),
+                                fontSize: 12, fontWeight: FontWeight.w800, color: isUp ? const Color(0xFF15803D) : const Color(0xFFB91C1C))),
                       ]),
                     ),
                     const SizedBox(height: 4),
@@ -1986,6 +2368,8 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
               ],
             ),
             const SizedBox(height: 14),
+
+            // ── Mini stats ──
             Row(children: [
               _miniStat(Icons.event_available_rounded, 'Bookings', '$bookings'),
               const SizedBox(width: 8),
@@ -1994,6 +2378,8 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
               _miniStat(Icons.emoji_events_rounded, 'Peak', peak.label),
             ]),
             const SizedBox(height: 8),
+
+            // ── Chart ──
             SizedBox(
               height: 250,
               child: LayoutBuilder(builder: (context, c) {
@@ -2018,11 +2404,16 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                   return best;
                 }
 
-                const tipW = 150.0;
+                const tipW = 168.0;
+                const tipH = 92.0;
                 final px = xAt(idx);
                 final py = yAt(active.lakh);
                 final tipLeft = (px - tipW / 2).clamp(0.0, w - tipW);
-                final tipTop = (py - 66).clamp(0.0, h);
+                // above the point; if no room, show it below the point
+                final above = py - tipH - 12 >= 0;
+                final tipTop = above ? py - tipH - 12 : py + 14;
+                final arrowX = (px - tipLeft - 7).clamp(12.0, tipW - 26);
+                final share = total > 0 ? active.lakh / total * 100 : 0.0;
 
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -2049,73 +2440,120 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                               ),
                             ),
                           ),
+
+                          // Tooltip (follows the selected point, arrow points exactly at it)
                           AnimatedPositioned(
-                            duration: const Duration(milliseconds: 250),
+                            duration: const Duration(milliseconds: 260),
                             curve: Curves.easeOutCubic,
                             left: tipLeft,
                             top: tipTop + (1 - t) * 20,
                             width: tipW,
+                            height: tipH + 8,
                             child: Opacity(
                               opacity: t,
-                              child: Column(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [_maroon, _deepMaroon],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 180),
+                                transitionBuilder: (c, a) =>
+                                    ScaleTransition(scale: Tween(begin: 0.92, end: 1.0).animate(a), child: FadeTransition(opacity: a, child: c)),
+                                child: Stack(
+                                  key: ValueKey('$_periodIndex-$idx'),
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      top: above ? 0 : 8,
+                                      height: tipH,
+                                      child: Container(
+                                        padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                              colors: [_maroon, _deepMaroon], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(color: _gold.withValues(alpha: 0.85), width: 1),
+                                          boxShadow: [BoxShadow(color: _maroon.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 6))],
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Row(children: [
+                                              const Icon(Icons.calendar_today_rounded, size: 11, color: Color(0xFFFFE6A3)),
+                                              const SizedBox(width: 5),
+                                              Expanded(
+                                                child: Text(active.fullLabel.toUpperCase(),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                        fontSize: 9.5, letterSpacing: 0.8, fontWeight: FontWeight.w800, color: Color(0xFFFFE6A3))),
+                                              ),
+                                            ]),
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(_fmtLakh(active.lakh),
+                                                  style: const TextStyle(
+                                                      fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.3)),
+                                            ),
+                                            Row(children: [
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                decoration:
+                                                BoxDecoration(color: _gold.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(20)),
+                                                child: Text('${active.bookings} Booking${active.bookings == 1 ? '' : 's'}',
+                                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFFFE6A3))),
+                                              ),
+                                              const Spacer(),
+                                              Text('${share.toStringAsFixed(share >= 10 || share == 0 ? 0 : 1)}% of total',
+                                                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: Colors.white70)),
+                                            ]),
+                                          ],
+                                        ),
                                       ),
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: _gold.withValues(alpha: 0.8), width: 1),
-                                      boxShadow: [
-                                        BoxShadow(color: _maroon.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 6)),
-                                      ],
                                     ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(active.fullLabel.toUpperCase(),
-                                            style: const TextStyle(
-                                                fontSize: 9, letterSpacing: 1, fontWeight: FontWeight.w700, color: Color(0xFFFFE6A3))),
-                                        const SizedBox(height: 2),
-                                        Text(_fmtLakh(active.lakh),
-                                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
-                                        const SizedBox(height: 1),
-                                        Text('${active.bookings} Bookings',
-                                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white70)),
-                                      ],
+                                    // arrow
+                                    Positioned(
+                                      left: arrowX,
+                                      top: above ? tipH - 1 : 1,
+                                      child: Transform.rotate(
+                                        angle: above ? 0 : math.pi,
+                                        child: ClipPath(
+                                          clipper: _TriangleClipper(),
+                                          child: Container(width: 14, height: 8, color: above ? _deepMaroon : _maroon),
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                  ClipPath(
-                                    clipper: _TriangleClipper(),
-                                    child: Container(width: 12, height: 7, color: _deepMaroon),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
+
+                          // X-axis labels (exactly under each point)
                           ...List.generate(pts.length, (i) {
                             final sel = i == idx;
                             return Positioned(
                               left: xAt(i) - 28,
                               width: 56,
                               bottom: 0,
-                              child: Center(
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 220),
-                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: sel ? _maroon : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(10),
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => _select(i),
+                                child: Center(
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 220),
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: sel ? _maroon : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(pts[i].label,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
+                                          color: sel ? Colors.white : const Color(0xFF94A3B8),
+                                        )),
                                   ),
-                                  child: Text(pts[i].label,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
-                                        color: sel ? Colors.white : const Color(0xFF94A3B8),
-                                      )),
                                 ),
                               ),
                             );
@@ -2157,8 +2595,7 @@ class _InteractiveRevenueChartCardState extends State<InteractiveRevenueChartCar
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(value,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF1E293B))),
+                  child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF1E293B))),
                 ),
               ],
             ),
@@ -2198,9 +2635,9 @@ class _PremiumRevenueChartPainter extends CustomPainter {
     final baseY = topPad + chartH;
     final step = values.length > 1 ? chartW / (values.length - 1) : 0.0;
 
-    Offset pt(int i) =>
-        Offset(leftPad + step * i, topPad + chartH * (1 - ((values[i] * progress) / maxY).clamp(0.0, 1.0)));
+    Offset pt(int i) => Offset(leftPad + step * i, topPad + chartH * (1 - ((values[i] * progress) / maxY).clamp(0.0, 1.0)));
 
+    // ── Grid + Y labels ──
     final gridPaint = Paint()
       ..color = const Color(0xFFEDE7E5)
       ..strokeWidth = 1;
@@ -2222,6 +2659,7 @@ class _PremiumRevenueChartPainter extends CustomPainter {
       tp.paint(canvas, Offset(leftPad - tp.width - 8, y - tp.height / 2));
     }
 
+    // ── Smooth path (no overshoot) ──
     final line = Path()..moveTo(pt(0).dx, pt(0).dy);
     for (var i = 0; i < values.length - 1; i++) {
       final a = pt(i), b = pt(i + 1);
@@ -2246,6 +2684,7 @@ class _PremiumRevenueChartPainter extends CustomPainter {
         ).createShader(rect),
     );
 
+    // Glow under line
     canvas.drawPath(
       line,
       Paint()
@@ -2255,6 +2694,7 @@ class _PremiumRevenueChartPainter extends CustomPainter {
         ..color = _maroon.withValues(alpha: 0.12)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
     );
+    // Main gradient line
     canvas.drawPath(
       line,
       Paint()
@@ -2265,6 +2705,7 @@ class _PremiumRevenueChartPainter extends CustomPainter {
         ..shader = const LinearGradient(colors: [_maroon, Color(0xFF9B2335), _gold]).createShader(rect),
     );
 
+    // ── Selected vertical guide ──
     final sel = pt(activeIndex.clamp(0, values.length - 1));
     final guide = Paint()
       ..color = _gold.withValues(alpha: 0.7)
@@ -2275,6 +2716,7 @@ class _PremiumRevenueChartPainter extends CustomPainter {
       gy += 7;
     }
 
+    // ── Points ──
     for (var i = 0; i < values.length; i++) {
       if (i == activeIndex) continue;
       final p = pt(i);
@@ -2288,6 +2730,7 @@ class _PremiumRevenueChartPainter extends CustomPainter {
             ..color = _maroon.withValues(alpha: 0.75));
     }
 
+    // Active point: glow + gold ring + maroon core
     canvas.drawCircle(sel, 16, Paint()..color = _gold.withValues(alpha: 0.18));
     canvas.drawCircle(sel, 10, Paint()..color = _gold.withValues(alpha: 0.35));
     canvas.drawCircle(sel, 7, Paint()..color = Colors.white);
@@ -2297,6 +2740,90 @@ class _PremiumRevenueChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PremiumRevenueChartPainter old) =>
       old.values != values || old.activeIndex != activeIndex || old.progress != progress || old.maxY != maxY;
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  DASHBOARD BRAND FOOTER (Logo)
+// ════════════════════════════════════════════════════════════════════
+
+class _DashboardBrandFooter extends StatelessWidget {
+  const _DashboardBrandFooter();
+
+  static const _maroon = Color(0xFF6B0F1A);
+  static const _gold = Color(0xFFD4AF37);
+  static const _slate = Color(0xFF94A3B8);
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, child) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, (1 - v) * 20), child: child),
+      ),
+      child: Column(
+        children: [
+          // Gold ornament divider
+          Row(children: [
+            Expanded(
+              child: Container(
+                height: 1,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [_gold.withValues(alpha: 0), _gold.withValues(alpha: 0.6)]),
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 10),
+              child: Icon(Icons.wb_sunny_rounded, size: 16, color: _gold),
+            ),
+            Expanded(
+              child: Container(
+                height: 1,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [_gold.withValues(alpha: 0.6), _gold.withValues(alpha: 0)]),
+                ),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 26),
+
+          // Logo directly on page background (no box)
+          Image.asset(
+            AppAssets.logo,
+            height: 120,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, size: 70, color: _maroon),
+          ),
+          const SizedBox(height: 14),
+
+          const Text(
+            'Building Trust • Creating Homes',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: _maroon,
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          Text(
+            '© ${DateTime.now().year} Ādi Shakti Coloniser & Homebuilders Pvt. Ltd.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 10.5, color: _slate, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 3),
+          const Text(
+            'Admin Portal • v1.0.0',
+            style: TextStyle(fontSize: 10, color: _slate, fontWeight: FontWeight.w500),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -2313,6 +2840,8 @@ class _PremiumAdminAppBar extends StatelessWidget implements PreferredSizeWidget
   });
 
   final String portalLabel;
+
+  /// null = Dashboard (shows Good Morning/Afternoon). Other tabs = page name (e.g. 'Properties').
   final String? pageTitle;
   final VoidCallback onBellTap;
   final VoidCallback onAvatarTap;
@@ -2347,6 +2876,7 @@ class _PremiumAdminAppBar extends StatelessWidget implements PreferredSizeWidget
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
+                      // Menu
                       _squareButton(
                         icon: Icons.menu_rounded,
                         onTap: () {
@@ -2355,6 +2885,8 @@ class _PremiumAdminAppBar extends StatelessWidget implements PreferredSizeWidget
                         },
                       ),
                       const SizedBox(width: 10),
+
+                      // Logo
                       Image.asset(
                         AppAssets.logo,
                         height: 42,
@@ -2362,10 +2894,16 @@ class _PremiumAdminAppBar extends StatelessWidget implements PreferredSizeWidget
                         errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: _maroon, size: 30),
                       ),
                       const SizedBox(width: 8),
+
+                      // Name + greeting
                       Expanded(child: _GreetingTitle(portalLabel: portalLabel, pageTitle: pageTitle)),
                       const SizedBox(width: 8),
+
+                      // Bell
                       _PulseBell(count: notificationCount, onTap: onBellTap),
                       const SizedBox(width: 10),
+
+                      // Avatar with gradient ring
                       GestureDetector(
                         onTap: () {
                           HapticFeedback.selectionClick();
@@ -2386,27 +2924,11 @@ class _PremiumAdminAppBar extends StatelessWidget implements PreferredSizeWidget
                                 child: CircleAvatar(
                                   radius: 17,
                                   backgroundColor: _deepMaroon,
-                                  child: FutureBuilder<List<String?>>(
-                                    future: Future.wait([SessionStorage.getUserName(), SessionStorage.getUserId()]),
+                                  child: FutureBuilder<String>(
+                                    future: sessionInitials(fallback: 'AD'),
                                     builder: (context, snapshot) {
-                                      final name = snapshot.data?[0]?.trim();
-                                      final id = snapshot.data?[1]?.trim();
-                                      String text = '';
-                                      if (name != null && name.isNotEmpty) {
-                                        final words = name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-                                        if (words.length >= 2) {
-                                          text = '${words[0][0]}${words[1][0]}'.toUpperCase();
-                                        } else if (words.length == 1) {
-                                          text = words[0].substring(0, words[0].length >= 2 ? 2 : 1).toUpperCase();
-                                        }
-                                      }
-                                      if (text.isEmpty && id != null && id.isNotEmpty) {
-                                        text = id.substring(0, id.length >= 2 ? 2 : 1).toUpperCase();
-                                      }
-                                      if (text.isEmpty) text = 'AD';
-                                      return Text(text,
-                                          style: const TextStyle(
-                                              color: Color(0xFFFFE08A), fontWeight: FontWeight.w900, fontSize: 12));
+                                      final text = snapshot.data ?? '';
+                                      return Text(text, style: const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.w900, fontSize: 12));
                                     },
                                   ),
                                 ),
@@ -2432,6 +2954,7 @@ class _PremiumAdminAppBar extends StatelessWidget implements PreferredSizeWidget
                   ),
                 ),
               ),
+              // Gold hairline at the bottom
               Positioned(
                 left: 0,
                 right: 0,
@@ -2455,22 +2978,22 @@ class _PremiumAdminAppBar extends StatelessWidget implements PreferredSizeWidget
   }
 
   Widget _squareButton({required IconData icon, required VoidCallback onTap}) => Material(
-        color: _cream,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
+    color: _cream,
+    borderRadius: BorderRadius.circular(14),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _gold.withValues(alpha: 0.25)),
-            ),
-            child: Icon(icon, color: _maroon, size: 24),
-          ),
+          border: Border.all(color: _gold.withValues(alpha: 0.25)),
         ),
-      );
+        child: Icon(icon, color: _maroon, size: 24),
+      ),
+    ),
+  );
 }
 
 /// Bell button with count badge and a soft pulsing ring.
@@ -2484,8 +3007,7 @@ class _PulseBell extends StatefulWidget {
 }
 
 class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
 
   @override
   void dispose() {
@@ -2567,24 +3089,14 @@ class _PulseBellState extends State<_PulseBell> with SingleTickerProviderStateMi
   }
 }
 
-// ════════════════════════════════════════════════════════════════════
-//  PREMIUM BOTTOM NAV BAR (sliding gold indicator)
-// ════════════════════════════════════════════════════════════════════
-
-
-
-/// Header text next to the logo (same on Admin / Associate / Customer).
-/// pageTitle == null -> greeting. pageTitle given -> page name.
+/// Premium greeting shown next to the logo (same on Admin / Associate / Customer).
 class _GreetingTitle extends StatelessWidget {
   const _GreetingTitle({required this.portalLabel, this.pageTitle});
   final String portalLabel;
   final String? pageTitle;
 
-  static const _gMaroon = Color(0xFF6B0F1A);
-  static const _gDeep = Color(0xFF380808);
   static const _gGold = Color(0xFFD4AF37);
   static const _gGoldDark = Color(0xFFB8860B);
-  static const _gGoldLight = Color(0xFFFFE08A);
 
   @override
   Widget build(BuildContext context) {
@@ -2603,10 +3115,10 @@ class _GreetingTitle extends StatelessWidget {
     }
     // On other tabs (Properties / Associates / Clients ...) show the page name instead of the greeting
     final title = (pageTitle ?? '').trim();
-    if (title.isNotEmpty) {
-      greet = title;
-      icon = _pageIcon(title);
-    }
+    // Dashboard: no greeting / no ADMIN badge (clean top bar)
+    if (title.isEmpty) return const SizedBox.shrink();
+    greet = title;
+    icon = _pageIcon(title);
     // FittedBox = full text always visible; shrinks a little only on small phones
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -2621,19 +3133,6 @@ class _GreetingTitle extends StatelessWidget {
             greet,
             maxLines: 1,
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.1),
-          ),
-        ),
-        const SizedBox(width: 7),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_gMaroon, _gDeep]),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _gGold.withValues(alpha: 0.6), width: 0.8),
-          ),
-          child: Text(
-            portalLabel,
-            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: _gGoldLight, letterSpacing: 0.7),
           ),
         ),
       ]),

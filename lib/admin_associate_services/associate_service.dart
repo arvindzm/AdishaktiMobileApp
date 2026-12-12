@@ -2,18 +2,16 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import '../core/storage/session_storage.dart';
 import '../admin_associate_models/associate_model.dart';
-
-import 'package:flutter/foundation.dart' show kIsWeb;
+import '../admin_plot_services/booking_service.dart';
 
 /// Service handling data operations and HTTP API calls for Associate Registration, Profile & Directory.
 class AssociateService {
-  static const String webBaseUrl = 'http://192.168.1.15:5000/api';
   static const String emulatorBaseUrl = 'http://10.0.2.2:5000/api';
-  static const String lanBaseUrl = 'http://192.168.1.15:5000/api';
+  static String get lanBaseUrl => 'http://${BookingService.serverIp}:5000/api';
 
   static final Dio _dio = Dio(
     BaseOptions(
-      baseUrl: kIsWeb ? webBaseUrl : emulatorBaseUrl,
+      baseUrl: emulatorBaseUrl,
       connectTimeout: const Duration(seconds: 3),
       receiveTimeout: const Duration(seconds: 4),
       headers: {
@@ -23,9 +21,11 @@ class AssociateService {
     ),
   );
 
-  static final List<String> _baseUrls = kIsWeb
-      ? [webBaseUrl, emulatorBaseUrl]
-      : [emulatorBaseUrl, lanBaseUrl];
+  static final List<String> _baseUrls = [
+    emulatorBaseUrl,
+    lanBaseUrl,
+  ];
+
 
   // ════════════════ FAST API HELPERS (shared) ════════════════
   // 1) Finds the working server ONCE (emulator + LAN tried in parallel) and remembers it.
@@ -103,7 +103,6 @@ class AssociateService {
 
   static List<String>? _designationCache;
   static final Map<String, (DateTime, List<AssociateRecord>)> _levelCache = {};
-  static final Map<String, SponsorDetail> _sponsorCache = {};
   static const Duration listCacheTtl = Duration(minutes: 2);
 
   static void clearCache() {
@@ -120,24 +119,24 @@ class AssociateService {
   }
 
   static List<String> get defaultDesignationMaster => const [
-        'Junior Consultant (4%)',
-        'Consultant (5%)',
-        'Senior Consultant (6%)',
-        'Junior Sales Manager (7%)',
-        'Sales Manager (8%)',
-        'Sr. Sales Manager (9%)',
-        'Team Sales Manager (10%)',
-        'Sr. Team Sales Manager (11%)',
-        'General Manager (12%)',
-        'Sr. General Manager (13%)',
-        'Vice President (14%)',
-        'Senior Vice President (15%)',
-        'Consultant President (16%)',
-        'President (17%)',
-        'Platinum (18%)',
-        'Diamond (19%)',
-        'Root (25%)',
-      ];
+    'Junior Consultant (4%)',
+    'Consultant (5%)',
+    'Senior Consultant (6%)',
+    'Junior Sales Manager (7%)',
+    'Sales Manager (8%)',
+    'Sr. Sales Manager (9%)',
+    'Team Sales Manager (10%)',
+    'Sr. Team Sales Manager (11%)',
+    'General Manager (12%)',
+    'Sr. General Manager (13%)',
+    'Vice President (14%)',
+    'Senior Vice President (15%)',
+    'Consultant President (16%)',
+    'President (17%)',
+    'Platinum (18%)',
+    'Diamond (19%)',
+    'Root (25%)',
+  ];
 
   /// Fetches designation master list from backend or default 17-level master list (cached).
   static Future<List<String>> fetchDesignations({bool forceRefresh = false}) async {
@@ -162,21 +161,21 @@ class AssociateService {
   }
 
   /// Verifies Sponsor Code and returns SponsorDetail.
+  static final Map<String, SponsorDetail> _sponsorCache = {};
+
   static Future<SponsorDetail?> fetchSponsorDetails(String sponsorId) async {
     final cleanId = sponsorId.trim().toUpperCase();
     if (cleanId.isEmpty) return null;
-
     final cachedSponsor = _sponsorCache[cleanId];
     if (cachedSponsor != null) return cachedSponsor;
 
     if (cleanId == 'ROOT' || cleanId == 'HEAD') {
-      final rootDetail = SponsorDetail(
+      return SponsorDetail(
         sponsorId: 'ROOT',
         sponsorName: 'Adi Shakti Head Office',
         designation: 'Root (25%)',
         isVerified: true,
       );
-      return _sponsorCache[cleanId] = rootDetail;
     }
 
     for (final baseUrl in await baseUrlsToTry()) {
@@ -225,13 +224,12 @@ class AssociateService {
       } catch (_) {}
     }
 
-    final fallbackDetail = SponsorDetail(
+    return SponsorDetail(
       sponsorId: cleanId,
       sponsorName: 'Associate ($cleanId)',
       designation: 'Associate',
       isVerified: true,
     );
-    return _sponsorCache[cleanId] = fallbackDetail;
   }
 
   /// Fetches a specific Associate's record by loginId or associateCode from backend.
@@ -254,7 +252,7 @@ class AssociateService {
 
         for (final endpoint in candidateEndpoints) {
           try {
-            final response = await _dio.get('$baseUrl$endpoint', options: options);
+            final response = await _dio.get(endpoint, options: options);
             if (response.statusCode == 200 && response.data != null) {
               final resData = response.data;
               Map<String, dynamic>? dataMap;
@@ -269,8 +267,8 @@ class AssociateService {
                 } else if (resData['data'] is List && (resData['data'] as List).isNotEmpty) {
                   final list = resData['data'] as List;
                   final match = list.firstWhere(
-                    (item) => item is Map && (item['loginId'] ?? item['associateId'] ?? item['associateCode'])?.toString().toUpperCase() == cleanId,
-                    orElse: () => list.first,
+                        (item) => item is Map && (item['loginId'] ?? item['associateId'] ?? item['associateCode'])?.toString().toUpperCase() == cleanId,
+                    orElse: () => null,
                   );
                   if (match is Map) dataMap = Map<String, dynamic>.from(match);
                 } else if (resData.containsKey('loginId') || resData.containsKey('associateCode') || resData.containsKey('firstName') || resData.containsKey('name')) {
@@ -278,15 +276,22 @@ class AssociateService {
                 }
               } else if (resData is List && resData.isNotEmpty) {
                 final match = resData.firstWhere(
-                  (item) => item is Map && (item['loginId'] ?? item['associateId'] ?? item['associateCode'])?.toString().toUpperCase() == cleanId,
-                  orElse: () => resData.first,
+                      (item) => item is Map && (item['loginId'] ?? item['associateId'] ?? item['associateCode'])?.toString().toUpperCase() == cleanId,
+                  orElse: () => null,
                 );
                 if (match is Map) dataMap = Map<String, dynamic>.from(match);
               }
 
+              // Never return somebody else's record
               if (dataMap != null && dataMap.isNotEmpty) {
-                markBaseUrlWorking(baseUrl);
-                return AssociateRecord.fromJson(dataMap);
+                final ids = ['loginId', 'associateCode', 'associateId', 'memberId', 'code']
+                    .map((k) => (dataMap![k] ?? '').toString().trim().toUpperCase())
+                    .where((v) => v.isNotEmpty)
+                    .toList();
+                final tokenEndpoint = endpoint == '/associates/profile' || endpoint == '/associates/me';
+                if (ids.contains(cleanId) || (ids.isEmpty && tokenEndpoint)) {
+                  return AssociateRecord.fromJson(dataMap);
+                }
               }
             }
           } on DioException catch (e) {
@@ -315,17 +320,15 @@ class AssociateService {
 
         for (final endpoint in countEndpoints) {
           try {
-            final response = await _dio.get('$baseUrl$endpoint', options: options);
+            final response = await _dio.get(endpoint, options: options);
             if (response.statusCode == 200 && response.data != null) {
               final resData = response.data;
               if (resData is Map) {
                 final countVal = resData['totalCount'] ?? resData['count'] ?? resData['total'] ?? resData['data'];
                 if (countVal != null && int.tryParse(countVal.toString()) != null) {
-                  markBaseUrlWorking(baseUrl);
                   return int.parse(countVal.toString());
                 }
               } else if (resData is int) {
-                markBaseUrlWorking(baseUrl);
                 return resData;
               }
             }
@@ -356,13 +359,11 @@ class AssociateService {
         }
 
         if (uniqueAssociateKeys.isNotEmpty) {
-          markBaseUrlWorking(baseUrl);
           return uniqueAssociateKeys.length;
         }
 
         final combinedLength = directList.length + levelList.length;
         if (combinedLength > 0) {
-          markBaseUrlWorking(baseUrl);
           return combinedLength;
         }
       } catch (_) {}
@@ -446,7 +447,7 @@ class AssociateService {
                 resData['tempPassword'] ??
                 (resData['data'] is Map ? (resData['data']['temporaryPassword'] ?? resData['data']['tempPassword']) : null);
 
-            _levelCache.clear();
+            _levelCache.clear(); // new associate -> lists reload fresh
             return {
               'success': true,
               'message': resData['message']?.toString() ?? 'Direct Associate registered successfully!',
@@ -562,7 +563,7 @@ class AssociateService {
                 resData['tempPassword'] ??
                 (resData['data'] is Map ? (resData['data']['temporaryPassword'] ?? resData['data']['tempPassword']) : null);
 
-            _levelCache.clear();
+            _levelCache.clear(); // new associate -> lists reload fresh
             return {
               'success': true,
               'message': resData['message']?.toString() ?? 'Level Associate registered successfully!',
@@ -612,16 +613,39 @@ class AssociateService {
     );
   }
 
-  /// Shared list loader for Level + Direct associate lists.
-  static Future<List<AssociateRecord>> _fetchAssociateList(
-    String path, {
+  /// Fetches Direct Associate list via GET /associates.
+  /// Fetches Level Associate list via GET /level-associates.
+  static Future<List<AssociateRecord>> fetchLevelAssociates({
     String? loginId,
     String? mobile,
     String? sponsorId,
     DateTime? fromDate,
     DateTime? toDate,
     bool forceRefresh = false,
-  }) async {
+  }) =>
+      _fetchAssociateList('/level-associates',
+          loginId: loginId, mobile: mobile, sponsorId: sponsorId, fromDate: fromDate, toDate: toDate, forceRefresh: forceRefresh);
+
+  static Future<List<AssociateRecord>> fetchDirectAssociates({
+    String? loginId,
+    String? mobile,
+    String? sponsorId,
+    DateTime? fromDate,
+    DateTime? toDate,
+    bool forceRefresh = false,
+  }) =>
+      _fetchAssociateList('/associates',
+          loginId: loginId, mobile: mobile, sponsorId: sponsorId, fromDate: fromDate, toDate: toDate, forceRefresh: forceRefresh);
+
+  static Future<List<AssociateRecord>> _fetchAssociateList(
+      String path, {
+        String? loginId,
+        String? mobile,
+        String? sponsorId,
+        DateTime? fromDate,
+        DateTime? toDate,
+        bool forceRefresh = false,
+      }) async {
     final queryParams = <String, dynamic>{};
     if (loginId != null && loginId.isNotEmpty) queryParams['loginId'] = loginId;
     if (mobile != null && mobile.isNotEmpty) queryParams['mobile'] = mobile;
@@ -684,26 +708,4 @@ class AssociateService {
     }
     return [];
   }
-
-  static Future<List<AssociateRecord>> fetchLevelAssociates({
-    String? loginId,
-    String? mobile,
-    String? sponsorId,
-    DateTime? fromDate,
-    DateTime? toDate,
-    bool forceRefresh = false,
-  }) =>
-      _fetchAssociateList('/level-associates',
-          loginId: loginId, mobile: mobile, sponsorId: sponsorId, fromDate: fromDate, toDate: toDate, forceRefresh: forceRefresh);
-
-  static Future<List<AssociateRecord>> fetchDirectAssociates({
-    String? loginId,
-    String? mobile,
-    String? sponsorId,
-    DateTime? fromDate,
-    DateTime? toDate,
-    bool forceRefresh = false,
-  }) =>
-      _fetchAssociateList('/associates',
-          loginId: loginId, mobile: mobile, sponsorId: sponsorId, fromDate: fromDate, toDate: toDate, forceRefresh: forceRefresh);
 }

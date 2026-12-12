@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import '../../admin_plot_models/plot_model.dart';
-import '../../admin_plot_services/plot_service.dart';
-import '../../core/constants/app_assets.dart';
-import '../../core/theme/app_theme.dart';
-import '../../features/admin/common/widgets/admin_drawer.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../admin_plot_models/booking_model.dart';
+import '../../admin_plot_services/booking_service.dart';
+import '../../features/admin/common/widgets/admin_drawer.dart';
+import 'booking_screen.dart' show BkUi, PlotFinder;
+
+/// Plot Status  –  GET /api/plots  (Available / Booked / Hold / Registered)
 class PlotStatusScreen extends StatefulWidget {
   const PlotStatusScreen({super.key});
 
@@ -14,168 +14,187 @@ class PlotStatusScreen extends StatefulWidget {
 }
 
 class _PlotStatusScreenState extends State<PlotStatusScreen> {
-  final int _currentNavIndex = 1;
-  final _searchCtrl = TextEditingController();
+  List<BookingPlot> _all = [];
+  bool _loading = true;
+  String _status = 'All';
+  final _search = TextEditingController();
+  PlotFilter _f = const PlotFilter();
 
-  bool _isLoading = false;
-  List<PlotItem> _plots = [];
+  static Color _color(String s) {
+    final l = s.toLowerCase();
+    if (l.isEmpty || l == 'available') return BkUi.green;
+    if (l.contains('book')) return BkUi.blue;
+    if (l.contains('hold')) return BkUi.goldDark;
+    if (l.contains('regist')) return const Color(0xFF7C3AED);
+    return BkUi.slate;
+  }
+
+  static String _label(String s) => s.isEmpty ? 'Available' : s;
 
   @override
   void initState() {
     super.initState();
-    _loadPlotStatus();
+    _load();
   }
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
+    _search.dispose();
     super.dispose();
   }
 
-  Future<void> _loadPlotStatus() async {
-    setState(() => _isLoading = true);
-    final list = await PlotService.fetchPlotStatusList(query: _searchCtrl.text.trim());
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _plots = list;
-    });
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final l = await BookingService.fetchAllPlots();
+      if (mounted) setState(() => _all = l..sort((a, b) => a.plotNumber.compareTo(b.plotNumber)));
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// One row of the inventory list (S.No, site, sector/block, plot no, area, rate, total, PLC, booking)
+  Widget _plotRow(int no, BookingPlot p) {
+    final c = _color(p.status);
+    final booking = [
+      bkStr(p.raw, ['bookingNo', 'bookingNumber']),
+      bkStr(p.raw, ['customerName'])
+    ].where((x) => x.isNotEmpty).join(' • ');
+    final sb = [p.sectorName, p.blockName].where((x) => x.isNotEmpty).join(' / ');
+    Widget cell(String k, String v, {Color? color}) => Expanded(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(k, style: const TextStyle(fontSize: 10.5, color: BkUi.slate, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 2),
+        Text(v,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: color ?? BkUi.ink, fontWeight: FontWeight.w900)),
+      ]),
+    );
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BkUi.card().copyWith(border: Border(left: BorderSide(color: c, width: 4))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: BkUi.maroon.withValues(alpha: 0.08), shape: BoxShape.circle),
+            child: Text('$no', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: BkUi.maroon)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Plot ${p.plotNumber}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: BkUi.ink)),
+              Text([p.siteName, if (sb.isNotEmpty) sb].join('  •  '),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: BkUi.slate, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+          BkUi.pill(_label(p.status), c),
+        ]),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: BkUi.cream, borderRadius: BorderRadius.circular(12)),
+          child: Column(children: [
+            Row(children: [
+              cell('Area', p.area > 0 ? '${p.area.toStringAsFixed(0)} Sq/Ft' : '—'),
+              cell('Rate', p.rate > 0 ? BkUi.rs(p.rate) : '—'),
+              cell('Total Amt', BkUi.rs(p.totalCost), color: BkUi.maroon),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              cell('Size', p.sizeLabel.isEmpty ? '—' : p.sizeLabel),
+              cell('PLC', p.plcNames.isEmpty ? '—' : p.plcNames),
+              cell('Booking', booking.isEmpty ? '—' : booking, color: booking.isEmpty ? BkUi.slate : BkUi.blue),
+            ]),
+          ]),
+        ),
+      ]),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final bySite =
+    _all.where((p) => _f.matches(site: p.siteName, sector: p.sectorName, block: p.blockName, plotNumber: p.plotNumber, plc: p.plcNames)).toList();
+    int count(String s) => bySite.where((p) => _label(p.status) == s).length;
+    final list = bySite.where((p) => _status == 'All' || _label(p.status) == _status).toList();
+    final statuses = ['Available', 'Booked', 'Hold', 'Registered'];
+
     return Scaffold(
+      backgroundColor: BkUi.cream,
       drawer: const AdminDrawer(),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        titleSpacing: 0,
-        leading: Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.menu_rounded, color: AppColors.text, size: 28), onPressed: () => Scaffold.of(ctx).openDrawer())),
-        title: Row(
-          children: [
-            Image.asset(AppAssets.logo, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: AppColors.maroon, size: 28)),
-            const SizedBox(width: 8),
-            const Flexible(
-              child: Text(
-                'Plot Status Directory',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.text,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        actions: [IconButton(icon: const Icon(Icons.notifications_none_rounded, color: AppColors.text, size: 26), onPressed: () => context.go('/notifications')), const SizedBox(width: 8)],
-      ),
-      body: SafeArea(
+      appBar: const AdminPremiumAppBar(title: 'Plot Status', icon: Icons.grid_view_rounded),
+      bottomNavigationBar: const AdminBottomNavBar(currentIndex: 1),
+      body: RefreshIndicator(
+        color: BkUi.maroon,
+        onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
           children: [
-            const Text('Plot Inventory Status', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text)),
-            const SizedBox(height: 4),
-            const Text('Real-time plot availability, booking status, dimensions, PLC charges, and net pricing', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const SizedBox(height: 16),
-
-            // Filter Card
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    TextField(
-                      controller: _searchCtrl,
-                      decoration: const InputDecoration(labelText: 'Search Plot Number / Site Name', hintText: 'e.g. Plot #101 / Green Valley', prefixIcon: Icon(Icons.search, color: AppColors.maroon)),
+            BkUi.hero(Icons.grid_view_rounded, 'Plot Status', '${bySite.length} plot(s) • live from Plot Master'),
+            PlotFinder(
+              title: 'Search & Filter',
+              buttonLabel: 'Search',
+              filterMode: true,
+              initiallyOpen: false,
+              showPlc: true,
+              onSubmit: (f) => setState(() => _f = f),
+            ),
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 4,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 8,
+              childAspectRatio: 0.95,
+              children: [
+                for (final s in statuses)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => setState(() => _status = _status == s ? 'All' : s),
+                    child: Container(
+                      decoration: BkUi.card().copyWith(
+                        border: Border.all(color: _status == s ? _color(s) : BkUi.gold.withValues(alpha: 0.22), width: _status == s ? 1.6 : 1),
+                      ),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text('${count(s)}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: _color(s))),
+                        const SizedBox(height: 2),
+                        Text(s, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: BkUi.slate)),
+                      ]),
                     ),
-                    const SizedBox(height: 14),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.maroon, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                      onPressed: _loadPlotStatus,
-                      icon: const Icon(Icons.search_rounded, size: 18),
-                      label: const Text('Search Plots', style: TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                  ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_loading && _all.isEmpty)
+              const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: BkUi.maroon)))
+            else if (list.isEmpty)
+              BkUi.empty(Icons.grid_off_rounded, 'No plot found')
+            else
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFFC9A04F), Color(0xFFB08A3E)]),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(children: [
+                    const Icon(Icons.view_list_rounded, color: Colors.white, size: 19),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                        child: Text('Plot Inventory List', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900))),
+                    Text('${list.length} plot(s)', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                  ]),
                 ),
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // Table Card
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-              child: Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: const BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                    child: const Row(children: [Icon(Icons.grid_view_outlined, color: Colors.white, size: 20), SizedBox(width: 8), Text('Plot Inventory List', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold))]),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: _isLoading
-                        ? const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()))
-                        : SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: DataTable(
-                              headingRowColor: WidgetStateProperty.all(const Color(0xFFFFF9EE)),
-                              columnSpacing: 16,
-                              columns: const [
-                                DataColumn(label: Text('Plot No.', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Site / Sector / Block', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Area (Sq.ft)', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Rate (₹)', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Net Amount', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                              ],
-                              rows: _plots.map((p) {
-                                final isAvail = p.status == 'Available';
-                                final isBooked = p.status == 'Booked';
-                                final color = isAvail
-                                    ? Colors.green
-                                    : isBooked
-                                        ? AppColors.maroon
-                                        : Colors.orange.shade800;
-                                final bg = isAvail
-                                    ? const Color(0xFFDCFCE7)
-                                    : isBooked
-                                        ? const Color(0xFFFEE2E2)
-                                        : const Color(0xFFFFF3DC);
-
-                                return DataRow(cells: [
-                                  DataCell(Text(p.plotNumber, style: const TextStyle(fontWeight: FontWeight.bold))),
-                                  DataCell(Text('${p.siteName} - ${p.sectorName} (${p.blockName})')),
-                                  DataCell(Text('${p.areaSqFt.toStringAsFixed(0)} Sq.ft.')),
-                                  DataCell(Text('₹ ${p.ratePerSqFt.toStringAsFixed(0)}')),
-                                  DataCell(Text('₹ ${p.netPlotAmount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold))),
-                                  DataCell(
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-                                      child: Text(p.status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color)),
-                                    ),
-                                  ),
-                                ]);
-                              }).toList(),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
+                for (var i = 0; i < list.length; i++) _plotRow(i + 1, list[i]),
+              ]),
           ],
         ),
       ),
-      bottomNavigationBar: _buildCustomBottomNavBar(context),
     );
-  }
-
-  Widget _buildCustomBottomNavBar(BuildContext context) {
-    return AdminBottomNavBar(currentIndex: _currentNavIndex);
   }
 }

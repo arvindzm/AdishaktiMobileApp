@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import '../../admin_plot_models/plot_hold_model.dart';
-import '../../admin_plot_services/plot_hold_service.dart';
-import '../../core/constants/app_assets.dart';
-import '../../core/theme/app_theme.dart';
-import '../../features/admin/common/widgets/admin_drawer.dart';
 
+import '../../admin_plot_models/booking_model.dart';
+import '../../admin_plot_services/booking_service.dart';
+import '../../features/admin/common/widgets/admin_drawer.dart';
+import 'booking_screen.dart' show BkUi, PlotFinder;
+
+/// Plot Hold List  –  GET /api/plots/hold
 class PlotHoldListScreen extends StatefulWidget {
   const PlotHoldListScreen({super.key});
 
@@ -14,155 +15,183 @@ class PlotHoldListScreen extends StatefulWidget {
 }
 
 class _PlotHoldListScreenState extends State<PlotHoldListScreen> {
-  final int _currentNavIndex = 1;
-  final _searchCtrl = TextEditingController();
-
-  bool _isLoading = false;
-  List<PlotHoldRecord> _items = [];
+  final _search = TextEditingController();
+  PlotFilter _f = const PlotFilter();
+  List<PlotHoldRecord> _all = [];
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadHoldList();
+    _load();
   }
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
+    _search.dispose();
     super.dispose();
   }
 
-  Future<void> _loadHoldList() async {
-    setState(() => _isLoading = true);
-    final list = await PlotHoldService.fetchHoldList(plotNo: _searchCtrl.text.trim());
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _items = list;
-    });
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final l = await BookingService.holds();
+      if (mounted) setState(() => _all = l);
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
+
+  /// PUT /plot-requests/:id/(approve|reject|release|convert-to-booking)
+  Widget _act(PlotHoldRecord h, String action, String label, IconData icon, Color color) => OutlinedButton.icon(
+    style: OutlinedButton.styleFrom(
+      foregroundColor: color,
+      side: BorderSide(color: color.withValues(alpha: 0.45)),
+      backgroundColor: color.withValues(alpha: 0.06),
+      visualDensity: VisualDensity.compact,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+    onPressed: () async {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text('$label?', style: TextStyle(fontWeight: FontWeight.w900, color: color)),
+          content: Text('Plot ${h.plotNumber} • ${h.customerName}'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+            FilledButton(style: FilledButton.styleFrom(backgroundColor: color), onPressed: () => Navigator.pop(ctx, true), child: Text(label)),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      try {
+        final m = await BookingService.holdAction(h.id, action);
+        if (!mounted) return;
+        BkUi.toast(context, m);
+        if (action == 'convert-to-booking') {
+          context.go('/admin/plot/booking');
+        } else {
+          _load();
+        }
+      } catch (e) {
+        if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+      }
+    },
+    icon: Icon(icon, size: 16),
+    label: Text(label, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final q = _search.text.trim().toLowerCase();
+    final list = _all
+        .where((h) => _f.matches(site: h.siteName, sector: h.sector, block: h.block, plotNumber: h.plotNumber))
+        .where((h) => q.isEmpty || [h.plotNumber, h.siteName, h.customerName, h.mobile].any((x) => x.toLowerCase().contains(q)))
+        .toList();
+    final token = _all.fold<double>(0, (a, h) => a + h.tokenAmount);
     return Scaffold(
+      backgroundColor: BkUi.cream,
       drawer: const AdminDrawer(),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        titleSpacing: 0,
-        leading: Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.menu_rounded, color: AppColors.text, size: 28), onPressed: () => Scaffold.of(ctx).openDrawer())),
-        title: Row(
-          children: [
-            Image.asset(AppAssets.logo, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: AppColors.maroon, size: 28)),
-            const SizedBox(width: 8),
-            const Flexible(
-              child: Text(
-                'Plot Hold List',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.text,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        actions: [IconButton(icon: const Icon(Icons.notifications_none_rounded, color: AppColors.text, size: 26), onPressed: () => context.go('/notifications')), const SizedBox(width: 8)],
+      appBar: const AdminPremiumAppBar(title: 'Plot Hold List', icon: Icons.list_alt_rounded),
+      bottomNavigationBar: const AdminBottomNavBar(currentIndex: 1),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: BkUi.maroon,
+        foregroundColor: Colors.white,
+        onPressed: () => context.go('/admin/plot/hold'),
+        icon: const Icon(Icons.add_rounded, color: BkUi.goldLight),
+        label: const Text('Hold Plot', style: TextStyle(fontWeight: FontWeight.w900)),
       ),
-      body: SafeArea(
+      body: RefreshIndicator(
+        color: BkUi.maroon,
+        onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 90),
           children: [
-            const Text('Active Plot Hold Directory', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text)),
-            const SizedBox(height: 4),
-            const Text('Filter and inspect active plot holds, customer details, and hold expiry dates', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const SizedBox(height: 16),
-
-            // Search Card
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    TextField(
-                      controller: _searchCtrl,
-                      decoration: const InputDecoration(labelText: 'Search Hold ID / Plot Number', hintText: 'e.g. HLD-2025-101 / Plot #103', prefixIcon: Icon(Icons.search, color: AppColors.maroon)),
+            BkUi.hero(Icons.front_hand_rounded, 'Hold & Approval Requests', '${_all.length} request(s) • Token ${BkUi.rs(token)}'),
+            PlotFinder(
+              title: 'Search & Filter',
+              buttonLabel: 'Search',
+              filterMode: true,
+              initiallyOpen: false,
+              onSubmit: (f) => setState(() => _f = f),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: BkUi.deco('Search plot, site, customer, mobile...', Icons.search_rounded).copyWith(fillColor: Colors.white),
+            ),
+            if (_loading && _all.isEmpty)
+              const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: BkUi.maroon)))
+            else if (list.isEmpty)
+              BkUi.empty(Icons.front_hand_outlined, _all.isEmpty ? 'No plot on hold' : 'Nothing matches your search')
+            else
+              for (final h in list)
+                Container(
+                  margin: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BkUi.card(),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(color: BkUi.goldDark.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(13)),
+                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          const Text('PLOT', style: TextStyle(fontSize: 7.5, color: BkUi.goldDark, fontWeight: FontWeight.w900)),
+                          FittedBox(child: Text(h.plotNumber, style: const TextStyle(fontSize: 13, color: BkUi.ink, fontWeight: FontWeight.w900))),
+                        ]),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(h.customerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: BkUi.ink)),
+                          Text('${h.siteName}  •  ${h.mobile}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, color: BkUi.slate, fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
+                      BkUi.pill(h.isExpired ? 'Expired' : h.status,
+                          h.isExpired ? BkUi.red : (h.status.toLowerCase().contains('pending') ? BkUi.blue : BkUi.goldDark)),
+                    ]),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: BkUi.cream, borderRadius: BorderRadius.circular(12)),
+                      child: Column(children: [
+                        BkUi.kv('Hold Period', '${h.holdDate}  →  ${h.expiryDate.isEmpty ? '—' : h.expiryDate}'),
+                        BkUi.kv('Token Amount', BkUi.rs(h.tokenAmount), color: BkUi.green),
+                        if (h.remark.isNotEmpty) BkUi.kv('Remark', h.remark),
+                      ]),
                     ),
-                    const SizedBox(height: 14),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.maroon, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                      onPressed: _loadHoldList,
-                      icon: const Icon(Icons.search, size: 18),
-                      label: const Text('Filter Hold List', style: TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                  ],
+                    const SizedBox(height: 8),
+                    Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 6, children: [
+                      if (h.status.toLowerCase().contains('pending')) ...[
+                        _act(h, 'approve', 'Approve', Icons.check_circle_outline_rounded, BkUi.green),
+                        _act(h, 'reject', 'Reject', Icons.highlight_off_rounded, BkUi.red),
+                      ],
+                      if (!h.status.toLowerCase().contains('releas') &&
+                          !h.status.toLowerCase().contains('reject') &&
+                          !h.status.toLowerCase().contains('convert'))
+                        _act(h, 'release', 'Release', Icons.lock_open_rounded, BkUi.goldDark),
+                      if (!h.status.toLowerCase().contains('releas') &&
+                          !h.status.toLowerCase().contains('reject') &&
+                          !h.status.toLowerCase().contains('convert'))
+                        _act(h, 'convert-to-booking', 'Convert to Booking', Icons.book_online_rounded, BkUi.maroon),
+                    ]),
+                  ]),
                 ),
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // Table Card
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-              child: Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: const BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                    child: const Row(children: [Icon(Icons.list_alt, color: Colors.white, size: 20), SizedBox(width: 8), Text('Active Hold List', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold))]),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: _isLoading
-                        ? const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()))
-                        : SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: DataTable(
-                              headingRowColor: WidgetStateProperty.all(const Color(0xFFFFF9EE)),
-                              columnSpacing: 16,
-                              columns: const [
-                                DataColumn(label: Text('Hold ID', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Plot Info', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Customer Name', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Mobile', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Hold Amount', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Hold Duration', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                              ],
-                              rows: _items.map((item) => DataRow(cells: [
-                                DataCell(Text(item.holdId, style: const TextStyle(fontWeight: FontWeight.bold))),
-                                DataCell(Text('${item.siteName} - ${item.plotNumber}')),
-                                DataCell(Text(item.customerName, style: const TextStyle(fontWeight: FontWeight.bold))),
-                                DataCell(Text('+91 ${item.mobileNumber}')),
-                                DataCell(Text('₹ ${item.holdAmount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataCell(Text('${item.holdFromDate} to ${item.holdToDate}')),
-                                DataCell(
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                    decoration: BoxDecoration(color: const Color(0xFFFFF3DC), borderRadius: BorderRadius.circular(8)),
-                                    child: Text(item.status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.orange.shade800)),
-                                  ),
-                                ),
-                              ])).toList(),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),
-      bottomNavigationBar: _buildCustomBottomNavBar(context),
     );
-  }
-
-  Widget _buildCustomBottomNavBar(BuildContext context) {
-    return AdminBottomNavBar(currentIndex: _currentNavIndex);
   }
 }

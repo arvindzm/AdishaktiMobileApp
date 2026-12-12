@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/storage/session_storage.dart';
+import '../../admin/hrms/hrms_api.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -22,12 +23,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   String _activeFilter = 'All';
 
-  static const _filters = <(String, IconData)>[
+  List<(String, IconData)> get _filters => [
     ('All', Icons.all_inbox_rounded),
     ('Unread', Icons.mark_email_unread_outlined),
-    ('Bookings', Icons.home_work_outlined),
-    ('Payouts', Icons.payments_outlined),
-    ('Team', Icons.groups_outlined),
+    ...switch (NotificationStore.role) {
+      'employee' => const [('Leaves', Icons.event_busy_outlined), ('Attendance', Icons.how_to_reg_outlined), ('Salary', Icons.payments_outlined)],
+      'customer' => const [('Bookings', Icons.home_work_outlined), ('Payments', Icons.payments_outlined)],
+      'associate' => const [('Bookings', Icons.home_work_outlined), ('Payouts', Icons.payments_outlined), ('Team', Icons.groups_outlined)],
+      _ => const [('Leaves', Icons.event_busy_outlined), ('Attendance', Icons.how_to_reg_outlined), ('Bookings', Icons.home_work_outlined), ('Payouts', Icons.payments_outlined)],
+    },
   ];
 
   List<Map<String, dynamic>> get _notifications => NotificationStore.items;
@@ -35,7 +39,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
-    NotificationStore.load().then((_) {
+    NotificationStore.load(force: true).then((_) {
       if (mounted) setState(() {});
     });
   }
@@ -49,7 +53,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       case 'Bookings':
         return n['type'] == 'booking';
       case 'Payouts':
+      case 'Payments':
+      case 'Salary':
         return n['type'] == 'payout';
+      case 'Leaves':
+        return n['type'] == 'leave';
+      case 'Attendance':
+        return n['type'] == 'attendance';
       case 'Team':
         return n['type'] == 'team';
       default:
@@ -75,6 +85,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       context.go('/customer');
     } else if (role == 'associate') {
       context.go('/associate');
+    } else if (role == 'employee') {
+      context.go('/employee');
     } else {
       context.go('/admin');
     }
@@ -120,7 +132,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _refresh() async {
-    await Future.delayed(const Duration(milliseconds: 800));
+    await NotificationStore.load(force: true);
     if (!mounted) return;
     setState(() {});
   }
@@ -280,6 +292,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             children: [
               _summaryCard(),
               const SizedBox(height: 16),
+              if (NotificationStore.isDemo)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFDBA74))),
+                  child: const Text('Demo notifications: the server notifications route is not available yet.',
+                      style: TextStyle(fontSize: 11.5, color: Color(0xFF9A3412), fontWeight: FontWeight.w700)),
+                ),
               _filterBar(),
               const SizedBox(height: 8),
               if (filtered.isEmpty)
@@ -575,7 +595,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget _typeTag(String type, Color color) {
     const labels = {
       'booking': 'Booking',
-      'payout': 'Payout',
+      'payout': 'Payment',
+      'leave': 'Leave',
+      'attendance': 'Attendance',
       'kyc': 'KYC',
       'team': 'Team',
       'system': 'System',
@@ -645,115 +667,209 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 // ════════════════════════════════════════════════════════════════════
 //  NOTIFICATION STORE – one shared list + live unread count.
 //  Dashboards' bell badge listens to NotificationStore.unreadCount.
-//  Read / unread / deleted state is saved on the phone.
+//  1) Backend notifications API (GET notifications) for every role.
+//  2) If that route is not ready: live updates built from real data
+//     (leave decisions for employees, pending leave requests for admin).
+//  3) Otherwise demo items for that role (isDemo = true → banner).
 // ════════════════════════════════════════════════════════════════════
 class NotificationStore {
   NotificationStore._();
 
-  static const _unreadKey = 'notif_unread_ids';
-  static const _deletedKey = 'notif_deleted_ids';
+  /// Notification routes (relative to the HRMS/API base, see HrmsApi.prefixes).
+  static const listPath = '/notifications'; // GET ?page&limit
+  static String readPath(String id) => '/notifications/$id/read'; // PATCH
+  static const readAllPath = '/notifications/read-all'; // PATCH
+  static String deletePath(String id) => '/notifications/$id'; // DELETE
 
-  static final List<Map<String, dynamic>> _items = [
-    {
-      'id': '1',
-      'title': 'New Plot Booking Received',
-      'message': 'Plot #102 in Green Valley Enclave was booked by Rajesh Kumar.',
-      'time': '10 mins ago',
-      'type': 'booking',
-      'icon': Icons.home_work_outlined,
-      'isUnread': true,
-      'color': const Color(0xFF6B0F1A),
-    },
-    {
-      'id': '2',
-      'title': 'Payout Amount Disbursed',
-      'message': 'Your Level Income payout of ₹ 50,000 has been credited to your bank account.',
-      'time': '1 hour ago',
-      'type': 'payout',
-      'icon': Icons.payments_outlined,
-      'isUnread': true,
-      'color': const Color(0xFF16A34A),
-    },
-    {
-      'id': '3',
-      'title': 'KYC Verification Approved',
-      'message': 'Your Aadhaar and PAN card documents have been verified successfully.',
-      'time': '3 hours ago',
-      'type': 'kyc',
-      'icon': Icons.verified_user_outlined,
-      'isUnread': false,
-      'color': const Color(0xFF2563EB),
-    },
-    {
-      'id': '4',
-      'title': 'New Associate Registered',
-      'message': 'Sunita Verma registered under your downline team (Level 1).',
-      'time': 'Yesterday',
-      'type': 'team',
-      'icon': Icons.person_add_alt_1_outlined,
-      'isUnread': false,
-      'color': const Color(0xFFB8860B),
-    },
-    {
-      'id': '5',
-      'title': 'System Maintenance Alert',
-      'message': 'Scheduled system updates will take place tonight between 11:00 PM - 12:00 AM.',
-      'time': '2 days ago',
-      'type': 'system',
-      'icon': Icons.notifications_active_outlined,
-      'isUnread': false,
-      'color': const Color(0xFF64748B),
-    },
-  ];
-
+  static final List<Map<String, dynamic>> _items = [];
   static final Set<String> _deleted = {};
-  static bool _loaded = false;
+  static final Set<String> _readLocal = {};
+  static String _owner = '';
+  static String role = '';
+  static bool isDemo = false;
+  static bool fromServer = false;
+  static DateTime? _loadedAt;
 
   static List<Map<String, dynamic>> get items => _items;
+  static final ValueNotifier<int> unreadCount = ValueNotifier<int>(0);
 
-  static final ValueNotifier<int> unreadCount =
-      ValueNotifier<int>(_items.where((n) => n['isUnread'] == true).length);
+  static String get _prefsKey => 'notif_state_$_owner';
 
-  static Future<void> load() async {
-    if (_loaded) return;
-    _loaded = true;
-    final prefs = await SharedPreferences.getInstance();
-    final unread = prefs.getStringList(_unreadKey);
-    final deleted = prefs.getStringList(_deletedKey) ?? const <String>[];
-    if (unread != null) {
-      for (final n in _items) {
-        n['isUnread'] = unread.contains(n['id']);
+  /// Loads (or reloads) notifications for the logged-in user.
+  static Future<void> load({bool force = false}) async {
+    role = (await SessionStorage.getRole())?.trim().toLowerCase() ?? '';
+    final owner = '$role:${(await SessionStorage.getUserId()) ?? ''}';
+    if (!force && owner == _owner && _loadedAt != null && DateTime.now().difference(_loadedAt!).inSeconds < 30) return;
+    if (owner != _owner) {
+      _owner = owner;
+      _deleted.clear();
+      _readLocal.clear();
+      final p = await SharedPreferences.getInstance();
+      final saved = p.getStringList(_prefsKey) ?? const [];
+      for (final x in saved) {
+        if (x.startsWith('d:')) _deleted.add(x.substring(2));
+        if (x.startsWith('r:')) _readLocal.add(x.substring(2));
       }
     }
-    _deleted.addAll(deleted);
-    _items.removeWhere((n) => _deleted.contains(n['id']));
+    _loadedAt = DateTime.now();
+    List<Map<String, dynamic>> list;
+    fromServer = false;
+    isDemo = false;
+    try {
+      final d = await HrmsApi.get(listPath, {'page': 1, 'limit': 100});
+      list = HrmsApi.list(d).map(_fromApi).toList();
+      fromServer = true;
+    } catch (_) {
+      final live = await _derived();
+      if (live != null) {
+        list = live;
+      } else {
+        list = _demo(role);
+        isDemo = true;
+      }
+    }
+    list.removeWhere((n) => _deleted.contains(n['id']));
+    for (final n in list) {
+      if (_readLocal.contains(n['id'])) n['isUnread'] = false;
+    }
+    list.sort((a, b) => (b['at'] as DateTime).compareTo(a['at'] as DateTime));
+    _items
+      ..clear()
+      ..addAll(list);
     _refreshCount();
   }
 
+  // ── mapping ──
+  static String _type(String raw) {
+    final t = raw.toLowerCase();
+    if (t.contains('leave')) return 'leave';
+    if (t.contains('attend') || t.contains('punch') || t.contains('check')) return 'attendance';
+    if (t.contains('book') || t.contains('plot')) return 'booking';
+    if (t.contains('payout') || t.contains('payment') || t.contains('emi') || t.contains('salary') || t.contains('payroll')) return 'payout';
+    if (t.contains('team') || t.contains('associate') || t.contains('downline')) return 'team';
+    if (t.contains('kyc')) return 'kyc';
+    return 'system';
+  }
+
+  static const _style = <String, (IconData, Color)>{
+    'leave': (Icons.event_busy_outlined, Color(0xFF7C3AED)),
+    'attendance': (Icons.how_to_reg_outlined, Color(0xFF0E7490)),
+    'booking': (Icons.home_work_outlined, Color(0xFF6B0F1A)),
+    'payout': (Icons.payments_outlined, Color(0xFF16A34A)),
+    'team': (Icons.person_add_alt_1_outlined, Color(0xFFB8860B)),
+    'kyc': (Icons.verified_user_outlined, Color(0xFF2563EB)),
+    'system': (Icons.notifications_active_outlined, Color(0xFF64748B)),
+  };
+
+  static Map<String, dynamic> _make(String id, String title, String msg, String type, DateTime at, bool unread) {
+    final st = _style[type] ?? _style['system']!;
+    return {'id': id, 'title': title, 'message': msg, 'type': type, 'at': at, 'time': ago(at), 'icon': st.$1, 'color': st.$2, 'isUnread': unread};
+  }
+
+  static Map<String, dynamic> _fromApi(Map<String, dynamic> j) {
+    final at = hd(j, ['createdAt', 'created_at', 'date', 'time', 'sentAt']) ?? DateTime.now();
+    final read = hp(j, ['isRead', 'read', 'seen'], 'false').toLowerCase() == 'true' || hp(j, ['readAt']).isNotEmpty || hp(j, ['status']).toLowerCase() == 'read';
+    return _make(
+      hp(j, ['_id', 'id'], '${at.millisecondsSinceEpoch}'),
+      hp(j, ['title', 'subject', 'heading'], 'Notification'),
+      hp(j, ['message', 'body', 'description', 'text']),
+      _type(hp(j, ['type', 'category', 'module', 'event', 'title'])),
+      at,
+      !read,
+    );
+  }
+
+  /// "10 mins ago", "Yesterday", "12 Dec 2026"
+  static String ago(DateTime t) {
+    final d = DateTime.now().difference(t);
+    if (d.inMinutes < 1) return 'Just now';
+    if (d.inMinutes < 60) return '${d.inMinutes} min${d.inMinutes == 1 ? '' : 's'} ago';
+    final now = DateTime.now();
+    if (t.year == now.year && t.month == now.month && t.day == now.day) return '${d.inHours} hour${d.inHours == 1 ? '' : 's'} ago';
+    final y = now.subtract(const Duration(days: 1));
+    if (t.year == y.year && t.month == y.month && t.day == y.day) return 'Yesterday';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${t.day} ${m[t.month - 1]} ${t.year}';
+  }
+
+  /// Live updates from real HRMS data when there is no notifications route.
+  /// null = no live source reachable (→ demo).
+  static Future<List<Map<String, dynamic>>?> _derived() async {
+    if (role != 'employee' && role != 'admin') return null;
+    final out = <Map<String, dynamic>>[];
+    String ds(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+    try {
+      if (role == 'employee') {
+        final o = HrmsApi.obj(await HrmsApi.get(HrmsEndpoints.myLeaves));
+        for (final l in HrmsApi.list(o['leaves'] ?? o['applications'] ?? o['items'] ?? o).map(HrLeave.fromJson)) {
+          final st = l.status.toLowerCase();
+          if (st.contains('pending')) continue;
+          final at = l.reviewedOn ?? l.appliedOn ?? l.from;
+          out.add(_make('leave-${l.id}-$st', 'Leave ${l.status[0].toUpperCase()}${l.status.substring(1).toLowerCase()}',
+              '${l.leaveType} • ${ds(l.from)} – ${ds(l.to)}${l.remarks.isEmpty ? '' : '\nRemarks: ${l.remarks}'}', 'leave', at, at.isAfter(DateTime.now().subtract(const Duration(days: 3)))));
+        }
+      } else if (role == 'admin') {
+        final d = await HrmsApi.get(HrmsEndpoints.leaves, {'status': 'PENDING', 'page': 1, 'limit': 50});
+        for (final l in HrmsApi.list(d).map(HrLeave.fromJson).where((l) => l.status.toLowerCase().contains('pending'))) {
+          final at = l.appliedOn ?? l.from;
+          out.add(_make('leave-req-${l.id}', 'Leave Request: ${l.employeeName}', '${l.leaveType} • ${ds(l.from)} – ${ds(l.to)} (${l.days} day(s))\n${l.reason}', 'leave', at, true));
+        }
+      }
+    } catch (_) {
+      return null;
+    }
+    return out;
+  }
+
+  static List<Map<String, dynamic>> _demo(String role) {
+    final n = DateTime.now();
+    DateTime ago0(int mins) => n.subtract(Duration(minutes: mins));
+    return switch (role) {
+      'employee' => [
+        _make('demo-e1', 'Leave Approved', 'Your Paid Leave for tomorrow has been approved by HR.', 'leave', ago0(25), true),
+        _make('demo-e2', 'Punch Out Reminder', 'You have not punched out yet today.', 'attendance', ago0(180), false),
+      ],
+      'customer' => [
+        _make('demo-c1', 'EMI Due Soon', 'Your next EMI is due in 5 days.', 'payout', ago0(60), true),
+        _make('demo-c2', 'Booking Confirmed', 'Your plot booking has been confirmed.', 'booking', ago0(1600), false),
+      ],
+      'associate' => [
+        _make('demo-a1', 'New Plot Booking Received', 'A plot was booked by your customer.', 'booking', ago0(10), true),
+        _make('demo-a2', 'Payout Amount Disbursed', 'Your payout has been credited to your bank account.', 'payout', ago0(60), true),
+        _make('demo-a3', 'New Associate Registered', 'A new associate joined your downline team.', 'team', ago0(1500), false),
+      ],
+      _ => [
+        _make('demo-ad1', 'Leave Request', 'An employee has applied for leave. Review it in HR Management → Leaves.', 'leave', ago0(15), true),
+        _make('demo-ad2', 'New Plot Booking', 'A new plot booking was created.', 'booking', ago0(120), true),
+        _make('demo-ad3', 'System Update', 'The app was updated with the new HR Management module.', 'system', ago0(1500), false),
+      ],
+    };
+  }
+
+  // ── actions ──
   static Future<void> _save() async {
     _refreshCount();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(
-      _unreadKey,
-      _items.where((n) => n['isUnread'] == true).map((n) => n['id'] as String).toList(),
-    );
-    await prefs.setStringList(_deletedKey, _deleted.toList());
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList(_prefsKey, [..._deleted.map((x) => 'd:$x'), ..._readLocal.map((x) => 'r:$x')]);
   }
 
-  static void _refreshCount() {
-    unreadCount.value = _items.where((n) => n['isUnread'] == true).length;
-  }
+  static void _refreshCount() => unreadCount.value = _items.where((n) => n['isUnread'] == true).length;
 
   static void markAllRead() {
     for (final n in _items) {
       n['isUnread'] = false;
+      _readLocal.add(n['id'] as String);
     }
     _save();
+    if (fromServer) HrmsApi.patch(readAllPath).ignore();
+    if (role == 'employee') HrmsApi.patch(HrmsEndpoints.myLeaveNotificationsRead).ignore();
   }
 
   static void setRead(Map<String, dynamic> n, bool read) {
     n['isUnread'] = !read;
+    read ? _readLocal.add(n['id'] as String) : _readLocal.remove(n['id']);
     _save();
+    if (fromServer && read) HrmsApi.patch(readPath(n['id'] as String)).ignore();
   }
 
   static int remove(Map<String, dynamic> n) {
@@ -762,6 +878,7 @@ class NotificationStore {
     _items.removeAt(i);
     _deleted.add(n['id'] as String);
     _save();
+    if (fromServer) HrmsApi.delete(deletePath(n['id'] as String)).ignore();
     return i;
   }
 

@@ -1,9 +1,9 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import '../../../../admin_plot_services/booking_service.dart';
 import '../../../../core/storage/session_storage.dart';
 
 class CustomerPasswordService {
-  static String get baseUrl => kIsWeb ? 'http://192.168.1.15:5000/api' : 'http://192.168.1.15:5000/api';
+  static String get baseUrl => 'http://${BookingService.serverIp}:5000/api';
 
   static final Dio _dio = Dio(
     BaseOptions(

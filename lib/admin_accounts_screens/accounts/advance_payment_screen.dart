@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../admin_accounts_models/accounts_model.dart';
 import '../../admin_accounts_services/accounts_service.dart';
-import '../../core/constants/app_assets.dart';
-import '../../core/theme/app_theme.dart';
-import '../../features/admin/common/widgets/admin_drawer.dart';
+import '../../admin_plot_screens/plot/booking_screen.dart' show BkUi;
+import 'approve_payment_screen.dart' show AcUi;
 
+/// Advance Payment Processing – member lookup (GET /associates, /level-associates) + POST /associates/admin/advances
 class AdvancePaymentScreen extends StatefulWidget {
   const AdvancePaymentScreen({super.key});
 
@@ -14,295 +14,223 @@ class AdvancePaymentScreen extends StatefulWidget {
 }
 
 class _AdvancePaymentScreenState extends State<AdvancePaymentScreen> {
-  final int _currentNavIndex = 0;
-  final _formKey = GlobalKey<FormState>();
-
-  final _memberIdCtrl = TextEditingController(text: 'AS-10201');
-  final _amountCtrl = TextEditingController();
-  final _narrationCtrl = TextEditingController();
-  final _bankTxnNoCtrl = TextEditingController();
-  final _bankNameCtrl = TextEditingController();
-  final _bankBranchCtrl = TextEditingController();
-
-  final DateTime _paymentDate = DateTime.now();
-  String _selectedPaymentMode = 'RTGS/NEFT';
-  final List<String> _paymentModes = ['RTGS/NEFT', 'Cheque', 'Cash', 'UPI'];
-
-  bool _isSearching = false;
-  bool _isSaving = false;
-  MemberDetails? _memberInfo;
+  final _id = TextEditingController();
+  final _amount = TextEditingController();
+  final _bankName = TextEditingController();
+  final _txn = TextEditingController();
+  final _branch = TextEditingController();
+  final _desc = TextEditingController();
+  AcRow? _m;
+  bool _finding = false;
+  bool _saving = false;
+  String? _mode;
+  String? _debit;
+  DateTime _payDate = DateTime.now();
+  DateTime _txnDate = DateTime.now();
+  List<AcRow> _banks = [];
 
   @override
   void initState() {
     super.initState();
-    _lookupMember();
+    AccountsService.banks().then((b) {
+      if (mounted) setState(() => _banks = b);
+    }).catchError((_) {});
   }
 
   @override
   void dispose() {
-    _memberIdCtrl.dispose();
-    _amountCtrl.dispose();
-    _narrationCtrl.dispose();
-    _bankTxnNoCtrl.dispose();
-    _bankNameCtrl.dispose();
-    _bankBranchCtrl.dispose();
+    for (final c in [_id, _amount, _bankName, _txn, _branch, _desc]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _lookupMember() async {
-    final code = _memberIdCtrl.text.trim();
-    if (code.isEmpty) return;
-
-    setState(() => _isSearching = true);
-    final details = await AccountsService.fetchMemberDetails(code);
-    if (!mounted) return;
-    setState(() {
-      _isSearching = false;
-      _memberInfo = details;
-    });
-  }
-
-  Future<void> _submitAdvancePayment() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
-    if (amount <= 0) {
-      _showSnackBar('Please enter a valid positive advance payment amount.', isError: true);
-      return;
-    }
-
-    setState(() => _isSaving = true);
-
-    final payDateStr = '${_paymentDate.day}/${_paymentDate.month}/${_paymentDate.year}';
-    final record = AdvancePaymentRecord(
-      paymentDate: payDateStr,
-      memberDetails: '${_memberInfo?.memberName ?? 'Member'} (${_memberIdCtrl.text.trim()})',
-      amount: amount,
-      paymentMode: _selectedPaymentMode,
-      referenceBank: '${_bankNameCtrl.text.trim().isNotEmpty ? _bankNameCtrl.text.trim() : 'SBI'} (${_bankTxnNoCtrl.text.trim().isNotEmpty ? _bankTxnNoCtrl.text.trim() : 'Ref #981023'})',
-      description: _narrationCtrl.text.trim(),
-      status: 'Completed',
-    );
-
-    final success = await AccountsService.submitAdvancePayment(record);
-    if (!mounted) return;
-    setState(() => _isSaving = false);
-
-    if (success) {
-      _showSnackBar('Advance payment of ₹ ${amount.toStringAsFixed(0)} submitted successfully!');
-      _amountCtrl.clear();
-      _narrationCtrl.clear();
-      _bankTxnNoCtrl.clear();
-      _bankNameCtrl.clear();
-      _bankBranchCtrl.clear();
-    } else {
-      _showSnackBar('Failed to submit advance payment. Please try again.', isError: true);
+  Future<void> _find() async {
+    if (_id.text.trim().isEmpty) return BkUi.toast(context, 'Please enter Member Login ID', error: true);
+    setState(() => _finding = true);
+    try {
+      final m = await AccountsService.findMember(_id.text, refresh: _m == null);
+      if (!mounted) return;
+      setState(() => _m = m);
+      if (m == null) BkUi.toast(context, 'No associate found with ID ${_id.text.trim()}', error: true);
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _finding = false);
     }
   }
 
-  void _showSnackBar(String msg, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: isError ? Colors.red : AppColors.maroon,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+  String _v(List<String> keys) {
+    final m = _m;
+    if (m == null) return '';
+    final kyc = m.raw['kycDocuments'];
+    final bank = m.raw['bankDetails'];
+    final v = m.s(keys);
+    if (v.isNotEmpty) return v;
+    for (final sub in [kyc, bank]) {
+      if (sub is Map) {
+        final x = AcRow(Map<String, dynamic>.from(sub)).s(keys);
+        if (x.isNotEmpty) return x;
+      }
+    }
+    return '';
   }
+
+  String get _photo {
+    final p = _v(['profilePic', 'profilePhoto', 'photo']);
+    if (p.isEmpty || p.startsWith('http') || p.startsWith('data:')) return p;
+    return 'http://192.168.1.15:5000${p.startsWith('/') ? '' : '/'}$p';
+  }
+
+  static String _bankLabel(AcRow b) {
+    final n = b.s(['bankName', 'name']);
+    final a = b.s(['accountNumber', 'accountNo']);
+    return a.isEmpty ? n : '$n ($a)';
+  }
+
+  Future<void> _submit() async {
+    final m = _m;
+    final amt = double.tryParse(_amount.text.trim()) ?? 0;
+    String? e;
+    if (m == null) e = 'Please find the member first';
+    if (amt <= 0) e ??= 'Please enter Amount';
+    if (_mode == null) e ??= 'Please select Payment Mode';
+    if (e != null) return BkUi.toast(context, e, error: true);
+    setState(() => _saving = true);
+    try {
+      final msg = await AccountsService.createAdvance({
+        'associateCode': _v(['associateCode', 'loginId', 'associateId']),
+        'amount': amt,
+        'paymentMode': _mode,
+        'paymentDate': AccountsService.apiDate(_payDate),
+        'debitBank': _debit ?? '',
+        'bankName': _bankName.text.trim().isEmpty ? (_debit ?? '').split(' (').first : _bankName.text.trim(),
+        'transactionRef': _txn.text.trim(),
+        'transactionDate': AccountsService.apiDate(_txnDate),
+        'bankBranch': _branch.text.trim(),
+        'description': _desc.text.trim(),
+        'remarks': _desc.text.trim(),
+      });
+      if (!mounted) return;
+      BkUi.toast(context, msg);
+      setState(() {
+        _amount.clear();
+        _txn.clear();
+        _desc.clear();
+      });
+    } catch (err) {
+      if (mounted) BkUi.toast(context, BkUi.err(err), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _info(String k, String v) => Expanded(
+    child: Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: BkUi.line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(k, style: const TextStyle(fontSize: 10.5, color: BkUi.slate, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 2),
+        Text(v.isEmpty ? '—' : v,
+            maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BkUi.ink)),
+      ]),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      drawer: const AdminDrawer(),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        titleSpacing: 0,
-        leading: Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.menu_rounded, color: AppColors.text, size: 28), onPressed: () => Scaffold.of(ctx).openDrawer())),
-        title: Row(
-          children: [
-            Image.asset(AppAssets.logo, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: AppColors.maroon, size: 28)),
-            const SizedBox(width: 8),
-            const Flexible(
-              child: Text('Advance Payment Processing', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text), overflow: TextOverflow.ellipsis),
-            ),
+    final name = _v(['name', 'fullName', 'associateName']);
+    return AcUi.page(
+      context,
+      title: 'Advance Payment',
+      icon: Icons.account_balance_wallet_rounded,
+      children: [
+        BkUi.hero(Icons.account_balance_wallet_rounded, 'Advance Payment Processing', 'Give an advance to an associate against commission'),
+        AcUi.filterCard('Member Lookup', Icons.person_search_rounded, [
+          AcUi.text(_id, 'Member Login ID *', 'Enter ID (e.g. DIR-533864)', Icons.badge_outlined, upper: true, onSubmit: _find),
+          const SizedBox(height: 12),
+          BkUi.primaryButton('Find Member', Icons.search_rounded, _finding, _finding ? null : _find),
+          if (_m != null) ...[
+            const SizedBox(height: 14),
+            Row(children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: BkUi.gold, width: 2), color: BkUi.cream),
+                clipBehavior: Clip.antiAlias,
+                child: _photo.isEmpty
+                    ? const Icon(Icons.person_rounded, color: BkUi.maroon, size: 32)
+                    : Image.network(_photo,
+                    fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person_rounded, color: BkUi.maroon, size: 32)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name.isEmpty ? '—' : name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: BkUi.ink)),
+                  Text(_v(['associateCode', 'loginId']), style: const TextStyle(color: BkUi.maroon, fontWeight: FontWeight.w800)),
+                ]),
+              ),
+              BkUi.pill('Verified Member', BkUi.green, icon: Icons.verified_rounded),
+            ]),
           ],
-        ),
-        actions: [IconButton(icon: const Icon(Icons.notifications_none_rounded, color: AppColors.text, size: 26), onPressed: () => context.go('/notifications')), const SizedBox(width: 8)],
-      ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(18),
-            children: [
-              const Text('Advance Payment Processing', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text)),
-              const SizedBox(height: 4),
-              const Text('Lookup member details and process advance payments with bank reference tracking', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-              const SizedBox(height: 16),
-
-              // Two Column Member Summary Card
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Member Lookup Card
-                  Expanded(
-                    child: Card(
-                      elevation: 2,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Member Lookup', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.maroon)),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _memberIdCtrl,
-                                    decoration: const InputDecoration(labelText: 'Member Login ID *', hintText: 'e.g. AS-10201', prefixIcon: Icon(Icons.badge_outlined, color: AppColors.maroon)),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.maroon, foregroundColor: Colors.white, minimumSize: const Size(0, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                                  onPressed: _lookupMember,
-                                  child: _isSearching ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text('Search'),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            if (_memberInfo != null) ...[
-                              CircleAvatar(radius: 28, backgroundColor: AppColors.cream, child: Text(_memberInfo!.memberName.substring(0, 2).toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon, fontSize: 18))),
-                              const SizedBox(height: 8),
-                              Text(_memberInfo!.memberName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                              Text('Code: ${_memberInfo!.memberId}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-
-                  // Quick Info Summary
-                  if (_memberInfo != null)
-                    Expanded(
-                      child: Card(
-                        elevation: 2,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Banking & KYC Info', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.maroon)),
-                              const SizedBox(height: 8),
-                              Text('Bank: ${_memberInfo!.bankName}', style: const TextStyle(fontSize: 12)),
-                              Text('Acc No: ${_memberInfo!.accountNumber}', style: const TextStyle(fontSize: 12)),
-                              Text('IFSC: ${_memberInfo!.ifscCode}', style: const TextStyle(fontSize: 12)),
-                              Text('PAN: ${_memberInfo!.panNo}', style: const TextStyle(fontSize: 12)),
-                              Text('Aadhaar: ${_memberInfo!.aadhaarNo}', style: const TextStyle(fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 18),
-
-              // Payment Entry Card
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-                child: Column(
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: const BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                      child: const Row(children: [Icon(Icons.payment_outlined, color: Colors.white, size: 20), SizedBox(width: 8), Text('Advance Payment Details', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold))]),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _amountCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(labelText: 'Advance Amount (₹) *', hintText: 'e.g. 25000', prefixIcon: Icon(Icons.payments_outlined, color: AppColors.maroon)),
-                                  validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: DropdownButtonFormField<String>(
-                                  initialValue: _selectedPaymentMode,
-                                  decoration: const InputDecoration(labelText: 'Payment Mode *', prefixIcon: Icon(Icons.payment, color: AppColors.maroon)),
-                                  items: _paymentModes.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-                                  onChanged: (val) {
-                                    if (val != null) setState(() => _selectedPaymentMode = val);
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _bankNameCtrl,
-                                  decoration: const InputDecoration(labelText: 'Bank Name', hintText: 'e.g. State Bank of India', prefixIcon: Icon(Icons.account_balance, color: AppColors.maroon)),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _bankTxnNoCtrl,
-                                  decoration: const InputDecoration(labelText: 'Txn / Cheque No.', hintText: 'e.g. Ref #981023', prefixIcon: Icon(Icons.receipt, color: AppColors.maroon)),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-
-                          TextFormField(
-                            controller: _narrationCtrl,
-                            maxLines: 2,
-                            decoration: const InputDecoration(labelText: 'Narration / Description *', hintText: 'Site travel and client meeting advance', prefixIcon: Icon(Icons.description_outlined, color: AppColors.maroon)),
-                            validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
-                          ),
-                          const SizedBox(height: 18),
-
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.maroon, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                            onPressed: _isSaving ? null : _submitAdvancePayment,
-                            icon: _isSaving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.check_circle_rounded, size: 20),
-                            label: Text(_isSaving ? 'Submitting...' : 'Submit Advance Payment', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+        ]),
+        if (_m != null)
+          BkUi.section(
+              Icons.info_outline_rounded,
+              'Quick Information Summary',
+              [
+                const SizedBox(height: 4),
+                const Text('Contact Details', style: TextStyle(fontWeight: FontWeight.w900, color: BkUi.maroon)),
+                Row(children: [
+                  _info('Email Address', _v(['email', 'emailId'])),
+                  const SizedBox(width: 8),
+                  _info('Mobile Number', _v(['mobile', 'mobileNo', 'phone']))
+                ]),
+                Row(children: [
+                  _info('Residential Address', _v(['address', 'residentialAddress']))
+                ]),
+                const SizedBox(height: 10),
+                const Text('Banking Information', style: TextStyle(fontWeight: FontWeight.w900, color: BkUi.maroon)),
+                Row(children: [
+                  _info('Account Number', _v(['accountNumber', 'accountNo'])),
+                  const SizedBox(width: 8),
+                  _info('Bank Name', _v(['bankName']))
+                ]),
+                Row(children: [
+                  _info('IFSC Code', _v(['ifscCode', 'ifsc']))
+                ]),
+                const SizedBox(height: 10),
+                const Text('KYC Documents', style: TextStyle(fontWeight: FontWeight.w900, color: BkUi.maroon)),
+                Row(children: [
+                  _info('Aadhar Number', _v(['aadharNumber', 'aadhaarNumber', 'aadharNo', 'aadhar'])),
+                  const SizedBox(width: 8),
+                  _info('PAN Number', _v(['panNumber', 'panNo', 'pan']))
+                ]),
+              ],
+              color: const Color(0xFF8A5A14)),
+        BkUi.section(Icons.payments_rounded, 'Payment Details Entry', [
+          BkUi.two(
+            AcUi.text(_amount, 'Amount (₹) *', '0.00', Icons.currency_rupee_rounded, number: true),
+            BkUi.drop('Payment Mode *', Icons.account_balance_rounded, _mode, BkUi.paymentModes, (v) => setState(() => _mode = v)),
           ),
-        ),
-      ),
-      bottomNavigationBar: _buildCustomBottomNavBar(context),
+          BkUi.two(
+            AcUi.date(context, 'Payment Date *', _payDate, (d) => setState(() => _payDate = d ?? _payDate), clearable: false),
+            BkUi.drop('Debit To Bank', Icons.account_balance_wallet_rounded, _debit, [for (final b in _banks) _bankLabel(b)],
+                    (v) => setState(() => _debit = v)),
+          ),
+          const SizedBox(height: 6),
+          const Text('Bank Transaction Info', style: TextStyle(fontWeight: FontWeight.w900, color: BkUi.maroon)),
+          BkUi.two(AcUi.text(_bankName, 'Bank Name', 'Enter Bank Name', Icons.account_balance_outlined),
+              AcUi.text(_txn, 'Transaction / Cheque No', 'Enter Number', Icons.tag_rounded)),
+          BkUi.two(AcUi.date(context, 'Transaction Date', _txnDate, (d) => setState(() => _txnDate = d ?? _txnDate), clearable: false),
+              AcUi.text(_branch, 'Bank Branch', 'Enter Branch', Icons.location_city_rounded)),
+          AcUi.text(_desc, 'Description / Narration', 'Enter payment description…', Icons.notes_rounded, lines: 2),
+        ]),
+        const SizedBox(height: 16),
+        BkUi.primaryButton('Submit Advance Payment', Icons.check_circle_rounded, _saving, _saving ? null : _submit, color: BkUi.green),
+      ],
     );
-  }
-
-  Widget _buildCustomBottomNavBar(BuildContext context) {
-    return AdminBottomNavBar(currentIndex: _currentNavIndex);
   }
 }

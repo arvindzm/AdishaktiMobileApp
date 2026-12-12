@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import '../admin_masters_models/masters_model.dart';
+import '../admin_plot_services/booking_service.dart';
 import '../core/storage/session_storage.dart';
 
 /// Masters service – LIVE backend APIs.
@@ -17,9 +18,10 @@ import '../core/storage/session_storage.dart';
 class MastersService {
   // ───────────────────────── HTTP setup ─────────────────────────
   // Web (Chrome) -> backend laptop IP first. Android emulator -> 10.0.2.2 first.
+  /// Same backend IP as BookingService (change it there: BookingService.serverIp)
   static List<String> get _baseUrls => kIsWeb
-      ? const ['http://192.168.1.15:5000/api', 'http://10.0.2.2:5000/api']
-      : const ['http://10.0.2.2:5000/api', 'http://192.168.1.15:5000/api'];
+      ? ['http://${BookingService.serverIp}:5000/api', 'http://192.168.1.21:5000/api']
+      : ['http://${BookingService.serverIp}:5000/api', 'http://10.0.2.2:5000/api'];
   static String? _workingBaseUrl;
 
   static final Dio _dio = Dio(BaseOptions(
@@ -61,13 +63,19 @@ class MastersService {
         // Server answered (400/401/404/500...) -> do not try the other server, show its message.
         if (e.response != null) {
           _workingBaseUrl = base;
+          final d = e.response?.data;
+          final m = d is Map ? (d['message'] ?? d['error'] ?? d['msg']) : null;
+          debugPrint(
+              '[MASTERS] $method $base$path -> ${e.response?.statusCode} ${d is Map ? d : d.toString().replaceAll(RegExp(r'<[^>]*>'), ' ').trim()}');
+          // JSON 404 with a message = the route EXISTS and the server said something real
+          if (e.response?.statusCode == 404 && m != null && m.toString().trim().isNotEmpty) {
+            throw _ServerSaid('${m.toString().trim()} (404 on /api$path)');
+          }
           throw Exception(_errorMessage(e));
         }
       }
     }
-    throw Exception(lastError is DioException
-        ? 'Server not reachable. Please check backend is running.'
-        : 'Something went wrong. Please try again.');
+    throw Exception(lastError is DioException ? 'Server not reachable. Please check backend is running.' : 'Something went wrong. Please try again.');
   }
 
   static String _errorMessage(DioException e) {
@@ -86,7 +94,21 @@ class MastersService {
     if (d is List) return d;
     if (d is! Map || depth > 3) return const [];
     for (final k in [
-      'data', 'projects', 'sectors', 'plotSizes', 'sizes', 'plcs', 'plots', 'blocks', 'records', 'docs', 'items', 'rows', 'result', 'results', 'list'
+      'data',
+      'projects',
+      'sectors',
+      'plotSizes',
+      'sizes',
+      'plcs',
+      'plots',
+      'blocks',
+      'records',
+      'docs',
+      'items',
+      'rows',
+      'result',
+      'results',
+      'list'
     ]) {
       final v = d[k];
       if (v is List) return v;
@@ -201,11 +223,12 @@ class MastersService {
 
   static PlotMasterItem _plot(dynamic raw) {
     final j = _map(raw);
-    final priceNum = _num(j, ['totalCost', 'plotAmount', 'price', 'totalPrice', 'amount']);
+    var priceNum = _num(j, ['totalCost', 'totalAmount', 'netAmount', 'plotAmount', 'price', 'totalPrice', 'amount']);
+    if (priceNum == 0) priceNum = _num(j, ['areaSqFt', 'plotArea', 'area']) * _num(j, ['plotRate', 'rate']);
     final priceTxt = priceNum > 0 ? priceNum.toStringAsFixed(0) : _pick(j, ['price', 'totalPrice', 'amount']);
-    var sizeTxt = _pick(j, ['plotSizeLabel', 'sizeDisplayName', 'size', 'sizeName']);
+    var sizeTxt = _pick(j, ['plotSize', 'plotSizeLabel', 'sizeDisplayName', 'size', 'sizeName']);
     if (sizeTxt.isEmpty || RegExp(r'^[a-f0-9]{24}$').hasMatch(sizeTxt)) {
-      final a = _num(j, ['plotArea', 'area']);
+      final a = _num(j, ['areaSqFt', 'plotArea', 'area']);
       sizeTxt = a > 0 ? '${a.toStringAsFixed(0)} Sq/Ft' : '';
     }
     final no = _pick(j, ['plotNumber', 'plotNo', 'number', 'name']);
@@ -215,10 +238,22 @@ class MastersService {
       sectorName: _pick(j, ['sectorName', 'sector']),
       blockName: _pick(j, ['blockName', 'block']),
       sizeDisplayName: sizeTxt,
-      plcName: _pick(j, ['plcNames', 'plcName', 'plc']),
+      plcName: _plcNamesOf(j),
       plotNumber: no.isEmpty ? '' : (no.toLowerCase().contains('plot') ? no : 'Plot #$no'),
       price: priceTxt.isEmpty ? '' : (priceTxt.startsWith('₹') ? priceTxt : '₹ ${priceNum.toStringAsFixed(0)}'),
     );
+  }
+
+  /// applicablePlcs can be ["Corner", ...] or [{name: ...}, ...]
+  static String _plcNamesOf(Map<String, dynamic> j) {
+    final l = j['applicablePlcs'] ?? j['plcs'];
+    if (l is List && l.isNotEmpty) {
+      return l
+          .map((e) => e is Map ? _pick(_map(e), ['name', 'plcName', 'title']) : '$e')
+          .where((x) => x.isNotEmpty && !RegExp(r'^[a-f0-9]{24}$').hasMatch(x))
+          .join(', ');
+    }
+    return _pick(j, ['plcNames', 'plcName', 'plc']);
   }
 
   static BlockMaster _block(dynamic raw, ProjectMaster p) {
@@ -242,8 +277,6 @@ class MastersService {
   static Future<bool> saveProject(ProjectMaster project) async {
     await _auto('POST', _projectPaths, () => _projectPath, (p) => _projectPath = p, data: {
       'name': project.name,
-      'projectName': project.name,
-      'address': project.address,
       'location': project.address,
     });
     return true;
@@ -252,8 +285,6 @@ class MastersService {
   static Future<bool> updateProject(String id, ProjectMaster project) async {
     await _auto('PUT', _projectPaths, () => _projectPath, (p) => _projectPath = p, suffix: '/${Uri.encodeComponent(id)}', data: {
       'name': project.name,
-      'projectName': project.name,
-      'address': project.address,
       'location': project.address,
     });
     return true;
@@ -276,19 +307,15 @@ class MastersService {
     return _findList(res).map(_plotSize).toList();
   }
 
+  /// POST/PUT /plot-sizes  {width, widthInch, height, heightInch, totalArea, unit, measurementUnit}
   static Map<String, dynamic> _plotSizeBody(PlotSizeMaster s, String unit) => {
     'width': s.widthFt,
-    'length': s.heightFt,
+    'widthInch': 0,
     'height': s.heightFt,
-    'widthFt': s.widthFt,
-    'heightFt': s.heightFt,
-    'area': s.areaSqFt,
-    'areaSqFt': s.areaSqFt,
-    'plotArea': s.areaSqFt,
+    'heightInch': 0,
     'totalArea': s.areaSqFt,
     'unit': unit,
     'measurementUnit': unit,
-    'size': '${s.widthFt.toStringAsFixed(0)}x${s.heightFt.toStringAsFixed(0)}',
   };
 
   static Future<bool> savePlotSize(PlotSizeMaster size, {String unit = 'Sq/Ft'}) async {
@@ -312,16 +339,11 @@ class MastersService {
     return _findList(res).map(_plc).where((p) => p.name.isNotEmpty).toList();
   }
 
+  /// POST/PUT /plc  {name, chargePercent, description}
   static Map<String, dynamic> _plcBody(PlcMaster p) => {
     'name': p.name,
-    'rate': p.chargePercent,
-    'chargeType': 'percentage',
-    'status': 'Active',
-    'plcName': p.name,
-    'percentage': p.chargePercent,
     'chargePercent': p.chargePercent,
-    'value': p.chargePercent,
-    'plcCharge': p.chargePercent,
+    'description': '',
   };
 
   static Future<bool> savePlc(PlcMaster plc) async {
@@ -340,9 +362,33 @@ class MastersService {
   }
 
   // ═════════════════════ 4. PLOT MASTER (API) ═════════════════════
+  /// GET /plots/inventory?status=all
   static Future<List<PlotMasterItem>> fetchPlots() async {
-    final res = await _auto('GET', _plotPaths, () => _plotPath, (p) => _plotPath = p);
+    final res = await _request('GET', '/plots/inventory?status=all');
     return _findList(res).map(_plot).toList();
+  }
+
+  /// GET /plots/filters-meta?site=&sector=   (dropdown options)
+  static Future<dynamic> fetchPlotFiltersMeta({String site = '', String sector = ''}) =>
+      _request('GET', '/plots/filters-meta?site=${Uri.encodeComponent(site)}&sector=${Uri.encodeComponent(sector)}');
+
+  /// GET /plots/prefixes
+  static Future<List<String>> fetchPlotPrefixes() async {
+    final res = await _request('GET', '/plots/prefixes');
+    return _findList(res).map((e) => e is Map ? _pick(_map(e), ['prefix', 'name', 'value']) : '$e').where((x) => x.isNotEmpty).toList();
+  }
+
+  /// PATCH /plots/:id/status  {status, customerName, associateCode, bookingNo, remarks}
+  static Future<bool> updatePlotStatus(String id, String status,
+      {String customerName = '', String associateCode = '', String bookingNo = '', String remarks = ''}) async {
+    await _request('PATCH', '/plots/${Uri.encodeComponent(id)}/status', data: {
+      'status': status,
+      'customerName': customerName,
+      'associateCode': associateCode,
+      'bookingNo': bookingNo,
+      'remarks': remarks,
+    });
+    return true;
   }
 
   static Map<String, dynamic> _plotBody(PlotMasterItem p) {
@@ -382,13 +428,14 @@ class MastersService {
   }
 
   // ═════════════════ SECTOR & BLOCK MASTER (API, path auto-detected) ═════════════════
-  static const _projectPaths = ['/projects', '/masters/projects', '/masters/sites', '/sites'];
+  // NEW Master API (API\\Login backend) – one route per master
+  static const _projectPaths = ['/projects'];
   static String? _projectPath;
-  static const _sectorPaths = ['/masters/sectors', '/sectors', '/sector'];
-  static const _blockPaths = ['/masters/blocks', '/blocks', '/block'];
-  static const _sizePaths = ['/masters/plot-sizes', '/plot-sizes', '/plotsizes', '/plot-size', '/sizes'];
-  static const _plcPaths = ['/masters/plcs', '/plc', '/plcs'];
-  static const _plotPaths = ['/masters/plots', '/plots', '/plot-masters', '/master/plots', '/plot'];
+  static const _sectorPaths = ['/sectors'];
+  static const _blockPaths = ['/blocks'];
+  static const _sizePaths = ['/plot-sizes'];
+  static const _plcPaths = ['/plc'];
+  static const _plotPaths = ['/plots'];
   static String? _sizePath;
   static String? _plcPath;
   static String? _plotPath;
@@ -396,8 +443,8 @@ class MastersService {
   static String? _blockPath;
 
   /// Tries the candidate paths until the backend answers (not 404) and remembers it.
-  static Future<dynamic> _auto(String method, List<String> paths, String? Function() get,
-      void Function(String) set, {String suffix = '', Object? data}) async {
+  static Future<dynamic> _auto(String method, List<String> paths, String? Function() get, void Function(String) set,
+      {String suffix = '', Object? data}) async {
     final known = get();
     final order = [if (known != null) known, ...paths.where((p) => p != known)];
     Object? last;
@@ -419,6 +466,7 @@ class MastersService {
         set(p);
         return r;
       } catch (e) {
+        if (e is _ServerSaid) rethrow; // real answer from an existing route
         last = e;
         final msg = e.toString();
         // 404 / not found -> try next path; anything else is a real error
@@ -430,6 +478,10 @@ class MastersService {
     if (emptyPath != null) {
       set(emptyPath);
       return emptyAnswer;
+    }
+    debugPrint('[MASTERS] $method $suffix -> 404 on all of: ${order.join(', ')}');
+    if (last != null && last.toString().contains('404')) {
+      throw Exception('API not found (404) – tried ${order.map((p) => '/api$p$suffix').join(', ')}');
     }
     throw last ?? Exception('API not found');
   }
@@ -461,22 +513,33 @@ class MastersService {
   static Future<List<SectorMaster>> fetchAllSectors([List<ProjectMaster> projects = const []]) async {
     final res = await _auto('GET', _sectorPaths, () => _sectorPath, (p) => _sectorPath = p);
     debugPrint('[MASTERS] sectors from $_sectorPath -> $res');
-    return _findList(res).map((raw) {
+    return _findList(res)
+        .map((raw) {
       final j = _map(raw);
+      final pName = _projectNameOf(j, projects);
+      final pId = _idOf(j, ['projectId', 'siteId', 'project', 'site']);
       return SectorMaster(
         id: _id(j),
-        projectId: _idOf(j, ['projectId', 'siteId', 'project', 'site']),
-        projectName: _projectNameOf(j, projects),
+        projectId: pId.isNotEmpty ? pId : _projectIdByName(pName, projects),
+        projectName: pName,
         name: _pickName(j, ['sectorName', 'sector_name', 'name', 'sector', 'title']),
       );
-    }).where((s) => s.name.isNotEmpty).toList();
+    })
+        .where((s) => s.name.isNotEmpty)
+        .toList();
   }
 
+  /// POST/PUT /sectors  {siteName, name}
   static Map<String, dynamic> _sectorBody(SectorMaster s) => {
-    'projectId': s.projectId, 'siteId': s.projectId, 'project': s.projectId, 'site': s.projectId,
-    'projectName': s.projectName, 'siteName': s.projectName, 'site_name': s.projectName,
-    'name': s.name, 'sectorName': s.name, 'sector_name': s.name,
+    'siteName': s.projectName,
+    'name': s.name,
   };
+
+  /// project id from a site name (new API sends only siteName)
+  static String _projectIdByName(String name, List<ProjectMaster> projects) {
+    final m = projects.where((p) => p.name.trim().toLowerCase() == name.trim().toLowerCase());
+    return m.isEmpty ? '' : m.first.id;
+  }
 
   static Future<bool> createSector(SectorMaster s) async {
     await _auto('POST', _sectorPaths, () => _sectorPath, (p) => _sectorPath = p, data: _sectorBody(s));
@@ -493,39 +556,46 @@ class MastersService {
     return true;
   }
 
-  static Future<List<BlockMaster>> fetchAllBlocks(
-      [List<ProjectMaster> projects = const [], List<SectorMaster> sectors = const []]) async {
+  static Future<List<BlockMaster>> fetchAllBlocks([List<ProjectMaster> projects = const [], List<SectorMaster> sectors = const []]) async {
     final res = await _auto('GET', _blockPaths, () => _blockPath, (p) => _blockPath = p);
     debugPrint('[MASTERS] blocks from $_blockPath -> $res');
-    return _findList(res).map((raw) {
+    final rawList = _findList(res);
+    return rawList
+        .map((raw) {
       final j = _map(raw);
-      final sectorId = _idOf(j, ['sectorId', 'sector']);
+      var sectorId = _idOf(j, ['sectorId', 'sector']);
       var sectorName = _pickName(j, ['sectorName', 'sector']);
       if (sectorName.isEmpty || RegExp(r'^[a-f0-9]{24}$').hasMatch(sectorName)) {
         final m = sectors.where((x) => x.id == sectorId);
         sectorName = m.isNotEmpty ? m.first.name : '';
       }
+      final pName = _projectNameOf(j, projects);
+      var pId = _idOf(j, ['projectId', 'siteId', 'project', 'site']);
+      if (pId.isEmpty) pId = _projectIdByName(pName, projects);
+      if (sectorId.isEmpty || !sectors.any((x) => x.id == sectorId)) {
+        final m = sectors.where((x) =>
+        x.name.trim().toLowerCase() == sectorName.trim().toLowerCase() &&
+            (x.projectName.isEmpty || x.projectName.trim().toLowerCase() == pName.trim().toLowerCase()));
+        if (m.isNotEmpty) sectorId = m.first.id;
+      }
       return BlockMaster(
         id: _id(j),
-        projectId: _idOf(j, ['projectId', 'siteId', 'project', 'site']),
-        projectName: _projectNameOf(j, projects),
+        projectId: pId,
+        projectName: pName,
         sectorId: sectorId,
         sectorName: sectorName,
         name: _pickName(j, ['blockName', 'block_name', 'name', 'block', 'title']),
       );
-    }).where((b) => b.name.isNotEmpty).toList();
+    })
+        .where((b) => b.name.isNotEmpty)
+        .toList();
   }
 
+  /// POST/PUT /blocks  {siteName, sectorName, name}
   static Map<String, dynamic> _blockBody(BlockMaster b) => {
-    // site (project) – id + name in every common field name
-    'projectId': b.projectId, 'siteId': b.projectId, 'project': b.projectId, 'site': b.projectId,
-    'projectName': b.projectName, 'siteName': b.projectName, 'site_name': b.projectName,
-    // sector (optional)
-    if (b.sectorId.isNotEmpty) 'sectorId': b.sectorId,
-    if (b.sectorId.isNotEmpty) 'sector': b.sectorId,
-    'sectorName': b.sectorName, 'sector_name': b.sectorName,
-    // block
-    'name': b.name, 'blockName': b.name, 'block_name': b.name, 'block': b.name,
+    'siteName': b.projectName,
+    'sectorName': b.sectorName,
+    'name': b.name,
   };
 
   static Future<bool> createBlock(BlockMaster b) async {
@@ -549,16 +619,14 @@ class MastersService {
   static final List<BankMaster> _banksDatabase = [];
   static final List<AccountHeadMaster> _accountHeadsDatabase = [];
 
-  static Future<List<SectorMaster>> fetchSectors(String projectId) async =>
-      _sectorsDatabase.where((s) => s.projectId == projectId).toList();
+  static Future<List<SectorMaster>> fetchSectors(String projectId) async => _sectorsDatabase.where((s) => s.projectId == projectId).toList();
 
   static Future<bool> saveSector(SectorMaster sector) async {
     _sectorsDatabase.add(sector);
     return true;
   }
 
-  static Future<List<BlockMaster>> fetchBlocks(String sectorId) async =>
-      _blocksDatabase.where((b) => b.sectorId == sectorId).toList();
+  static Future<List<BlockMaster>> fetchBlocks(String sectorId) async => _blocksDatabase.where((b) => b.sectorId == sectorId).toList();
 
   static Future<bool> saveBlock(BlockMaster block) async {
     _blocksDatabase.add(block);
@@ -566,7 +634,7 @@ class MastersService {
   }
 
   // ───── BANK MASTER: tries the backend (/banks …); if it has no bank API, keeps them in app memory ─────
-  static const _bankPaths = ['/masters/banks', '/banks', '/bank', '/bank-masters'];
+  static const _bankPaths = ['/banks'];
   static String? _bankPath;
   static bool _bankApiMissing = false;
 
@@ -574,21 +642,25 @@ class MastersService {
     if (_bankApiMissing) return List.of(_banksDatabase);
     try {
       final res = await _auto('GET', _bankPaths, () => _bankPath, (p) => _bankPath = p);
-      return _findList(res).map((raw) {
+      return _findList(res)
+          .map((raw) {
         final j = _map(raw);
         final assoc = _pickName(j, ['accountHolder', 'accountHolderName', 'associateName', 'holderName']);
         final aid = _pickName(j, ['associateId', 'loginId', 'associateCode', 'userId']);
         return BankMaster(
           id: _id(j),
           bankName: _pick(j, ['bankName', 'bank']),
-          branchName: [_pick(j, ['siteName', 'projectName']), _pick(j, ['branch', 'branchName', 'address', 'bankAddress'])]
-              .where((x) => x.isNotEmpty)
-              .join(' • ') +
+          branchName: [
+            _pick(j, ['siteName', 'projectName']),
+            _pick(j, ['branch', 'branchName', 'address', 'bankAddress'])
+          ].where((x) => x.isNotEmpty).join(' • ') +
               ([assoc, aid].where((x) => x.isNotEmpty).isEmpty ? '' : '  •  ${[assoc, aid].where((x) => x.isNotEmpty).join(' – ')}'),
           accountNumber: _pick(j, ['accountNo', 'accountNumber', 'account']),
           ifscCode: _pick(j, ['ifsc', 'ifscCode', 'IFSC']),
         );
-      }).where((b) => b.bankName.isNotEmpty).toList();
+      })
+          .where((b) => b.bankName.isNotEmpty)
+          .toList();
     } on Exception catch (e) {
       if (e.toString().toLowerCase().contains('404') || e.toString().toLowerCase().contains('not found')) {
         _bankApiMissing = true;
@@ -601,8 +673,7 @@ class MastersService {
   /// PUT /masters/banks/:id
   static Future<bool> updateBank(String id, Map<String, dynamic> updates) async {
     if (id.trim().isEmpty) throw Exception('Bank ID is required.');
-    await _auto('PUT', _bankPaths, () => _bankPath, (p) => _bankPath = p,
-        suffix: '/${Uri.encodeComponent(id)}', data: updates);
+    await _auto('PUT', _bankPaths, () => _bankPath, (p) => _bankPath = p, suffix: '/${Uri.encodeComponent(id)}', data: updates);
     return true;
   }
 
@@ -644,58 +715,72 @@ class MastersService {
     return true;
   }
 
-  /// Create MANY plots in ONE call: POST /masters/plots with a JSON array (1–1000).
-  /// If the server does not accept an array, plots are sent one by one.
-  static Future<int> createPlotsBulk(List<Map<String, dynamic>> plots) async {
-    if (plots.isEmpty || plots.length > 1000) {
-      throw Exception('Submit between 1 and 1000 plots.');
-    }
-    if (plots.length > 1) {
-      try {
-        await _auto('POST', _plotPaths, () => _plotPath, (p) => _plotPath = p, data: plots);
-        return plots.length;
-      } catch (e) {
-        final m = e.toString().toLowerCase();
-        // duplicate / permission / login errors are real -> show them
-        if (m.contains('duplicate') || m.contains('already') || m.contains('401') ||
-            m.contains('403') || m.contains('unauthor') || m.contains('not reachable')) {
-          rethrow;
-        }
-      }
-    }
-    var made = 0;
-    for (final p in plots) {
-      await createPlotRaw(p);
-      made++;
-    }
-    return made;
+  /// POST /plots – one plot, or a range (prefix + fromPlot..toPlot) in ONE call.
+  static Future<bool> createPlotRange(Map<String, dynamic> body) async {
+    await _request('POST', '/plots', data: body);
+    return true;
   }
 
-  /// Update a plot with the API field names (PUT /masters/plots/:id).
+  /// POST /plots/bulk – many ready plot objects
+  static Future<int> createPlotsBulk(List<Map<String, dynamic>> plots) async {
+    if (plots.isEmpty || plots.length > 1000) throw Exception('Submit between 1 and 1000 plots.');
+    await _request('POST', '/plots/bulk', data: {'plots': plots});
+    return plots.length;
+  }
+
+  /// PUT /plots/:id
   static Future<bool> updatePlotRaw(String id, Map<String, dynamic> updates) async {
     if (id.trim().isEmpty) throw Exception('Plot ID is required.');
-    await _auto('PUT', _plotPaths, () => _plotPath, (p) => _plotPath = p,
-        suffix: '/${Uri.encodeComponent(id)}', data: updates);
+    await _auto('PUT', _plotPaths, () => _plotPath, (p) => _plotPath = p, suffix: '/${Uri.encodeComponent(id)}', data: updates);
     return true;
   }
 
-  /// Create ONE plot with the full website fields (site, sector, block, size, rate, PLC, status…).
-  static Future<bool> createPlotRaw(Map<String, dynamic> body) async {
-    await _auto('POST', _plotPaths, () => _plotPath, (p) => _plotPath = p, data: body);
-    return true;
+  /// POST /plots (one plot)
+  static Future<bool> createPlotRaw(Map<String, dynamic> body) => createPlotRange(body);
+
+  /// GET /account-heads
+  static Future<List<AccountHeadMaster>> fetchAccountHeads() async {
+    try {
+      final res = await _request('GET', '/account-heads');
+      return _findList(res)
+          .map((raw) {
+        final j = _map(raw);
+        return AccountHeadMaster(id: _id(j), headName: _pick(j, ['name', 'headName']), headType: _pick(j, ['headType', 'type']));
+      })
+          .where((h) => h.headName.isNotEmpty)
+          .toList();
+    } catch (e) {
+      debugPrint('[MASTERS] account heads: $e');
+      return List.of(_accountHeadsDatabase);
+    }
   }
 
-  static Future<List<AccountHeadMaster>> fetchAccountHeads() async => List.of(_accountHeadsDatabase);
-
+  /// POST /account-heads  {name, headType, description}
   static Future<bool> saveAccountHead(AccountHeadMaster head) async {
-    _accountHeadsDatabase.add(head);
+    await _request('POST', '/account-heads', data: {'name': head.headName, 'headType': head.headType, 'description': ''});
     return true;
+  }
+
+  /// PUT /account-heads/:id
+  static Future<bool> updateAccountHead(String id, AccountHeadMaster head) async {
+    await _request('PUT', '/account-heads/${Uri.encodeComponent(id)}', data: {'name': head.headName, 'headType': head.headType, 'description': ''});
+    return true;
+  }
+
+  /// DELETE /account-heads/:id
+  static Future<bool> deleteAccountHead(String id) async {
+    await _request('DELETE', '/account-heads/${Uri.encodeComponent(id)}');
+    return true;
+  }
+
+  /// GET /banks/associates/search?q=
+  static Future<List<Map<String, dynamic>>> searchBankAssociates(String q) async {
+    final res = await _request('GET', '/banks/associates/search?q=${Uri.encodeComponent(q)}');
+    return _findList(res).map(_map).toList();
   }
 
   // ═════════════════ SET CHARGES (TDS % + Admin Charge %) ═════════════════
-  static const _chargePaths = [
-    '/settings/charges', '/charges', '/set-charges', '/commission-settings', '/settings/commission', '/settings',
-  ];
+  static const _chargePaths = ['/charges'];
   static String? _chargePath;
 
   static ChargesSettings _charges(dynamic raw) {
@@ -714,6 +799,13 @@ class MastersService {
   static Future<(ChargesSettings?, List<ChargesSettings>)> fetchCharges() async {
     final res = await _auto('GET', _chargePaths, () => _chargePath, (p) => _chargePath = p);
     debugPrint('[MASTERS] charges from $_chargePath -> $res');
+    List<ChargesSettings> extraHistory = [];
+    try {
+      final h = await _request('GET', '/charges/history');
+      extraHistory = _findList(h).map(_charges).toList();
+    } catch (e) {
+      debugPrint('[MASTERS] /charges/history: $e');
+    }
     ChargesSettings? current;
     var history = <ChargesSettings>[];
     if (res is Map) {
@@ -731,24 +823,14 @@ class MastersService {
     } else if (res is List) {
       history = res.map(_charges).toList();
     }
-    current ??= history.where((x) => x.active).isNotEmpty
-        ? history.firstWhere((x) => x.active)
-        : (history.isNotEmpty ? history.first : null);
+    if (extraHistory.isNotEmpty) history = extraHistory;
+    current ??= history.where((x) => x.active).isNotEmpty ? history.firstWhere((x) => x.active) : (history.isNotEmpty ? history.first : null);
     return (current, history);
   }
 
   static Future<bool> saveCharges(double tds, double adminCharge) async {
-    final body = {
-      'tds': tds, 'tdsPercent': tds, 'tdsPercentage': tds,
-      'adminCharge': adminCharge, 'adminChargePercent': adminCharge, 'adminChargePercentage': adminCharge,
-    };
-    try {
-      await _auto('POST', _chargePaths, () => _chargePath, (p) => _chargePath = p, data: body);
-    } catch (e) {
-      final m = e.toString().toLowerCase();
-      if (!(m.contains('405') || m.contains('method') || m.contains('404'))) rethrow;
-      await _auto('PUT', _chargePaths, () => _chargePath, (p) => _chargePath = p, data: body);
-    }
+    // PUT /charges  {tds, adminCharge}
+    await _request('PUT', '/charges', data: {'tds': tds, 'adminCharge': adminCharge});
     return true;
   }
 }
@@ -767,4 +849,12 @@ class ChargesSettings {
   final String updatedBy;
   final String updatedAt;
   final bool active;
+}
+
+/// The server answered on an existing route (JSON message) – do not try other routes.
+class _ServerSaid implements Exception {
+  _ServerSaid(this.message);
+  final String message;
+  @override
+  String toString() => message;
 }

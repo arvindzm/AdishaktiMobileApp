@@ -1,23 +1,13 @@
-import 'dart:convert';
-import 'dart:math' as math;
-
-import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import '../../../core/constants/app_assets.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/storage/session_storage.dart';
-
-// Colors used across the login screen and painters
-const Color _maroon = Color(0xFF6B0F1A);
-const Color _deepMaroon = Color(0xFF380808);
-const Color _darkest = Color(0xFF240404);
-const Color _gold = Color(0xFFD4AF37);
-const Color _goldL = Color(0xFFFFE08A);
-const Color _ink = Color(0xFF1E293B);
-const Color _slate = Color(0xFF64748B);
+import '../../../admin_plot_services/booking_service.dart';
+import '../../admin/common/widgets/admin_drawer.dart' show AdminSidebarAccess;
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -26,7 +16,7 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin {
+class _LoginScreenState extends State<LoginScreen> {
   final _userController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -34,22 +24,10 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   bool _obscurePassword = true;
   bool _isLoading = false;
 
-  // Animation Controllers
-  late final AnimationController _bgAnimCtrl;       // 20s background loop (sparkles)
-  late final AnimationController _entryAnimCtrl;    // 600ms entrance fade + slide up
-  late final AnimationController _buttonPressCtrl; // 160ms button press scale
-  late final AnimationController _shineAnimCtrl;   // 4s button shine sweep
-
-  // Focus Nodes for glowing input fields
-  final FocusNode _userFocusNode = FocusNode();
-  final FocusNode _passwordFocusNode = FocusNode();
-  bool _isUserFocused = false;
-  bool _isPasswordFocused = false;
-
   // Backend API Configuration with candidate base URLs
   final Dio _dio = Dio(
     BaseOptions(
-      baseUrl: kIsWeb ? 'http://192.168.1.15:5000/api' : 'http://10.0.2.2:5000/api',
+      baseUrl: 'http://10.0.2.2:5000/api',
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 15),
       headers: {
@@ -58,59 +36,50 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     ),
   );
 
-  final List<String> _baseUrls = const [
-    'http://192.168.1.15:5000/api',
+  // Same server as the rest of the app (BookingService.serverIp), emulator as fallback
+  List<String> get _baseUrls => [
+    'http://${BookingService.serverIp}:5000/api',
     'http://10.0.2.2:5000/api',
   ];
 
-  @override
-  void initState() {
-    super.initState();
+  /// Saves name / email / code from the login response (sidebar + app bar show them)
+  Future<void> _saveProfileFrom(dynamic data) async {
+    if (data is! Map) return;
+    Map? u;
+    for (final k in ['user', 'admin', 'employee', 'associate', 'customer', 'data']) {
+      final v = data[k];
+      if (v is Map) {
+        u = v['user'] is Map ? v['user'] as Map : v;
+        break;
+      }
+    }
+    u ??= data;
+    String pick(List<String> keys) {
+      for (final k in keys) {
+        final v = (u![k] ?? '').toString().trim();
+        if (v.isNotEmpty && v != 'null') return v;
+      }
+      return '';
+    }
 
-    _bgAnimCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 20),
-    )..repeat();
-
-    _entryAnimCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    )..forward();
-
-    _buttonPressCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 160),
-    );
-
-    _shineAnimCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 4),
-    )..repeat();
-
-    _userFocusNode.addListener(() {
-      setState(() => _isUserFocused = _userFocusNode.hasFocus);
-    });
-    _passwordFocusNode.addListener(() {
-      setState(() => _isPasswordFocused = _passwordFocusNode.hasFocus);
-    });
+    var name = pick(['fullName', 'name', 'displayName', 'adminName', 'userName', 'username']);
+    if (name.isEmpty) name = '${pick(['firstName'])} ${pick(['lastName'])}'.trim();
+    final email = pick(['email', 'emailId']);
+    final code = pick(['employeeCode', 'adminCode', 'userCode', 'code']);
+    if (name.isNotEmpty && !RegExp(r'^[0-9]+$').hasMatch(name)) await SessionStorage.saveUserName(name);
+    if (email.isNotEmpty) await SessionStorage.saveUserEmail(email);
+    if (code.isNotEmpty) await SessionStorage.saveUserCode(code);
   }
 
   @override
   void dispose() {
-    _bgAnimCtrl.dispose();
-    _entryAnimCtrl.dispose();
-    _buttonPressCtrl.dispose();
-    _shineAnimCtrl.dispose();
-
-    _userFocusNode.dispose();
-    _passwordFocusNode.dispose();
-
     _userController.dispose();
     _passwordController.dispose();
     _dio.close();
     super.dispose();
   }
 
+  // ───────── Role check: the account returned by the server MUST match the selected role ─────────
   /// Reads the role from the JWT token payload (if the token has one).
   String _roleFromToken(String token) {
     try {
@@ -118,7 +87,9 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       if (parts.length < 2) return '';
       final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
       if (payload is Map) {
-        final r = payload['role'] ?? payload['userType'] ?? payload['type'] ??
+        final r = payload['role'] ??
+            payload['userType'] ??
+            payload['type'] ??
             (payload['user'] is Map ? (payload['user']['role'] ?? payload['user']['userType']) : null);
         return (r ?? '').toString();
       }
@@ -130,38 +101,62 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   String _serverRole(dynamic data, String token, String usedPath) {
     String norm(String r) {
       final x = r.toLowerCase();
+      if (x.contains('employee') || x.contains('staff')) return 'employee';
       if (x.contains('admin')) return 'admin';
       if (x.contains('associate') || x.contains('agent') || x.contains('partner')) return 'associate';
       if (x.contains('customer') || x.contains('client')) return 'customer';
       return '';
     }
+
     if (data is Map) {
       final maps = <Map>[data];
-      for (final k in ['user', 'data', 'customer', 'admin']) {
+      for (final k in ['user', 'data', 'associate', 'customer', 'admin']) {
         if (data[k] is Map) maps.add(data[k] as Map);
         if (data['data'] is Map && (data['data'] as Map)[k] is Map) maps.add((data['data'] as Map)[k] as Map);
       }
       for (final m in maps) {
-        for (final k in ['role', 'userRole', 'userType', 'accountType']) {
+        for (final k in ['role', 'userRole', 'userType', 'type', 'accountType']) {
           final v = m[k];
           if (v != null && norm(v.toString()).isNotEmpty) return norm(v.toString());
         }
       }
+      // response keys tell the account type
       if (data['customer'] is Map || (data['data'] is Map && (data['data'] as Map)['customer'] is Map)) return 'customer';
+      if (data['associate'] is Map || (data['data'] is Map && (data['data'] as Map)['associate'] is Map)) return 'associate';
+      if (data['admin'] is Map) return 'admin';
     }
-    final t = norm(_roleFromToken(token));
-    if (t.isNotEmpty) return t;
+    final fromToken = norm(_roleFromToken(token));
+    if (fromToken.isNotEmpty) return fromToken;
+    // role-specific login APIs
     if (usedPath == '/associates/login') return 'associate';
     if (usedPath == '/customers/login') return 'customer';
+    if (usedPath == '/users/login') return 'employee';
     return '';
   }
 
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
+  /// true = this login is allowed for the selected role.
+  bool _roleAllowed(String selected, String server, String username) {
+    final want = selected.toLowerCase();
+    if (server.isNotEmpty) return server == want;
+    // Server gave no role at all -> decide from the ID format
+    final u = username.toUpperCase();
+    final looksAssociate = RegExp(r'^(DIR|LVL|AS|ASC)-').hasMatch(u);
+    if (want == 'admin') return !looksAssociate;
+    if (want == 'associate') return looksAssociate;
+    return !looksAssociate; // customer
   }
 
+  void _showError(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: Colors.red),
+    );
+  }
+
+  /// Associate / Customer login with the ID & password generated by Admin.
+  /// Associate account -> Associate dashboard, Customer account -> Customer dashboard.
   Future<void> _loginAuto(String username, String password) async {
     setState(() => _isLoading = true);
+
     final looksAssociate = RegExp(r'^(DIR|LVL|AS|ASC)-').hasMatch(username.toUpperCase());
     final base = <String, dynamic>{
       'identifier': username,
@@ -169,6 +164,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       'loginId': username,
       'password': password,
     };
+    // (path, body, account type this attempt is for)
     final asAssociate = <(String, Map<String, dynamic>, String)>[
       ('/auth/login', {...base, 'role': 'associate'}, 'associate'),
       ('/associates/login', base, 'associate'),
@@ -177,9 +173,16 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       ('/auth/login', {...base, 'customerCode': username, 'role': 'customer'}, 'customer'),
       ('/customers/login', {...base, 'customerCode': username}, 'customer'),
     ];
-    final attempts = looksAssociate ? [...asAssociate, ...asCustomer] : [...asCustomer, ...asAssociate];
+    // Employee = user created in Admin → Permission → Add Users
+    final asEmployee = <(String, Map<String, dynamic>, String)>[
+      ('/users/login', {...base, 'employeeCode': username, 'email': username}, 'employee'),
+      ('/auth/login', {...base, 'role': 'employee'}, 'employee'),
+    ];
+    final attempts = looksAssociate ? [...asAssociate, ...asCustomer, ...asEmployee] : [...asCustomer, ...asAssociate, ...asEmployee];
+
     String? serverMessage;
     bool reached = false;
+
     try {
       for (final a in attempts) {
         for (final baseUrl in _baseUrls) {
@@ -188,60 +191,63 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
             final res = await _dio.post(a.$1, data: a.$2);
             reached = true;
             if (res.statusCode != 200 && res.statusCode != 201) break;
+
             final data = res.data;
-            final token = (data is Map
-                        ? (data['token'] ?? data['accessToken'] ?? (data['data'] is Map ? data['data']['token'] : null))
-                        : null)
-                    ?.toString() ??
-                '';
+            final token =
+                (data is Map ? (data['token'] ?? data['accessToken'] ?? (data['data'] is Map ? data['data']['token'] : null)) : null)?.toString() ??
+                    '';
+
+            // Which account is this really?
             var account = _serverRole(data, token, a.$1);
             if (account.isEmpty) account = looksAssociate ? 'associate' : a.$3;
-            // Admin must use the "Administrator Portal Login" button
-            if (account == 'admin') {
-              await SessionStorage.clear();
-              if (!mounted) return;
-              _showError('Admin please use "Administrator Portal Login" to sign in.');
-              return;
-            }
+
             Map<String, dynamic>? user;
             if (data is Map) {
-              for (final k in ['user', 'customer', 'associate', 'data']) {
+              for (final k in ['user', 'employee', 'customer', 'associate', 'data']) {
                 if (data[k] is Map) {
                   user = Map<String, dynamic>.from(data[k]);
                   break;
                 }
               }
             }
+
+            // Blocked / inactive account
             final status = (user?['status'] ?? '').toString().toLowerCase();
             if (status == 'inactive' || status == 'suspended' || status == 'disabled' || status == 'blocked') {
               if (!mounted) return;
               _showError('Your account is inactive. Please contact Adi Shakti support.');
               return;
             }
-            final role = account == 'admin' ? 'Admin' : (account == 'customer' ? 'Customer' : 'Associate');
+
+            // An employee may only log in through an employee attempt
+            if (account == 'employee' && a.$3 != 'employee') break; // try the employee login instead
+            final role = switch (account) {
+              'admin' => 'Admin',
+              'customer' => 'Customer',
+              'employee' => 'Employee',
+              _ => 'Associate',
+            };
             final id = (account == 'customer'
-                        ? (user?['customerCode'] ?? user?['customerId'] ?? user?['loginId'])
-                        : (user?['loginId'] ?? user?['associateCode'] ?? user?['userId']))
-                    ?.toString() ??
+                ? (user?['customerCode'] ?? user?['customerId'] ?? user?['loginId'])
+                : account == 'employee'
+                ? (user?['loginId'] ?? user?['employeeCode'] ?? user?['empCode'] ?? user?['email'])
+                : (user?['loginId'] ?? user?['associateCode'] ?? user?['userId']))
+                ?.toString() ??
                 username;
-            final cleanId = (id.isNotEmpty ? id : username).trim().toUpperCase();
-            // registered name from the login response (if the server sends it)
-            final first = (user?['firstName'] ?? '').toString().trim();
-            final last = (user?['lastName'] ?? '').toString().trim();
-            final regName = ((user?['fullName'] ?? user?['name'] ?? user?['customerName'] ?? '').toString().trim().isNotEmpty
-                    ? (user?['fullName'] ?? user?['name'] ?? user?['customerName']).toString().trim()
-                    : '$first $last'.trim());
 
             if (token.isNotEmpty) await SessionStorage.saveToken(token);
-            await SessionStorage.saveSession(role, cleanId);
+            await SessionStorage.saveSession(role, id.isNotEmpty ? id : username);
+            await _saveProfileFrom(res.data);
             await SessionStorage.saveRole(role);
-            await SessionStorage.saveUserCode(cleanId);
-            if (regName.isNotEmpty && regName.toUpperCase() != cleanId) {
-              await SessionStorage.saveUserName(regName);
-            }
+            if (role == 'Employee') await AdminSidebarAccess.saveLoginUser(user);
 
             if (!mounted) return;
-            context.go(role == 'Admin' ? '/admin' : (role == 'Customer' ? '/customer' : '/associate'));
+            context.go(switch (role) {
+              'Admin' => '/admin',
+              'Customer' => '/customer',
+              'Employee' => '/employee',
+              _ => '/associate',
+            });
             return;
           } on DioException catch (e) {
             if (e.response != null) {
@@ -252,17 +258,18 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                 final m = (d['message'] ?? d['error'] ?? d['msg'])?.toString();
                 if (m != null && m.trim().isNotEmpty) serverMessage ??= m;
               }
-              break;
+              break; // server answered -> next attempt (no need to try the other server)
             }
+            // no answer from this server -> try next base URL
           } catch (_) {}
         }
       }
+
       if (!mounted) return;
       await SessionStorage.clear();
       if (!mounted) return;
-      _showError(!reached
-          ? 'Server not reachable. Please check your internet / server and try again.'
-          : (serverMessage ?? 'Invalid Login ID or Password.'));
+      _showError(
+          !reached ? 'Server not reachable. Please check your internet / server and try again.' : (serverMessage ?? 'Invalid Login ID or Password.'));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -270,8 +277,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
 
   // Login Function
   Future<void> _login() async {
-    if (_userController.text.trim().isEmpty ||
-        _passwordController.text.isEmpty) {
+    if (_userController.text.trim().isEmpty || _passwordController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please enter Login ID and Password.'),
@@ -293,15 +299,15 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       return;
     }
 
-    // 1. ADMIN LOGIN - BACKEND API
-    if (_role == 'Admin') {
+    // 1. ADMIN & ASSOCIATE LOGIN - BACKEND API
+    if (_role == 'Admin' || _role == 'Associate') {
       setState(() => _isLoading = true);
 
       try {
         Response? response;
         DioException? lastError;
-
         String usedPath = '/auth/login';
+
         for (final baseUrl in _baseUrls) {
           _dio.options.baseUrl = baseUrl;
           try {
@@ -320,11 +326,25 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
               break;
             }
           } on DioException catch (e1) {
-            if (e1.response != null) {
-              lastError = e1;
-              break;
-            } else {
-              lastError ??= e1;
+            lastError = e1;
+            if (e1.response?.statusCode == 404 && _role == 'Associate') {
+              try {
+                usedPath = '/associates/login';
+                response = await _dio.post(
+                  '/associates/login',
+                  data: {
+                    'identifier': username,
+                    'username': username,
+                    'loginId': username,
+                    'password': password,
+                  },
+                );
+                if (response.statusCode == 200 || response.statusCode == 201) {
+                  break;
+                }
+              } on DioException catch (e2) {
+                lastError = e2;
+              }
             }
           } catch (_) {}
         }
@@ -333,105 +353,42 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
 
         if (response != null && (response.statusCode == 200 || response.statusCode == 201)) {
           final data = response.data;
-          if (data is Map) {
-            debugPrint('DEBUG [LoginScreen] Login Response Keys: ${data.keys.toList()}');
-          }
+          final token =
+              (data is Map ? (data['token'] ?? data['accessToken'] ?? (data['data'] is Map ? data['data']['token'] : null)) : null)?.toString() ?? '';
 
-          Map<String, dynamic>? userObj;
-          if (data is Map) {
-            if (data['user'] is Map) {
-              userObj = Map<String, dynamic>.from(data['user']);
-            } else if (data['admin'] is Map) {
-              userObj = Map<String, dynamic>.from(data['admin']);
-            } else if (data['data'] is Map && data['data']['user'] is Map) {
-              userObj = Map<String, dynamic>.from(data['data']['user']);
-            } else if (data['data'] is Map) {
-              userObj = Map<String, dynamic>.from(data['data']);
-            } else {
-              userObj = Map<String, dynamic>.from(data);
-            }
-          }
-
-          String extractedName = '';
-          String extractedEmail = '';
-          String extractedCode = '';
-
-          if (userObj != null) {
-            final fName = (userObj['firstName'] ?? userObj['first_name'] ?? '').toString().trim();
-            final lName = (userObj['lastName'] ?? userObj['last_name'] ?? '').toString().trim();
-            final combined = '$fName $lName'.trim();
-
-            extractedName = (userObj['name'] ??
-                    userObj['fullName'] ??
-                    userObj['full_name'] ??
-                    userObj['username'] ??
-                    (combined.isNotEmpty ? combined : null) ??
-                    '')
-                .toString()
-                .trim();
-
-            extractedEmail = (userObj['email'] ?? userObj['emailId'] ?? '').toString().trim();
-
-            extractedCode = (userObj['associateCode'] ??
-                    userObj['adminCode'] ??
-                    userObj['code'] ??
-                    userObj['userCode'] ??
-                    userObj['employeeId'] ??
-                    userObj['loginId'] ??
-                    userObj['_id'] ??
-                    userObj['id'] ??
-                    '')
-                .toString()
-                .trim();
-          }
-
-          final token = (data is Map
-                  ? (data['token'] ??
-                      data['accessToken'] ??
-                      data['jwt'] ??
-                      data['access_token'] ??
-                      (data['data'] is Map ? (data['data']['token'] ?? data['data']['accessToken']) : null))
-                  : null)
-              ?.toString() ??
-              '';
-
-          // ROLE CHECK: Admin ID -> only Admin dashboard
+          // ROLE CHECK: Admin ID -> only Admin dashboard, Associate ID -> only Associate dashboard
           final server = _serverRole(data, token, usedPath);
-          if (server.isNotEmpty && server != 'admin') {
+          if (!_roleAllowed(_role, server, username)) {
             await SessionStorage.clear();
             if (!mounted) return;
-            _showError('This ID is a ${server[0].toUpperCase()}${server.substring(1)} account. Please login using the User form.');
+            _showError(server.isNotEmpty
+                ? 'This ID is a ${server[0].toUpperCase()}${server.substring(1)} account. Please login as ${server[0].toUpperCase()}${server.substring(1)}.'
+                : 'Invalid $_role ID or password.');
             return;
           }
 
           if (token.isNotEmpty) {
             await SessionStorage.saveToken(token);
-          } else {
-            await SessionStorage.saveToken('token_${DateTime.now().millisecondsSinceEpoch}_$username');
           }
           await SessionStorage.saveSession(_role, username);
           await SessionStorage.saveRole(_role);
-
-          if (extractedName.isNotEmpty) {
-            await SessionStorage.saveUserName(extractedName);
-          }
-          if (extractedEmail.isNotEmpty) {
-            await SessionStorage.saveUserEmail(extractedEmail);
-          }
-          if (extractedCode.isNotEmpty) {
-            await SessionStorage.saveUserCode(extractedCode);
-          }
+          await _saveProfileFrom(data);
 
           if (!mounted) return;
-          context.go('/admin');
+
+          if (_role == 'Admin') {
+            context.go('/admin');
+          } else {
+            context.go('/associate');
+          }
         } else {
           String message = 'Invalid $_role credentials.';
-          if (lastError != null && lastError.response == null) {
-            message = 'Server not reachable. Please start the backend / check Wi-Fi and try again.';
-          } else if (lastError?.response?.data is Map) {
+          if (lastError?.response?.data is Map) {
             final errMap = lastError!.response!.data as Map;
             final msg = errMap['message']?.toString() ?? errMap['error']?.toString();
-            if (msg != null && msg.isNotEmpty) message = msg;
+            if (msg != null && msg.isNotEmpty) {
+              message = msg;
+            }
           }
 
           ScaffoldMessenger.of(context).showSnackBar(
@@ -451,725 +408,487 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           setState(() => _isLoading = false);
         }
       }
+
+      return;
+    }
+
+    // 2. CUSTOMER ROLE LOGIN - STRICT CUSTOMER ID & PASSWORD AUTHENTICATION
+    if (_role == 'Customer') {
+      // Reject email identifier for Customer
+      if (username.contains('@')) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Customer login requires a valid Customer ID (e.g. AJIC49363). Email login is not permitted.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      // Reject mobile number identifier for Customer
+      final digitsOnly = username.replaceAll(RegExp(r'\D'), '');
+      if (digitsOnly.length == 10 && RegExp(r'^\d{10}$').hasMatch(username)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Customer login requires a valid Customer ID (e.g. AJIC49363). Mobile number login is not permitted.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      // Reject Associate or Admin ID for Customer
+      final upperUser = username.toUpperCase();
+      if (upperUser.startsWith('AS-') || upperUser.startsWith('DIR-') || upperUser.startsWith('AD-')) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Invalid Customer ID. Please enter your generated Customer ID (e.g. AJIC49363).'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      // Perform Backend Authentication via POST /auth/login
+      setState(() => _isLoading = true);
+
+      Response? response;
+      DioException? lastError;
+      String usedPath = '/auth/login';
+
+      for (final baseUrl in _baseUrls) {
+        _dio.options.baseUrl = baseUrl;
+        try {
+          usedPath = '/auth/login';
+          response = await _dio.post(
+            '/auth/login',
+            data: {
+              'identifier': username,
+              'username': username,
+              'loginId': username,
+              'customerCode': username,
+              'password': password,
+              'role': 'customer',
+            },
+          );
+          if (response.statusCode == 200 || response.statusCode == 201) {
+            break;
+          }
+        } on DioException catch (e1) {
+          lastError = e1;
+          if (e1.response?.statusCode == 404) {
+            try {
+              usedPath = '/customers/login';
+              response = await _dio.post(
+                '/customers/login',
+                data: {
+                  'identifier': username,
+                  'customerCode': username,
+                  'loginId': username,
+                  'password': password,
+                },
+              );
+              if (response.statusCode == 200 || response.statusCode == 201) {
+                break;
+              }
+            } on DioException catch (e2) {
+              lastError = e2;
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+
+      if (response != null && (response.statusCode == 200 || response.statusCode == 201)) {
+        final data = response.data;
+        Map<String, dynamic>? userData;
+
+        if (data is Map) {
+          if (data['user'] is Map) {
+            userData = Map<String, dynamic>.from(data['user']);
+          } else if (data['customer'] is Map) {
+            userData = Map<String, dynamic>.from(data['customer']);
+          } else if (data['data'] is Map) {
+            userData = Map<String, dynamic>.from(data['data']);
+          }
+        }
+
+        // Verify inactive customer account status
+        if (userData != null) {
+          final status = (userData['status'] ?? '').toString().toLowerCase();
+          if (status == 'inactive' || status == 'suspended' || status == 'disabled') {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Your customer account is currently inactive. Please contact support.'),
+                backgroundColor: Colors.red,
+              ),
+            );
+            return;
+          }
+        }
+
+        // Save JWT Token & Session Details
+        final token =
+            (data is Map ? (data['token'] ?? data['accessToken'] ?? (data['data'] is Map ? data['data']['token'] : null)) : null)?.toString() ?? '';
+
+        // ROLE CHECK: only a real Customer account may open the Customer dashboard
+        final server = _serverRole(data, token, usedPath);
+        if (!_roleAllowed('Customer', server, username)) {
+          await SessionStorage.clear();
+          if (!mounted) return;
+          _showError(server.isNotEmpty
+              ? 'This ID is a ${server[0].toUpperCase()}${server.substring(1)} account. Please login as ${server[0].toUpperCase()}${server.substring(1)}.'
+              : 'Invalid Customer ID or password.');
+          return;
+        }
+        if (token.isNotEmpty) {
+          await SessionStorage.saveToken(token);
+        }
+
+        final returnedId = (userData != null ? (userData['customerCode'] ?? userData['loginId'] ?? userData['id']) : null)?.toString() ?? username;
+
+        await SessionStorage.saveSession('Customer', returnedId);
+        await SessionStorage.saveRole('Customer');
+
+        if (!mounted) return;
+        context.go('/customer');
+      } else {
+        String errorMsg = 'Invalid Customer ID or password. Please verify your credentials.';
+        if (lastError?.response?.data is Map) {
+          final errMap = lastError!.response!.data as Map;
+          final msg = errMap['message']?.toString() ?? errMap['error']?.toString();
+          if (msg != null && msg.isNotEmpty) {
+            errorMsg = msg;
+          }
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
+  // ═══════════════════════ UI ═══════════════════════
+  static const _gold = Color(0xFFD4AF37);
+  static const _maroon = AppColors.maroon;
 
-
-  Widget _buildDecoratedInputField({
-    required Widget child,
-    required bool isFocused,
-  }) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      height: 50,
-      decoration: BoxDecoration(
-        color: const Color(0xFFF4F5F7),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isFocused ? _maroon : const Color(0xFFE5E1E0),
-          width: isFocused ? 1.6 : 1.2,
-        ),
-        boxShadow: isFocused
-            ? [
-                BoxShadow(
-                  color: _maroon.withValues(alpha: 0.18),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ]
-            : const [
-                BoxShadow(
-                  color: Color(0x06000000),
-                  blurRadius: 4,
-                  offset: Offset(0, 2),
-                ),
-              ],
+  InputDecoration _fieldDeco(String hint, IconData icon, {Widget? suffix}) => InputDecoration(
+    hintText: hint,
+    hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w600),
+    filled: true,
+    fillColor: const Color(0xFFF3F4F6),
+    contentPadding: const EdgeInsets.symmetric(vertical: 13, horizontal: 10),
+    prefixIcon: Padding(
+      padding: const EdgeInsets.all(8),
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(color: _maroon.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+        child: Icon(icon, color: _maroon, size: 17),
       ),
-      child: child,
-    );
-  }
+    ),
+    prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 46),
+    suffixIcon: suffix,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5)),
+    enabledBorder:
+    OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5)),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _gold, width: 1.6)),
+  );
 
-  Widget _prefixIconTile(IconData icon) {
-    return Container(
-      width: 32,
-      height: 32,
-      margin: const EdgeInsets.only(left: 8, right: 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(9),
-        gradient: LinearGradient(
-          colors: [
-            _maroon.withValues(alpha: 0.12),
-            _gold.withValues(alpha: 0.12),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+  Widget _stars() => LayoutBuilder(builder: (context, c) {
+    final dots = <Widget>[];
+    for (var i = 0; i < 46; i++) {
+      final x = ((i * 73) % 100) / 100.0;
+      final y = ((i * 37 + 11) % 100) / 100.0;
+      final sz = 1.5 + (i % 3);
+      dots.add(Positioned(
+        left: x * c.maxWidth,
+        top: y * c.maxHeight * 0.85,
+        child: Container(
+          width: sz,
+          height: sz,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: _gold.withValues(alpha: 0.25 + (i % 4) * 0.12),
+            boxShadow: [BoxShadow(color: _gold.withValues(alpha: 0.3), blurRadius: 4)],
+          ),
         ),
+      ));
+    }
+    return Stack(children: dots);
+  });
+
+  Widget _house(double w, double h) => SizedBox(
+    width: w,
+    height: h + w * 0.45,
+    child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+      CustomPaint(size: Size(w, w * 0.45), painter: _RoofPainter()),
+      Container(
+        width: w * 0.86,
+        height: h,
+        color: const Color(0xFF1A0505),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          for (var i = 0; i < 2; i++) Container(width: w * 0.14, height: w * 0.14, color: const Color(0xFFE9C46A).withValues(alpha: 0.85)),
+        ]),
       ),
-      child: Icon(icon, color: _maroon, size: 17),
-    );
-  }
+    ]),
+  );
+
+  Widget _skyline() => Positioned(
+    left: 0,
+    right: 0,
+    bottom: 0,
+    child: SizedBox(
+      height: 120,
+      child: Stack(children: [
+        Positioned(left: -10, bottom: 18, child: _house(54, 36)),
+        Positioned(left: 130, bottom: 22, child: _house(46, 30)),
+        Positioned(right: 140, bottom: 20, child: _house(50, 34)),
+        Positioned(right: 8, bottom: 16, child: _house(58, 40)),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: CustomPaint(size: const Size(double.infinity, 40), painter: _HillPainter()),
+        ),
+      ]),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final admin = _role == 'Admin';
     return Scaffold(
-      backgroundColor: _darkest,
-      body: AnimatedBuilder(
-        animation: Listenable.merge([_bgAnimCtrl, _entryAnimCtrl, _shineAnimCtrl]),
-        builder: (context, _) {
-          final t = _bgAnimCtrl.value;
-          final entry = Curves.easeOutCubic.transform(_entryAnimCtrl.value);
-
-          return Stack(
-            children: [
-              // 1. LinearGradient Background
-              const Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF5A1218), _deepMaroon, _darkest],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
-                  ),
-                ),
+      body: Stack(
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF240404), Color(0xFF3A0A0A), Color(0xFF4A1010), Color(0xFF1A0303)],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
               ),
-
-              // 2. Softer RadialGradient Gold Glow
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(0, -0.45),
-                      radius: 0.8,
-                      colors: [
-                        _gold.withValues(alpha: 0.16),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              // 3. CustomPaint(_SparklesPainter)
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _SparklesPainter(t: t),
-                ),
-              ),
-
-              // 4. Bottom Skyline Silhouette (170px height)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 170,
-                child: CustomPaint(
-                  painter: _SkylinePainter(),
-                ),
-              ),
-
-              // Main Responsive Content (Fade in + Slide Up 20px, NO tilt)
-              SafeArea(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 12,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 400),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Opacity(
-                            opacity: entry.clamp(0.0, 1.0),
-                            child: Transform.translate(
-                              offset: Offset(0, (1 - entry) * 20),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(24),
-                                  border: Border.all(color: _gold.withValues(alpha: 0.45), width: 1),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.45),
-                                      blurRadius: 34,
-                                      offset: const Offset(0, 16),
-                                    ),
-                                    BoxShadow(
-                                      color: _gold.withValues(alpha: 0.18),
-                                      blurRadius: 34,
-                                      offset: const Offset(0, 0),
-                                    ),
-                                  ],
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(24),
-                                  child: Stack(
-                                    children: [
-                                      // 3px Gold Gradient Hairline at Top
-                                      Positioned(
-                                        left: 0,
-                                        right: 0,
-                                        top: 0,
-                                        height: 3,
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                              colors: [
-                                                Colors.transparent,
-                                                _gold.withValues(alpha: 0.8),
-                                                Colors.transparent,
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-
-                                      // Card Content Padding
-                                      Padding(
-                                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                                          children: [
-                                            // Direct Logo (No circle, no background, height 96, centered)
-                                            Center(
-                                              child: Image.asset(
-                                                AppAssets.logo,
-                                                height: 96,
-                                                fit: BoxFit.contain,
-                                                errorBuilder: (context, error, stackTrace) => const Icon(
-                                                  Icons.home_work_rounded,
-                                                  size: 60,
-                                                  color: _maroon,
-                                                ),
-                                              ),
-                                            ),
-                                            // ── Welcome text under logo ──
-                                            const SizedBox(height: 14),
-                                            Row(
-                                              mainAxisAlignment: MainAxisAlignment.center,
-                                              children: [
-                                                Container(
-                                                  width: 28,
-                                                  height: 1.2,
-                                                  decoration: BoxDecoration(
-                                                    gradient: LinearGradient(colors: [
-                                                      const Color(0xFFD4AF37).withValues(alpha: 0),
-                                                      const Color(0xFFD4AF37),
-                                                    ]),
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                const Icon(Icons.auto_awesome_rounded, size: 12, color: Color(0xFFD4AF37)),
-                                                const SizedBox(width: 8),
-                                                Container(
-                                                  width: 28,
-                                                  height: 1.2,
-                                                  decoration: BoxDecoration(
-                                                    gradient: LinearGradient(colors: [
-                                                      const Color(0xFFD4AF37),
-                                                      const Color(0xFFD4AF37).withValues(alpha: 0),
-                                                    ]),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            const SizedBox(height: 10),
-                                            const Text(
-                                              'Welcome Back',
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                fontSize: 22,
-                                                fontWeight: FontWeight.w900,
-                                                color: Color(0xFF6B0F1A),
-                                                letterSpacing: 0.2,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            const Text(
-                                              'Sign in to continue to your Adi Shakti account',
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: Color(0xFF64748B),
-                                              ),
-                                            ),
-                                            const SizedBox(height: 18),
-
-                                            // Form Fields with Animated Switcher
-                                            AnimatedSwitcher(
-                                              duration: const Duration(milliseconds: 300),
-                                              switchInCurve: Curves.easeInOut,
-                                              switchOutCurve: Curves.easeInOut,
-                                              transitionBuilder: (child, animation) {
-                                                return FadeTransition(
-                                                  opacity: animation,
-                                                  child: SlideTransition(
-                                                    position: Tween<Offset>(
-                                                      begin: const Offset(0, 0.04),
-                                                      end: Offset.zero,
-                                                    ).animate(animation),
-                                                    child: child,
-                                                  ),
-                                                );
-                                              },
-                                              child: Column(
-                                                key: ValueKey<String>(_role),
-                                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                                children: [
-                                                  if (_role == 'Admin')
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                                      margin: const EdgeInsets.only(bottom: 10),
-                                                      decoration: BoxDecoration(
-                                                        color: const Color(0xFFFFF2F2),
-                                                        borderRadius: BorderRadius.circular(10),
-                                                        border: Border.all(color: _gold),
-                                                      ),
-                                                      child: const Row(
-                                                        children: [
-                                                          Icon(
-                                                            Icons.admin_panel_settings_outlined,
-                                                            size: 16,
-                                                            color: _maroon,
-                                                          ),
-                                                          SizedBox(width: 8),
-                                                          Expanded(
-                                                            child: Text(
-                                                              'Administrator Portal Login',
-                                                              style: TextStyle(
-                                                                color: _maroon,
-                                                                fontSize: 12,
-                                                                fontWeight: FontWeight.bold,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-
-                                                  // ID Field
-                                                  _buildDecoratedInputField(
-                                                    isFocused: _isUserFocused,
-                                                    child: TextField(
-                                                      controller: _userController,
-                                                      focusNode: _userFocusNode,
-                                                      style: const TextStyle(fontSize: 14, color: _ink, fontWeight: FontWeight.w600),
-                                                      decoration: InputDecoration(
-                                                        floatingLabelBehavior: FloatingLabelBehavior.never,
-                                                        hintText: _role == 'Admin' ? 'Enter Admin ID' : 'Enter your Login ID',
-                                                        hintStyle: const TextStyle(color: _slate, fontSize: 13),
-                                                        prefixIcon: _prefixIconTile(
-                                                          _role == 'Admin' ? Icons.admin_panel_settings_outlined : Icons.person_outline_rounded,
-                                                        ),
-                                                        prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 32),
-                                                        border: InputBorder.none,
-                                                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 10),
-
-                                                  // Password Field with Toggle (NO FLOATING LABEL)
-                                                  _buildDecoratedInputField(
-                                                    isFocused: _isPasswordFocused,
-                                                    child: TextField(
-                                                      controller: _passwordController,
-                                                      focusNode: _passwordFocusNode,
-                                                      obscureText: _obscurePassword,
-                                                      style: const TextStyle(fontSize: 14, color: _ink, fontWeight: FontWeight.w600),
-                                                      decoration: InputDecoration(
-                                                        floatingLabelBehavior: FloatingLabelBehavior.never,
-                                                        hintText: 'Enter Password',
-                                                        hintStyle: const TextStyle(color: _slate, fontSize: 13),
-                                                        prefixIcon: _prefixIconTile(Icons.lock_outline_rounded),
-                                                        prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 32),
-                                                        suffixIcon: IconButton(
-                                                          icon: Icon(
-                                                            _obscurePassword
-                                                                ? Icons.visibility_off_outlined
-                                                                : Icons.visibility_outlined,
-                                                            color: _slate,
-                                                            size: 19,
-                                                          ),
-                                                          onPressed: () {
-                                                            setState(() {
-                                                              _obscurePassword = !_obscurePassword;
-                                                            });
-                                                          },
-                                                        ),
-                                                        border: InputBorder.none,
-                                                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                                                      ),
-                                                    ),
-                                                  ),
-
-                                                  // Forgot Password Link
-                                                  Row(
-                                                    mainAxisAlignment: MainAxisAlignment.end,
-                                                    children: [
-                                                      Padding(
-                                                        padding: const EdgeInsets.only(top: 6, bottom: 12),
-                                                        child: GestureDetector(
-                                                          onTap: () {
-                                                            ScaffoldMessenger.of(context).showSnackBar(
-                                                              const SnackBar(
-                                                                content: Text('Please contact Adi Shakti Support to reset your password.'),
-                                                              ),
-                                                            );
-                                                          },
-                                                          child: const Text(
-                                                            'Forgot Password?',
-                                                            style: TextStyle(
-                                                              color: _maroon,
-                                                              fontWeight: FontWeight.w700,
-                                                              fontSize: 12,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-
-                                                  // Primary Login Button
-                                                  GestureDetector(
-                                                    onTapDown: (_) => _buttonPressCtrl.forward(),
-                                                    onTapUp: (_) => _buttonPressCtrl.reverse(),
-                                                    onTapCancel: () => _buttonPressCtrl.reverse(),
-                                                    child: AnimatedBuilder(
-                                                      animation: Listenable.merge([_buttonPressCtrl, _shineAnimCtrl]),
-                                                      builder: (context, _) {
-                                                        final btnScale = 1.0 - 0.03 * _buttonPressCtrl.value;
-                                                        final shineVal = _shineAnimCtrl.value;
-
-                                                        return Transform.scale(
-                                                          scale: btnScale,
-                                                          child: Container(
-                                                            height: 50,
-                                                            decoration: BoxDecoration(
-                                                              borderRadius: BorderRadius.circular(14),
-                                                              gradient: const LinearGradient(
-                                                                colors: [Color(0xFF8B1A24), _maroon, _deepMaroon],
-                                                                begin: Alignment.topLeft,
-                                                                end: Alignment.bottomRight,
-                                                              ),
-                                                              border: Border.all(color: _gold.withValues(alpha: 0.5)),
-                                                              boxShadow: [
-                                                                BoxShadow(
-                                                                  color: _maroon.withValues(alpha: 0.40),
-                                                                  blurRadius: 14,
-                                                                  offset: const Offset(0, 6),
-                                                                ),
-                                                              ],
-                                                            ),
-                                                            child: ClipRRect(
-                                                              borderRadius: BorderRadius.circular(14),
-                                                              child: Stack(
-                                                                children: [
-                                                                  if (_shineAnimCtrl.isAnimating)
-                                                                    Positioned.fill(
-                                                                      child: FractionalTranslation(
-                                                                        translation: Offset(-1.5 + shineVal * 3.0, 0),
-                                                                        child: Transform.rotate(
-                                                                          angle: 0.35,
-                                                                          child: Container(
-                                                                            width: 50,
-                                                                            decoration: BoxDecoration(
-                                                                              gradient: LinearGradient(
-                                                                                colors: [
-                                                                                  Colors.white.withValues(alpha: 0),
-                                                                                  Colors.white.withValues(alpha: 0.25),
-                                                                                  Colors.white.withValues(alpha: 0),
-                                                                                ],
-                                                                              ),
-                                                                            ),
-                                                                          ),
-                                                                        ),
-                                                                      ),
-                                                                    ),
-                                                                  ElevatedButton(
-                                                                    style: ElevatedButton.styleFrom(
-                                                                      backgroundColor: Colors.transparent,
-                                                                      shadowColor: Colors.transparent,
-                                                                      foregroundColor: Colors.white,
-                                                                      minimumSize: const Size(double.infinity, 50),
-                                                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                                                    ),
-                                                                    onPressed: _isLoading
-                                                                        ? null
-                                                                        : () {
-                                                                            HapticFeedback.lightImpact();
-                                                                            _login();
-                                                                          },
-                                                                    child: _isLoading
-                                                                        ? const Row(
-                                                                            mainAxisAlignment: MainAxisAlignment.center,
-                                                                            children: [
-                                                                              SizedBox(
-                                                                                height: 18,
-                                                                                width: 18,
-                                                                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                                                                              ),
-                                                                              SizedBox(width: 8),
-                                                                              Text(
-                                                                                'Signing in...',
-                                                                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
-                                                                              ),
-                                                                            ],
-                                                                          )
-                                                                        : Row(
-                                                                            mainAxisAlignment: MainAxisAlignment.center,
-                                                                            children: [
-                                                                              const Icon(Icons.lock_open_rounded, color: _goldL, size: 19),
-                                                                              const SizedBox(width: 8),
-                                                                              Text(
-                                                                                _role == 'Admin'
-                                                                                    ? 'Login as Admin'
-                                                                                    : 'Login',
-                                                                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 0.3),
-                                                                              ),
-                                                                            ],
-                                                                          ),
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        );
-                                                      },
-                                                    ),
-                                                  ),
-
-                                                  // OR Divider
-                                                  const Padding(
-                                                    padding: EdgeInsets.symmetric(vertical: 10),
-                                                    child: Row(
-                                                      children: [
-                                                        Expanded(child: Divider(color: Color(0xFFE8DEDB), height: 1)),
-                                                        Padding(
-                                                          padding: EdgeInsets.symmetric(horizontal: 10),
-                                                          child: Text('OR', style: TextStyle(fontSize: 10.5, color: _slate, fontWeight: FontWeight.bold)),
-                                                        ),
-                                                        Expanded(child: Divider(color: Color(0xFFE8DEDB), height: 1)),
-                                                      ],
-                                                    ),
-                                                  ),
-
-                                                  // Administrator Portal Switch Button
-                                                  if (_role != 'Admin')
-                                                    Container(
-                                                      height: 44,
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.white,
-                                                        borderRadius: BorderRadius.circular(14),
-                                                        border: Border.all(color: _gold.withValues(alpha: 0.7), width: 1.2),
-                                                        boxShadow: const [
-                                                          BoxShadow(color: Color(0x06000000), blurRadius: 4, offset: Offset(0, 2)),
-                                                        ],
-                                                      ),
-                                                      child: OutlinedButton.icon(
-                                                        style: OutlinedButton.styleFrom(
-                                                          backgroundColor: Colors.transparent,
-                                                          side: BorderSide.none,
-                                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                                        ),
-                                                        onPressed: () {
-                                                          HapticFeedback.selectionClick();
-                                                          setState(() => _role = 'Admin');
-                                                          ScaffoldMessenger.of(context).showSnackBar(
-                                                            const SnackBar(
-                                                              content: Text('Admin Portal selected. Log in with Administrator credentials.'),
-                                                              backgroundColor: _maroon,
-                                                            ),
-                                                          );
-                                                        },
-                                                        icon: const Icon(Icons.admin_panel_settings_outlined, color: _maroon, size: 18),
-                                                        label: const Text(
-                                                          'Administrator Portal Login',
-                                                          style: TextStyle(color: _maroon, fontWeight: FontWeight.w800, fontSize: 13.5),
-                                                        ),
-                                                      ),
-                                                    )
-                                                  else
-                                                    Container(
-                                                      height: 44,
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.white,
-                                                        borderRadius: BorderRadius.circular(14),
-                                                        border: Border.all(color: _maroon.withValues(alpha: 0.5), width: 1.2),
-                                                      ),
-                                                      child: OutlinedButton.icon(
-                                                        style: OutlinedButton.styleFrom(
-                                                          backgroundColor: Colors.transparent,
-                                                          side: BorderSide.none,
-                                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                                        ),
-                                                        onPressed: () {
-                                                          HapticFeedback.selectionClick();
-                                                          setState(() => _role = 'User');
-                                                        },
-                                                        icon: const Icon(Icons.arrow_back_rounded, color: _maroon, size: 18),
-                                                        label: const Text(
-                                                          'Switch to Associate / Customer Login',
-                                                          style: TextStyle(color: _maroon, fontWeight: FontWeight.w800, fontSize: 13.5),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Security Badge
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.lock_outline_rounded, size: 12, color: Colors.white.withValues(alpha: 0.7)),
-                              const SizedBox(width: 5),
-                              Text(
-                                'Secure login • 256-bit encrypted',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.7),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-
-                          // Footer Copyright Text
-                          Text(
-                            '© ${DateTime.now().year} Ādi Shakti Coloniser & Homebuilders.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.75),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
+            ),
+          ),
+          Positioned.fill(child: _stars()),
+          _skyline(),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 370),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: _gold.withValues(alpha: 0.55), width: 1.3),
+                        boxShadow: [
+                          BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 30, offset: const Offset(0, 14)),
+                          BoxShadow(color: _gold.withValues(alpha: 0.18), blurRadius: 20, spreadRadius: -4),
                         ],
                       ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        // gold glow line on top
+                        Container(
+                          height: 3,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(colors: [Colors.transparent, _gold.withValues(alpha: 0.9), Colors.transparent]),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            Center(
+                              child: Image.asset(
+                                AppAssets.logo,
+                                height: 74,
+                                fit: BoxFit.contain,
+                                errorBuilder: (context, error, stackTrace) => const Icon(Icons.home_work_rounded, size: 60, color: _maroon),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              Container(width: 46, height: 1.2, color: _gold.withValues(alpha: 0.7)),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 8),
+                                child: Icon(Icons.auto_awesome_rounded, size: 13, color: _gold),
+                              ),
+                              Container(width: 46, height: 1.2, color: _gold.withValues(alpha: 0.7)),
+                            ]),
+                            const SizedBox(height: 8),
+                            Text(
+                              admin ? 'Administrator Login' : 'Welcome Back',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _maroon, letterSpacing: 0.2),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              admin ? 'Sign in with your administrator credentials' : 'Sign in to continue to your Adi Shakti account',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 16),
+                            TextField(
+                              controller: _userController,
+                              textInputAction: TextInputAction.next,
+                              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Color(0xFF1F2937)),
+                              decoration: _fieldDeco(
+                                  admin ? 'Admin User ID' : 'Login ID', admin ? Icons.admin_panel_settings_outlined : Icons.person_outline_rounded),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              onSubmitted: (_) => _isLoading ? null : _login(),
+                              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Color(0xFF1F2937)),
+                              decoration: _fieldDeco(
+                                'Password',
+                                Icons.lock_outline_rounded,
+                                suffix: IconButton(
+                                  icon: Icon(_obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                      color: const Color(0xFF64748B), size: 21),
+                                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                                ),
+                              ),
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2)),
+                                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Please contact Adi Shakti Support to reset your password.')),
+                                ),
+                                child: const Text('Forgot Password?', style: TextStyle(color: _maroon, fontWeight: FontWeight.w700, fontSize: 12)),
+                              ),
+                            ),
+                            Container(
+                              height: 48,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(16),
+                                gradient: const LinearGradient(
+                                    colors: [Color(0xFF8B1E2B), Color(0xFF3A0A0A)], begin: Alignment.centerLeft, end: Alignment.centerRight),
+                                border: Border.all(color: _gold.withValues(alpha: 0.45)),
+                                boxShadow: [BoxShadow(color: _maroon.withValues(alpha: 0.28), blurRadius: 10, offset: const Offset(0, 4))],
+                              ),
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.transparent,
+                                  shadowColor: Colors.transparent,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                ),
+                                onPressed: _isLoading ? null : _login,
+                                icon: _isLoading
+                                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                                    : const Icon(Icons.lock_open_rounded, color: Color(0xFFFFD700), size: 21),
+                                label: Text(admin ? 'Login as Admin' : 'Login',
+                                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, letterSpacing: 0.3)),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(children: [
+                              const Expanded(child: Divider(color: Color(0xFFE5E7EB), thickness: 1)),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 12),
+                                child: Text('OR',
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF64748B), letterSpacing: 1)),
+                              ),
+                              const Expanded(child: Divider(color: Color(0xFFE5E7EB), thickness: 1)),
+                            ]),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: 46,
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  side: BorderSide(color: _gold.withValues(alpha: 0.9), width: 1.3),
+                                  backgroundColor: const Color(0xFFFFFCF5),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                ),
+                                onPressed: () {
+                                  setState(() => _role = admin ? 'User' : 'Admin');
+                                  if (!admin) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                          content: Text('Admin Portal selected. Log in with Administrator credentials.'), backgroundColor: _maroon),
+                                    );
+                                  }
+                                },
+                                icon: Icon(admin ? Icons.arrow_back_rounded : Icons.admin_panel_settings_outlined, color: _maroon, size: 20),
+                                label: Text(
+                                  admin ? 'Back to User Login' : 'Administrator Portal Login',
+                                  style: const TextStyle(color: _maroon, fontWeight: FontWeight.w700, fontSize: 13.5),
+                                ),
+                              ),
+                            ),
+                          ]),
+                        ),
+                      ]),
                     ),
-                  ),
+                    const SizedBox(height: 18),
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(Icons.lock_outline_rounded, size: 14, color: Colors.white.withValues(alpha: 0.75)),
+                      const SizedBox(width: 6),
+                      Text('Secure login • 256-bit encrypted',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    ]),
+                    const SizedBox(height: 6),
+                    Text('© 2026 Ādi Shakti Coloniser & Homebuilders.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12.5, fontWeight: FontWeight.w500)),
+                  ]),
                 ),
               ),
-            ],
-          );
-        },
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-
-
-// ════════════════════════════════════════════════════════════════════
-//  BACKGROUND PAINTERS AT END OF FILE
-// ════════════════════════════════════════════════════════════════════
-
-/// City / township skyline silhouette at the bottom with lit gold windows.
-class _SkylinePainter extends CustomPainter {
+class _RoofPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final rnd = math.Random(7);
-    final base = size.height;
-    _layer(canvas, size, rnd, base, 0.30, const Color(0xFF2E0606), 0.10);
-    _houses(canvas, size, base);
-  }
-
-  void _layer(Canvas canvas, Size size, math.Random rnd, double base, double hFrac, Color color, double winA) {
-    var x = -10.0;
-    final paint = Paint()..color = color;
-    final win = Paint()..color = _gold.withValues(alpha: 0.35);
-    while (x < size.width) {
-      final w = 26 + rnd.nextDouble() * 34;
-      final h = size.height * (0.10 + rnd.nextDouble() * hFrac);
-      final rect = Rect.fromLTWH(x, base - h, w, h);
-      canvas.drawRect(rect, paint);
-      for (var wy = rect.top + 8; wy < base - 14; wy += 12) {
-        for (var wx = rect.left + 5; wx < rect.right - 6; wx += 9) {
-          if (rnd.nextDouble() < 0.28) {
-            canvas.drawRect(Rect.fromLTWH(wx, wy, 3.5, 5), win);
-          }
-        }
-      }
-      x += w + 2;
-    }
-  }
-
-  void _houses(Canvas canvas, Size size, double base) {
-    final paint = Paint()..color = const Color(0xFF1C0303);
-    final win = Paint()..color = _goldL.withValues(alpha: 0.55);
-    final hill = Path()
-      ..moveTo(0, base - 26)
-      ..quadraticBezierTo(size.width * 0.5, base - 60, size.width, base - 26)
-      ..lineTo(size.width, base)
-      ..lineTo(0, base)
+    final p = Path()
+      ..moveTo(0, size.height)
+      ..lineTo(size.width / 2, 0)
+      ..lineTo(size.width, size.height)
       ..close();
-    canvas.drawPath(hill, paint);
-    final positions = [0.08, 0.27, 0.62, 0.84];
-    for (final p in positions) {
-      final cx = size.width * p;
-      final y = base - 26 - 30 * math.sin(math.pi * p);
-      final body = Rect.fromLTWH(cx - 18, y - 22, 36, 24);
-      canvas.drawRect(body, paint);
-      final roof = Path()
-        ..moveTo(cx - 24, y - 20)
-        ..lineTo(cx, y - 40)
-        ..lineTo(cx + 24, y - 20)
-        ..close();
-      canvas.drawPath(roof, paint);
-      canvas.drawRect(Rect.fromLTWH(cx - 10, y - 14, 6, 6), win);
-      canvas.drawRect(Rect.fromLTWH(cx + 4, y - 14, 6, 6), win);
-    }
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, base - 26)
-        ..quadraticBezierTo(size.width * 0.5, base - 60, size.width, base - 26),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..shader = LinearGradient(colors: [_gold.withValues(alpha: 0), _gold.withValues(alpha: 0.6), _gold.withValues(alpha: 0)])
-            .createShader(Rect.fromLTWH(0, base - 70, size.width, 70)),
-    );
+    canvas.drawPath(p, Paint()..color = const Color(0xFF150404));
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Floating gold sparkles.
-class _SparklesPainter extends CustomPainter {
-  final double t;
-  _SparklesPainter({this.t = 0});
+class _HillPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final rnd = math.Random(3);
-    for (var i = 0; i < 40; i++) {
-      final phase = rnd.nextDouble() * 2 * math.pi;
-      final dy = math.sin(t * 2 * math.pi + phase) * 8;
-      final p = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height * 0.75 + dy);
-      final r = 0.6 + rnd.nextDouble() * 1.8;
-      canvas.drawCircle(p, r * 2.5, Paint()..color = _gold.withValues(alpha: 0.06));
-      canvas.drawCircle(p, r, Paint()..color = _goldL.withValues(alpha: 0.25 + rnd.nextDouble() * 0.45));
-    }
+    final p = Path()
+      ..moveTo(0, size.height * 0.55)
+      ..quadraticBezierTo(size.width / 2, -size.height * 0.2, size.width, size.height * 0.55)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(p, Paint()..color = const Color(0xFF120303));
+    final line = Path()
+      ..moveTo(0, size.height * 0.55)
+      ..quadraticBezierTo(size.width / 2, -size.height * 0.2, size.width, size.height * 0.55);
+    canvas.drawPath(
+      line,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = const Color(0xFFD4AF37).withValues(alpha: 0.6),
+    );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

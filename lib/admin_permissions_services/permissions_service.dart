@@ -2,19 +2,33 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import '../admin_permissions_models/permissions_model.dart';
+import '../admin_plot_services/booking_service.dart';
 import '../core/storage/session_storage.dart';
 
-/// Permission Module – LIVE backend APIs (admin token required).
+/// Permission Module – NEW backend APIs (all need the admin token).
 ///
-///   Employees      : GET/POST /hr/employees , PUT/DELETE /hr/employees/:id (DELETE = soft deactivate)
-///   User menu perm : GET  /admin/permissions/user-menu?userId=&menu=
-///                    POST /admin/permissions/user-menu {userId, menu, permissions:[...]}
-///   Matrix         : GET/POST /admin/permissions/matrix {matrix:[...]}
+///   Employee code : GET    /users/generate-code
+///   Upload files  : POST   /users/upload   (multipart: photo, documentScan)
+///   Users         : GET    /users  · GET /users/:id · POST /users · PUT /users/:id · DELETE /users/:id
+///   Password      : PUT    /users/:id/change-password  {newPassword}
+///   Status        : PUT    /users/:id/status           {isActive}
+///   Permissions   : GET    /users/permissions/catalog  · PUT /users/:id/permissions {permissions:[...]}
 class PermissionsService {
   // ───────────────────────── HTTP setup ─────────────────────────
-  static List<String> get _baseUrls => kIsWeb
-      ? const ['http://192.168.1.15:5000/api', 'http://10.0.2.2:5000/api']
-      : const ['http://10.0.2.2:5000/api', 'http://192.168.1.15:5000/api'];
+  /// Same backend IP as BookingService (change it there: BookingService.serverIp)
+  static List<String> get _baseUrls =>
+      kIsWeb ? ['http://${BookingService.serverIp}:5000/api'] : ['http://${BookingService.serverIp}:5000/api', 'http://10.0.2.2:5000/api'];
+
+  /// Server address without /api – used to show uploaded photos (/uploads/...)
+  static String get serverOrigin => (_workingBaseUrl ?? _baseUrls.first).replaceFirst(RegExp(r'/api/?$'), '');
+
+  /// "/uploads/users/photo.jpg" -> full URL (data: and http URLs are returned as they are)
+  static String fileUrl(String path) {
+    final p = path.trim();
+    if (p.isEmpty || p.startsWith('data:') || p.startsWith('http')) return p;
+    return '$serverOrigin${p.startsWith('/') ? '' : '/'}$p';
+  }
+
   static String? _workingBaseUrl;
 
   static final Dio _dio = Dio(BaseOptions(
@@ -32,8 +46,7 @@ class PermissionsService {
     });
   }
 
-  static Future<dynamic> _request(String method, String path,
-      {Object? data, Map<String, dynamic>? query}) async {
+  static Future<dynamic> _request(String method, String path, {Object? data, Map<String, dynamic>? query}) async {
     final urls = <String>[
       if (_workingBaseUrl != null) _workingBaseUrl!,
       ..._baseUrls.where((u) => u != _workingBaseUrl),
@@ -52,6 +65,7 @@ class PermissionsService {
         return res.data;
       } on DioException catch (e) {
         if (e.response != null) {
+          debugPrint('[PERMISSION] $method $base$path -> ${e.response?.statusCode}');
           _workingBaseUrl = base;
           throw Exception(_errorMessage(e));
         }
@@ -65,14 +79,14 @@ class PermissionsService {
     final d = e.response?.data;
     String? m;
     if (d is Map) m = (d['message'] ?? d['error'])?.toString();
-    if (m != null && m.trim().isNotEmpty) return m;
+    if (m != null && m.trim().isNotEmpty) return code == 404 ? '$m (404)' : m;
     switch (code) {
       case 401:
         return 'Login expired. Please login again as Admin.';
       case 403:
         return 'Only Administrator can do this.';
       case 404:
-        return 'Record / API not found (404).';
+        return 'Not found (404).';
       case 409:
         return 'Duplicate record.';
       default:
@@ -83,7 +97,7 @@ class PermissionsService {
   static List _list(dynamic res) {
     if (res is List) return res;
     if (res is Map) {
-      for (final k in ['data', 'employees', 'items', 'results']) {
+      for (final k in ['data', 'users', 'employees', 'items', 'results']) {
         final v = res[k];
         if (v is List) return v;
         if (v is Map) {
@@ -95,6 +109,16 @@ class PermissionsService {
     return const [];
   }
 
+  static Map<String, dynamic> _obj(dynamic res, [List<String> keys = const ['data', 'user']]) {
+    if (res is Map) {
+      for (final k in keys) {
+        if (res[k] is Map) return Map<String, dynamic>.from(res[k]);
+      }
+      return Map<String, dynamic>.from(res);
+    }
+    return <String, dynamic>{};
+  }
+
   /// "28/11/2026" or "28-11-2026" -> "2026-11-28" (API format). Other text is sent as is.
   static String toApiDate(String s) {
     final t = s.trim();
@@ -103,110 +127,137 @@ class PermissionsService {
     return '${m[3]}-${m[2]!.padLeft(2, '0')}-${m[1]!.padLeft(2, '0')}';
   }
 
-  // ───────────────────────── Employees ─────────────────────────
+  // ───────────────────────── 1. Add User ─────────────────────────
 
-  /// GET /hr/employees
-  static Future<List<UserDetailItem>> fetchUsers({String? query}) async {
-    final res = await _request('GET', '/hr/employees');
-    final all = _list(res)
-        .whereType<Map>()
-        .map((e) => UserDetailItem.fromApi(Map<String, dynamic>.from(e)))
-        .toList();
-    if (query == null || query.trim().isEmpty) return all;
-    final q = query.trim().toLowerCase();
-    return all
-        .where((u) =>
-    u.fullName.toLowerCase().contains(q) ||
-        u.empCode.toLowerCase().contains(q) ||
-        u.mobile.contains(q) ||
-        u.userType.toLowerCase().contains(q))
-        .toList();
+  /// GET /users/generate-code  -> "EMP-448099"
+  static Future<String> generateEmployeeCode() async {
+    final res = await _request('GET', '/users/generate-code');
+    if (res is Map) return (res['employeeCode'] ?? _obj(res)['employeeCode'] ?? '').toString();
+    return '';
   }
 
-  /// POST /hr/employees -> returns the created user + one-time login credentials.
-  static Future<EmployeeCreateResult> saveUser(UserDetailItem user) async {
-    final res = await _request('POST', '/hr/employees', data: user.toApiJson());
+  /// POST /users/upload (multipart) -> (photoPath, documentScanPath)
+  static Future<(String, String)> uploadFiles({
+    List<int>? photoBytes,
+    String photoName = 'photo.jpg',
+    List<int>? docBytes,
+    String docName = 'document.jpg',
+  }) async {
+    if ((photoBytes == null || photoBytes.isEmpty) && (docBytes == null || docBytes.isEmpty)) return ('', '');
+    final form = FormData.fromMap({
+      if (photoBytes != null && photoBytes.isNotEmpty) 'photo': MultipartFile.fromBytes(photoBytes, filename: photoName),
+      if (docBytes != null && docBytes.isNotEmpty) 'documentScan': MultipartFile.fromBytes(docBytes, filename: docName),
+    });
+    final token = (await SessionStorage.getToken()) ?? '';
+    final urls = <String>[
+      if (_workingBaseUrl != null) _workingBaseUrl!,
+      ..._baseUrls.where((u) => u != _workingBaseUrl),
+    ];
+    for (final base in urls) {
+      try {
+        final r = await _dio.post('$base/users/upload',
+            data: form.clone(),
+            options: Options(headers: {
+              'Accept': 'application/json',
+              if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+            }));
+        _workingBaseUrl = base;
+        final files = r.data is Map && r.data['files'] is Map ? Map<String, dynamic>.from(r.data['files']) : <String, dynamic>{};
+        debugPrint('[PERMISSION] POST /users/upload -> ${r.statusCode} $files');
+        return ((files['photo'] ?? '').toString(), (files['documentScan'] ?? '').toString());
+      } on DioException catch (e) {
+        if (e.response != null) {
+          _workingBaseUrl = base;
+          throw Exception(_errorMessage(e));
+        }
+      }
+    }
+    throw Exception('Server not reachable. Please check backend is running.');
+  }
+
+  // ───────────────────────── 2. Users ─────────────────────────
+
+  /// GET /users  (optional ?search= &status= &userType=)
+  static Future<List<UserDetailItem>> fetchUsers({String? query, String? status, String? userType}) async {
+    final res = await _request('GET', '/users', query: {
+      if (query != null && query.trim().isNotEmpty) 'search': query.trim(),
+      if (status != null && status.isNotEmpty) 'status': status,
+      if (userType != null && userType.isNotEmpty) 'userType': userType,
+    });
+    return _list(res).whereType<Map>().map((e) => UserDetailItem.fromApi(Map<String, dynamic>.from(e))).toList();
+  }
+
+  /// GET /users/:id
+  static Future<UserDetailItem> fetchUser(String id) async {
+    final res = await _request('GET', '/users/${Uri.encodeComponent(id)}');
+    return UserDetailItem.fromApi(_obj(res));
+  }
+
+  /// POST /users -> created user + login details
+  static Future<EmployeeCreateResult> saveUser(UserDetailItem user, {required String password}) async {
+    final res = await _request('POST', '/users', data: user.toApiJson(password: password));
     final map = res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
-    final data = map['data'] is Map ? Map<String, dynamic>.from(map['data']) : <String, dynamic>{};
+    final data = _obj(res);
     final cred = map['credentials'] is Map ? Map<String, dynamic>.from(map['credentials']) : <String, dynamic>{};
+    String pick(List<String> keys) {
+      for (final k in keys) {
+        final v = cred[k] ?? data[k] ?? map[k];
+        if (v != null && v.toString().trim().isNotEmpty) return v.toString().trim();
+      }
+      return '';
+    }
+
+    final pass = pick(['initialPassword', 'password', 'tempPassword']);
     return EmployeeCreateResult(
-      message: (map['message'] ?? 'Employee created successfully.').toString(),
-      id: (data['id'] ?? data['_id'] ?? '').toString(),
-      employeeCode: (data['employeeCode'] ?? user.empCode).toString(),
-      loginId: (cred['loginId'] ?? '').toString(),
-      initialPassword: (cred['initialPassword'] ?? '').toString(),
+      message: (map['message'] ?? 'User created successfully.').toString(),
+      id: pick(['id', '_id']),
+      employeeCode: pick(['employeeCode']).isEmpty ? user.empCode : pick(['employeeCode']),
+      loginId: pick(['loginId', 'username', 'employeeCode', 'emailId']),
+      initialPassword: pass.isNotEmpty && !pass.startsWith(r'$2') ? pass : password,
     );
   }
 
-  /// PUT /hr/employees/:id
-  static Future<void> updateUser(String id, Map<String, dynamic> updates) async {
-    if (id.trim().isEmpty) throw Exception('Employee ID is required.');
-    await _request('PUT', '/hr/employees/${Uri.encodeComponent(id)}', data: updates);
+  /// PUT /users/:id  (same body as create)
+  static Future<void> updateUser(String id, Map<String, dynamic> body) async {
+    if (id.trim().isEmpty) throw Exception('User ID is required.');
+    await _request('PUT', '/users/${Uri.encodeComponent(id)}', data: body);
   }
 
-  /// DELETE /hr/employees/:id  (soft deactivation – record is NOT deleted)
+  /// PUT /users/:id/change-password  {newPassword}
+  static Future<String> changePassword(String id, String newPassword) async {
+    if (newPassword.trim().length < 6) throw Exception('Password must be at least 6 characters.');
+    final res = await _request('PUT', '/users/${Uri.encodeComponent(id)}/change-password', data: {'newPassword': newPassword.trim()});
+    return res is Map ? (res['message'] ?? 'Password changed successfully.').toString() : 'Password changed successfully.';
+  }
+
+  /// PUT /users/:id/status  {isActive}
+  static Future<void> setUserActive(String id, bool isActive) async {
+    await _request('PUT', '/users/${Uri.encodeComponent(id)}/status', data: {'isActive': isActive});
+  }
+
   static Future<String> deactivateUser(String id) async {
-    if (id.trim().isEmpty) throw Exception('Employee ID is required.');
-    final res = await _request('DELETE', '/hr/employees/${Uri.encodeComponent(id)}');
-    return res is Map ? (res['message'] ?? 'Employee account deactivated.').toString() : 'Employee account deactivated.';
+    await setUserActive(id, false);
+    return 'User deactivated.';
   }
 
-  /// Re-activate = PUT status Active
-  static Future<void> activateUser(String id) => updateUser(id, {'status': 'Active'});
+  static Future<void> activateUser(String id) => setUserActive(id, true);
 
-  // ───────────────────────── Set Permission ─────────────────────────
-
-  /// Main menus and their EXACT submenu names (as the backend expects).
-  static const Map<String, List<String>> menuMaster = {
-    'Masters': ['Project Master', 'Sector Master', 'Block Master', 'Plot Size Master', 'PLC Master', 'Plot Master', 'Add Bank', 'Add Account Head', 'Designation Master'],
-    'Team': ['Tree', 'Direct', 'Downline'],
-    'Associate': ['Level Registration', 'Level Associate List', 'Direct Registration', 'Direct Associate List'],
-    'Customer': ['Registration', 'List'],
-    'Plot': ['Booking', 'List', 'Pay Plot Amount', 'Pay EMI', 'Cancel Plot', 'Cancel Plot List', 'Hold Plot', 'Plot Hold List', 'Plot Registry', 'Plot Registry List', 'Print Receipt', 'Plot Status'],
-    'Accounts': ['Approve Payment', 'Pay Payout', 'Trial Balance', 'Advance Payment', 'Advance Payment List', 'Day Book', 'Expense Entry', 'Credit Other Income', 'Balance Sheet'],
-    'Reports': ['Level Payout Report', 'Direct Payout Report', 'Club Income', 'Collection Report', 'Due Installment Report', 'Cheque Bounce Report', 'Bank Transactions', 'Business Report', 'Plot Count Report'],
-    'Permission': ['Add Users', 'User List', 'Set Permission'],
-    'HR Management': ['Employee Salary', 'Employee Salary Slip', 'Apply Attendance', 'Attendance Report'],
-    'Kisan Management': ['Registration', 'Kisan List', 'Kisan Ledger'],
-    'Ledger': ['Associate Ledger', 'Employee Ledger', 'Customer Ledger'],
-    'Investor': ['Investor Registration', 'Investor List', 'Investor Ledger'],
-  };
-
-  /// GET /admin/permissions/user-menu?userId=&menu=  -> saved submenu names ([] when not configured)
-  static Future<List<String>> fetchUserMenuPermissions(String userId, String menu) async {
-    final res = await _request('GET', '/admin/permissions/user-menu', query: {'userId': userId, 'menu': menu});
-    final data = res is Map ? res['data'] : res;
-    if (data is List) return data.map((e) => e.toString()).toList();
-    return [];
+  /// DELETE /users/:id
+  static Future<String> deleteUser(String id) async {
+    final res = await _request('DELETE', '/users/${Uri.encodeComponent(id)}');
+    return res is Map ? (res['message'] ?? 'User deleted.').toString() : 'User deleted.';
   }
 
-  /// POST /admin/permissions/user-menu
-  static Future<List<String>> saveUserMenuPermissions(String userId, String menu, List<String> permissions) async {
-    final res = await _request('POST', '/admin/permissions/user-menu',
-        data: {'userId': userId, 'menu': menu, 'permissions': permissions});
-    final data = res is Map ? res['data'] : null;
-    return data is List ? data.map((e) => e.toString()).toList() : permissions;
+  // ───────────────────────── 3. Set Permission ─────────────────────────
+
+  /// GET /users/permissions/catalog -> module-wise groups of permission keys
+  static Future<List<PermCatalogGroup>> fetchPermissionCatalog() async {
+    final res = await _request('GET', '/users/permissions/catalog');
+    return PermCatalogGroup.parse(res);
   }
 
-  /// Old screen API – kept so nothing else breaks. Builds the submenu list with saved ticks.
-  static Future<List<SubmenuPermission>> fetchPermissions(String userId, String mainMenu) async {
-    final saved = await fetchUserMenuPermissions(userId, mainMenu);
-    return [
-      for (final s in menuMaster[mainMenu] ?? const <String>[])
-        SubmenuPermission(menuName: mainMenu, submenuName: s, canView: saved.contains(s), canAdd: false, canEdit: false, canDelete: false),
-    ];
-  }
-
-  // ───────────────────────── Permission Matrix ─────────────────────────
-
-  /// GET /admin/permissions/matrix
-  static Future<List<ModulePermission>> fetchMatrix() async {
-    final res = await _request('GET', '/admin/permissions/matrix');
-    return _list(res).whereType<Map>().map((e) => ModulePermission.fromJson(Map<String, dynamic>.from(e))).toList();
-  }
-
-  /// POST /admin/permissions/matrix  (always send the COMPLETE matrix)
-  static Future<void> saveMatrix(List<ModulePermission> matrix) async {
-    await _request('POST', '/admin/permissions/matrix', data: {'matrix': [for (final m in matrix) m.toJson()]});
+  /// PUT /users/:id/permissions  {permissions:[...]}
+  static Future<void> saveUserPermissions(String id, List<String> permissions) async {
+    await _request('PUT', '/users/${Uri.encodeComponent(id)}/permissions', data: {'permissions': permissions});
   }
 }

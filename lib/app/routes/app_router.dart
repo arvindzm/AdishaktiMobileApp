@@ -1,11 +1,14 @@
-import 'dart:convert';
 import 'package:flutter/widgets.dart';
-import 'package:go_router/go_router.dart';
 import '../../core/storage/session_storage.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/admin/dashboard/admin_dashboard_screen.dart';
+import '../../features/employee/employee_dashboard_screen.dart';
+import '../../features/employee/employee_attendance_screen.dart';
+import '../../features/employee/employee_leaves_screen.dart';
+import '../../features/admin/common/widgets/admin_drawer.dart' show AdminSidebarAccess;
 import '../../features/admin/customers/customers_screen.dart';
 import '../../features/admin/plots/plots_screen.dart';
 import '../../admin_masters_screens/masters/masters_workflow_screen.dart';
@@ -21,6 +24,11 @@ import '../../admin_hr_screens/hr/employee_salary_screen.dart';
 import '../../admin_hr_screens/hr/employee_salary_slip_screen.dart';
 import '../../admin_hr_screens/hr/apply_attendance_screen.dart';
 import '../../admin_hr_screens/hr/attendance_report_screen.dart';
+import '../../features/admin/hrms/hrms_dashboard_screen.dart';
+import '../../features/admin/hrms/hrms_people_screens.dart';
+import '../../features/admin/hrms/hrms_attendance_screen.dart';
+import '../../features/admin/hrms/hrms_leave_screens.dart';
+import '../../features/admin/hrms/hrms_payroll_screens.dart';
 import '../../admin_kisan_screens/kisan/kisan_registration_screen.dart';
 import '../../admin_kisan_screens/kisan/kisan_list_screen.dart';
 import '../../admin_kisan_screens/kisan/kisan_ledger_screen.dart';
@@ -72,91 +80,53 @@ import '../../features/shared/presentation/notifications_screen.dart';
 import '../../features/shared/presentation/settings_screen.dart';
 
 class AppRouter {
-  /// Validates JWT format and checks expiration timestamp.
-  static bool isTokenValidAndNotExpired(String? token) {
-    if (token == null || token.trim().isEmpty) return false;
-    final cleanToken = token.trim();
-    final parts = cleanToken.split('.');
-    if (parts.length != 3) {
-      // Non-JWT token string
-      return cleanToken.isNotEmpty;
-    }
-    try {
-      final normalized = base64Url.normalize(parts[1]);
-      final resp = utf8.decode(base64Url.decode(normalized));
-      final payload = jsonDecode(resp);
-      if (payload is Map && payload.containsKey('exp')) {
-        final exp = payload['exp'];
-        if (exp is int) {
-          final expDate = DateTime.fromMillisecondsSinceEpoch(exp * 1000);
-          if (DateTime.now().isAfter(expDate)) {
-            return false; // Token has expired!
-          }
-        }
-      }
-      return true;
-    } catch (_) {
-      return true;
-    }
-  }
-
   /// Login + role guard.
-  /// - Unauthenticated / invalid token / expired -> only Login ('/') and Splash can open.
-  /// - Authenticated                             -> only own dashboard area (+ Settings / Notifications).
+  /// - Not logged in  -> only Login ('/') and Splash can open.
+  /// - Logged in      -> only own dashboard area (+ Settings / Notifications).
   static Future<String?> _roleGuard(BuildContext context, GoRouterState state) async {
+    final role = (await SessionStorage.getRole())?.trim().toLowerCase() ?? '';
     final loc = state.uri.path;
-
-    // Splash screen is always accessible
-    if (loc == '/splash') return null;
-
-    final token = await SessionStorage.getToken();
-    final isTokenValid = isTokenValidAndNotExpired(token);
-    final rawRole = await SessionStorage.getRole();
-    final role = (rawRole ?? '').trim().toLowerCase();
-
-    final bool isAuthenticated = isTokenValid && (role == 'admin' || role == 'associate' || role == 'customer');
-
-    if (!isAuthenticated) {
-      // Wipe stale or invalid session
-      if (token != null || rawRole != null) {
-        await SessionStorage.clear();
-      }
-      // If requested route is login screen '/', allow it
-      if (loc == '/') return null;
-      // Any protected route -> redirect to login page '/'
-      return '/';
+    // Employee: admin screens only if that option is allowed in Set Permission
+    if (role == 'employee' && (loc.startsWith('/admin') || loc.startsWith('/module'))) {
+      if (loc == '/admin') return '/employee';
+      return await AdminSidebarAccess.employeeMayOpen(loc) ? null : '/employee';
     }
-
     return guardTarget(loc, role);
   }
 
   static String? guardTarget(String loc, String role) {
     if (loc == '/splash') return null;
 
-    final String home = switch (role) {
+    final String? home = switch (role) {
       'admin' => '/admin',
       'associate' => '/associate',
       'customer' => '/customer',
-      _ => '/',
+      'employee' => '/employee',
+      _ => null,
     };
 
-    // Always allow rendering Login Page directly after Splash (Requirement 1 & 5)
-    if (loc == '/') return null;
+    // Not logged in: everything goes to Login
+    if (home == null) return loc == '/' ? null : '/';
 
-    // Shared pages for every authenticated user
+    // Logged in: Login page -> own dashboard
+    if (loc == '/') return home;
+
+    // Shared pages for every logged-in role
     if (loc.startsWith('/settings') || loc.startsWith('/notifications')) return null;
 
-    final String? area = (loc.startsWith('/admin') || loc == '/module' || loc.startsWith('/module/'))
+    final String? area = (loc.startsWith('/admin') || loc.startsWith('/module'))
         ? 'admin'
         : loc.startsWith('/associate')
-            ? 'associate'
-            : loc.startsWith('/customer')
-                ? 'customer'
-                : null;
+        ? 'associate'
+        : loc.startsWith('/customer')
+        ? 'customer'
+        : loc.startsWith('/employee')
+        ? 'employee'
+        : null;
 
     if (area == null || area == role) return null;
 
-    // Unauthorized role area access -> send to own role dashboard
+    // Wrong dashboard area -> send to own area
     if (role == 'customer') {
       if (loc.startsWith('/admin/plot')) return '/customer/module/Reports/Plot%20Availability';
       return '/customer';
@@ -185,6 +155,9 @@ class AppRouter {
       GoRoute(
           path: '/admin',
           pageBuilder: (context, state) => _tabPage(state, const AdminDashboardScreen())),
+      GoRoute(path: '/employee', builder: (context, state) => const EmployeeDashboardScreen()),
+      GoRoute(path: '/employee/attendance', builder: (context, state) => const EmployeeAttendanceScreen()),
+      GoRoute(path: '/employee/leaves', builder: (context, state) => const EmployeeLeavesScreen()),
       GoRoute(
           path: '/admin/customers',
           pageBuilder: (context, state) => _tabPage(state, const CustomersScreen())),
@@ -212,6 +185,7 @@ class AppRouter {
           builder: (context, state) => const TreeScreen()),
       GoRoute(
           path: '/admin/team/direct',
+          // Team > Direct shows the same live Direct Associate list as Associates > Direct Associate List
           builder: (context, state) => const DirectAssociateListScreen(hidePassword: true)),
       GoRoute(
           path: '/admin/team/downline',
@@ -231,6 +205,21 @@ class AppRouter {
       GoRoute(
           path: '/admin/customer/registration',
           builder: (context, state) => const CustomerRegistrationScreen()),
+      // ── HR Management (HRMS) ──
+      GoRoute(path: '/admin/hrms', builder: (context, state) => const HrmsDashboardScreen()),
+      GoRoute(path: '/admin/hrms/employees', builder: (context, state) => const HrmsEmployeesScreen()),
+      GoRoute(path: '/admin/hrms/departments', builder: (context, state) => const HrmsDepartmentsScreen()),
+      GoRoute(
+          path: '/admin/hrms/attendance',
+          builder: (context, state) => HrmsAttendanceScreen(
+              key: ValueKey(state.uri.toString()), initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)),
+      GoRoute(path: '/admin/hrms/leaves', builder: (context, state) => const HrmsLeavesScreen()),
+      GoRoute(path: '/admin/hrms/holidays', builder: (context, state) => const HrmsHolidaysScreen()),
+      GoRoute(path: '/admin/hrms/overtime', builder: (context, state) => const HrmsOvertimeScreen()),
+      GoRoute(path: '/admin/hrms/salary-structures', builder: (context, state) => const HrmsSalaryStructuresScreen()),
+      GoRoute(path: '/admin/hrms/payroll', builder: (context, state) => const HrmsPayrollScreen()),
+      GoRoute(path: '/admin/hrms/payslips', builder: (context, state) => const HrmsPayrollScreen(key: ValueKey('payslips'), payslipsOnly: true)),
+      GoRoute(path: '/admin/hrms/payroll-history', builder: (context, state) => const HrmsPayrollHistoryScreen()),
       GoRoute(
           path: '/admin/hr/salary',
           builder: (context, state) => const EmployeeSalaryScreen()),
@@ -392,15 +381,15 @@ class AppRouter {
       GoRoute(
           path: '/customer/profile/update',
           builder: (context, state) => const CustomerModuleScreen(
-                category: 'My Profile',
-                title: 'Update Profile',
-              )),
+            category: 'My Profile',
+            title: 'Update Profile',
+          )),
       GoRoute(
           path: '/customer/profile/change-password',
           builder: (context, state) => const CustomerModuleScreen(
-                category: 'My Profile',
-                title: 'Change Password',
-              )),
+            category: 'My Profile',
+            title: 'Change Password',
+          )),
       GoRoute(
         path: '/customer/module/:category/:title',
         builder: (context, state) => CustomerModuleScreen(
@@ -414,111 +403,111 @@ class AppRouter {
       GoRoute(
           path: '/associate/properties',
           pageBuilder: (context, state) => _tabPage(state, const AssociateModuleScreen(
-                category: 'Business & Bookings',
-                title: 'Plot Availability',
-              ))),
+            category: 'Business & Bookings',
+            title: 'Plot Availability',
+          ))),
       GoRoute(
           path: '/associate/bookings',
           pageBuilder: (context, state) => _tabPage(state, const AssociateModuleScreen(
-                category: 'Business & Bookings',
-                title: 'Booking List',
-              ))),
+            category: 'Business & Bookings',
+            title: 'Booking List',
+          ))),
       GoRoute(
           path: '/associate/clients',
           pageBuilder: (context, state) => _tabPage(state, const AssociateModuleScreen(
-                category: 'My Team',
-                title: 'Direct List',
-              ))),
+            category: 'My Team',
+            title: 'Direct List',
+          ))),
       GoRoute(
           path: '/associate/profile/update',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'My Profile',
-                title: 'Update Profile',
-              )),
+            category: 'My Profile',
+            title: 'Update Profile',
+          )),
       GoRoute(
           path: '/associate/profile/kyc',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'My Profile',
-                title: 'KYC Documents',
-              )),
+            category: 'My Profile',
+            title: 'KYC Documents',
+          )),
       GoRoute(
           path: '/associate/profile/change-password',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'My Profile',
-                title: 'Change Password',
-              )),
+            category: 'My Profile',
+            title: 'Change Password',
+          )),
       GoRoute(
           path: '/associate/team/registration',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'My Team',
-                title: 'Associate Registration',
-              )),
+            category: 'My Team',
+            title: 'Associate Registration',
+          )),
       GoRoute(
           path: '/associate/team/direct',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'My Team',
-                title: 'Direct List',
-              )),
+            category: 'My Team',
+            title: 'Direct List',
+          )),
       GoRoute(
           path: '/associate/team/downline',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'My Team',
-                title: 'Downline List',
-              )),
+            category: 'My Team',
+            title: 'Downline List',
+          )),
       GoRoute(
           path: '/associate/team/tree',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'My Team',
-                title: 'Tree View',
-              )),
+            category: 'My Team',
+            title: 'Tree View',
+          )),
       GoRoute(
           path: '/associate/team/binary-tree',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'My Team',
-                title: 'Binary Tree View',
-              )),
+            category: 'My Team',
+            title: 'Binary Tree View',
+          )),
       GoRoute(
           path: '/associate/business/booking-list',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'Business & Bookings',
-                title: 'Booking List',
-              )),
+            category: 'Business & Bookings',
+            title: 'Booking List',
+          )),
       GoRoute(
           path: '/associate/business/business-report',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'Business & Bookings',
-                title: 'Business Report',
-              )),
+            category: 'Business & Bookings',
+            title: 'Business Report',
+          )),
       GoRoute(
           path: '/associate/business/plot-availability',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'Business & Bookings',
-                title: 'Plot Availability',
-              )),
+            category: 'Business & Bookings',
+            title: 'Plot Availability',
+          )),
       GoRoute(
           path: '/associate/payout/request',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'Account & Payout',
-                title: 'Payout Request',
-              )),
+            category: 'Account & Payout',
+            title: 'Payout Request',
+          )),
       GoRoute(
           path: '/associate/payout/ledger',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'Account & Payout',
-                title: 'Payout Ledger',
-              )),
+            category: 'Account & Payout',
+            title: 'Payout Ledger',
+          )),
       GoRoute(
           path: '/associate/payout/report',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'Account & Payout',
-                title: 'Payout Report',
-              )),
+            category: 'Account & Payout',
+            title: 'Payout Report',
+          )),
       GoRoute(
           path: '/associate/payout/advance-list',
           builder: (context, state) => const AssociateModuleScreen(
-                category: 'Account & Payout',
-                title: 'Advance Payment List',
-              )),
+            category: 'Account & Payout',
+            title: 'Advance Payment List',
+          )),
       GoRoute(
         path: '/associate/module/:category/:title',
         builder: (context, state) => AssociateModuleScreen(
@@ -536,6 +525,9 @@ class AppRouter {
   );
 }
 
+/// Bottom-bar tab pages: quick cross-fade instead of the full page slide,
+/// so the bottom bar stays in place and its gold pill glides smoothly
+/// (same feel as the Customer dashboard).
 Page<void> _tabPage(GoRouterState state, Widget child) => CustomTransitionPage<void>(
   key: state.pageKey,
   child: child,

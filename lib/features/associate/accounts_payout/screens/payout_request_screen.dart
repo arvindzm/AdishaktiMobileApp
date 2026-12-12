@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/storage/session_storage.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../models/payout_model.dart';
 import '../services/payout_service.dart';
 
 class PayoutRequestScreen extends StatefulWidget {
@@ -16,7 +17,7 @@ class _PayoutRequestScreenState extends State<PayoutRequestScreen> {
 
   double _walletBalance = 18500.00;
   String _selectedMethod = 'Bank Transfer (NEFT/IMPS)';
-  final String _associateName = 'Rajesh Sharma';
+  String _associateName = '';
   String _loginId = 'AS-10294';
 
   bool _isSubmitting = false;
@@ -40,8 +41,19 @@ class _PayoutRequestScreenState extends State<PayoutRequestScreen> {
 
   Future<void> _loadUserSession() async {
     final userId = await SessionStorage.getUserId() ?? 'AS-10294';
+    final name = ((await SessionStorage.getUserName()) ?? '').trim();
+    // Wallet balance = ledger ka aakhri net balance (jab ledger API ready ho)
+    try {
+      final ledger = await PayoutService.fetchLedgerHistory();
+      final isDemo = ledger.isNotEmpty && ledger.first.referenceNo == PayoutLedgerItem.sampleLedger.first.referenceNo;
+      if (!isDemo && ledger.isNotEmpty) {
+        final bal = double.tryParse(ledger.last.netBalance.replaceAll(RegExp(r'[^0-9.\-]'), ''));
+        if (bal != null && mounted) setState(() => _walletBalance = bal);
+      }
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
+      if (name.isNotEmpty) _associateName = name;
       _loginId = userId;
     });
   }
@@ -71,12 +83,13 @@ class _PayoutRequestScreenState extends State<PayoutRequestScreen> {
     );
 
     if (!mounted) return;
+    final isSuccess = result['success'] == true;
     setState(() {
       _isSubmitting = false;
-      _walletBalance -= reqAmount;
+      // Balance sirf tab kam karo jab request sach me submit hui ho
+      if (isSuccess) _walletBalance -= reqAmount;
     });
 
-    final isSuccess = result['success'] == true;
     final message = result['message']?.toString() ?? 'Payout request processed.';
 
     showDialog(

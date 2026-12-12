@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import '../../admin_plot_models/payment_model.dart';
-import '../../admin_plot_services/payment_service.dart';
-import '../../core/constants/app_assets.dart';
-import '../../core/theme/app_theme.dart';
-import '../../features/admin/common/widgets/admin_drawer.dart';
 
+import '../../admin_plot_models/booking_model.dart';
+import '../../admin_plot_services/booking_service.dart';
+import '../../features/admin/common/widgets/admin_drawer.dart';
+import 'booking_screen.dart' show BkUi, PlotFinder;
+
+/// Pay EMI  –  GET /api/bookings/:id/emi-schedule  +  POST /api/bookings/:id/emi-payments
 class PayEmiScreen extends StatefulWidget {
   const PayEmiScreen({super.key});
 
@@ -14,190 +15,267 @@ class PayEmiScreen extends StatefulWidget {
 }
 
 class _PayEmiScreenState extends State<PayEmiScreen> {
-  final int _currentNavIndex = 1;
-  final _bookingNoCtrl = TextEditingController(text: 'BK-2025-101');
-
-  bool _isLoading = false;
-  List<EmiScheduleItem> _schedule = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadEmiSchedule();
-  }
+  BookingApiRecord? _b;
+  bool _finding = false;
+  List<EmiInstallment> _emis = [];
+  bool _loading = false;
+  bool _checkedExtra = false;
 
   @override
-  void dispose() {
-    _bookingNoCtrl.dispose();
-    super.dispose();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_checkedExtra) return;
+    _checkedExtra = true;
+    try {
+      final extra = GoRouterState.of(context).extra;
+      if (extra is BookingApiRecord) {
+        _b = extra;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+      }
+    } catch (_) {}
   }
 
-  Future<void> _loadEmiSchedule() async {
-    setState(() => _isLoading = true);
-    final list = await PaymentService.fetchEmiSchedule(_bookingNoCtrl.text.trim());
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _schedule = list;
-    });
+  /// Site / Sector / Block / Plot No  ->  booking of that plot
+  Future<void> _find(PlotFilter f) async {
+    setState(() => _finding = true);
+    try {
+      var found = await BookingService.paymentLookup(f.query);
+      if (found == null) {
+        // not in lookup → search active bookings by plot number
+        final l = await BookingService.searchActiveBookings(f.plotNumber).catchError((_) => <BookingApiRecord>[]);
+        final m = l.where(
+                (x) => x.plotNumber.toLowerCase() == f.plotNumber.toLowerCase() && (f.site.isEmpty || x.siteName.toLowerCase() == f.site.toLowerCase()));
+        found = m.isEmpty ? null : m.first;
+      }
+      if (!mounted) return;
+      if (found == null) {
+        BkUi.toast(context, 'No active booking found for Plot ${f.plotNumber}', error: true);
+        return;
+      }
+      final b = found;
+      setState(() => (_b = b, _emis = []));
+      _load();
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _finding = false);
+    }
   }
 
-  void _payEmi(EmiScheduleItem item) {
-    showDialog(
+  Future<void> _pick() async {
+    final b = await BkUi.pickBooking(context);
+    if (b == null) return;
+    setState(() => (_b = b, _emis = []));
+    _load();
+  }
+
+  Future<void> _load() async {
+    final b = _b;
+    if (b == null) return;
+    setState(() => _loading = true);
+    try {
+      final r = await Future.wait([
+        BookingService.emiSchedule(PlotQuery(site: b.siteName, sector: b.sectorName, block: b.blockName, plotNumber: b.plotNumber))
+            .catchError((_) => <EmiInstallment>[]),
+        BookingService.getBookingDetails(b.id).then<BookingApiRecord?>((v) => v).catchError((_) => null),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        final d = r[1] as BookingApiRecord?;
+        if (d != null && d.id.isNotEmpty) _b = d;
+        // Server schedule if present, otherwise built from No of EMI (same as website)
+        _emis = _b!.emiPlan(r[0] as List<EmiInstallment>);
+      });
+    } catch (e) {
+      if (mounted) BkUi.toast(context, BkUi.err(e), error: true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _pay(EmiInstallment emi) async {
+    final b = _b!;
+    final amount = TextEditingController(text: (emi.amount - emi.paidAmount).clamp(0, double.infinity).toStringAsFixed(0));
+    final ref = TextEditingController();
+    final remarks = TextEditingController();
+    final dateCtrl = TextEditingController(text: BkUi.uiDate(DateTime.now()));
+    var date = DateTime.now();
+    var mode = 'Cash';
+    var busy = false;
+
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Text('Pay Installment #${item.installmentNo}?'),
-        content: Text('Amount: ₹ ${item.emiAmount.toStringAsFixed(0)} (Principal: ₹ ${item.principalAmount.toStringAsFixed(0)}, Interest: ₹ ${item.interestAmount.toStringAsFixed(0)}). Proceed with EMI payment?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.maroon, foregroundColor: Colors.white),
-            onPressed: () {
-              Navigator.pop(dialogCtx);
-              setState(() => item.status = 'Paid');
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('EMI Installment #${item.installmentNo} marked as Paid!'), backgroundColor: AppColors.maroon, behavior: SnackBarBehavior.floating),
-              );
-            },
-            child: const Text('Pay EMI Now'),
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 10, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: BkUi.line, borderRadius: BorderRadius.circular(4)))),
+                const SizedBox(height: 12),
+                Text('Pay EMI #${emi.installmentNo}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BkUi.maroon)),
+                Text('${b.bookingNumber} • Due ${emi.dueDate}', style: const TextStyle(color: BkUi.slate, fontWeight: FontWeight.w700)),
+                BkUi.two(
+                  BkUi.field(amount, 'Amount (₹) *', 'Amount', Icons.currency_rupee_rounded, number: true),
+                  BkUi.field(dateCtrl, 'Payment Date *', 'dd/mm/yyyy', Icons.event, onTap: () async {
+                    final d = await BkUi.date(ctx, date);
+                    if (d != null) setS(() => (date = d, dateCtrl.text = BkUi.uiDate(d)));
+                  }),
+                ),
+                BkUi.drop('Payment Mode *', Icons.account_balance_outlined, mode, BkUi.paymentModes, (v) => setS(() => mode = v ?? mode)),
+                BkUi.field(ref, 'Transaction / Cheque Ref.', 'UTR / Cheque no.', Icons.tag_rounded),
+                BkUi.field(remarks, 'Remarks', 'Optional', Icons.notes_rounded),
+                const SizedBox(height: 16),
+                BkUi.primaryButton('Pay ${BkUi.rs(double.tryParse(amount.text) ?? 0)}', Icons.check_circle_rounded, busy, () async {
+                  final amt = double.tryParse(amount.text.trim()) ?? 0;
+                  if (amt <= 0) return BkUi.toast(ctx, 'Please enter amount', error: true);
+                  if (mode != 'Cash' && ref.text.trim().isEmpty) return BkUi.toast(ctx, 'Please enter Transaction / Cheque reference', error: true);
+                  setS(() => busy = true);
+                  try {
+                    final (m, receiptNo) = await BookingService.payEmi(
+                      b,
+                      installmentNo: emi.installmentNo,
+                      amount: amt,
+                      paymentDate: BookingService.apiDate(date),
+                      paymentMode: mode,
+                      transactionNo: ref.text.trim(),
+                      remarks: remarks.text.trim(),
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) {
+                      BkUi.toast(context, m);
+                      await BkUi.showReceipt(
+                        context,
+                        receiptNo: receiptNo,
+                        bookingNo: b.bookingNumber,
+                        customerName: b.customerName,
+                        customerId: b.customerId,
+                        siteName: b.siteName,
+                        plotNumber: b.plotNumber,
+                        amount: amt,
+                        date: BkUi.uiDate(date),
+                        mode: mode,
+                        reference: ref.text.trim(),
+                        note: 'EMI Installment #${emi.installmentNo}',
+                      );
+                    }
+                    await _load();
+                    return;
+                  } catch (e) {
+                    setS(() => busy = false);
+                    if (ctx.mounted) BkUi.toast(ctx, BkUi.err(e), error: true);
+                  }
+                }, color: BkUi.green),
+              ]),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final b = _b;
+    final paid = _emis.where((e) => e.isPaid).length;
     return Scaffold(
+      backgroundColor: BkUi.cream,
       drawer: const AdminDrawer(),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        titleSpacing: 0,
-        leading: Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.menu_rounded, color: AppColors.text, size: 28), onPressed: () => Scaffold.of(ctx).openDrawer())),
-        title: Row(
-          children: [
-            Image.asset(AppAssets.logo, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.home_work_rounded, color: AppColors.maroon, size: 28)),
-            const SizedBox(width: 8),
-            const Flexible(
-              child: Text(
-                'Pay EMI',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.text,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        actions: [IconButton(icon: const Icon(Icons.notifications_none_rounded, color: AppColors.text, size: 26), onPressed: () => context.go('/notifications')), const SizedBox(width: 8)],
-      ),
-      body: SafeArea(
+      appBar: const AdminPremiumAppBar(title: 'Pay EMI', icon: Icons.price_check_rounded),
+      bottomNavigationBar: const AdminBottomNavBar(currentIndex: 1),
+      body: RefreshIndicator(
+        color: BkUi.maroon,
+        onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
           children: [
-            const Text('Pay Plot EMI Installment', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text)),
+            BkUi.hero(Icons.calendar_view_month_rounded, 'EMI Schedule', 'Select a booking to see and pay its EMIs'),
             const SizedBox(height: 4),
-            const Text('Lookup plot booking EMI schedule, due dates, principal, interest, and pay installment', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const SizedBox(height: 16),
-
-            // Search Card
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    TextField(
-                      controller: _bookingNoCtrl,
-                      decoration: const InputDecoration(labelText: 'Booking Number / Plot No.', hintText: 'e.g. BK-2025-101', prefixIcon: Icon(Icons.price_check, color: AppColors.maroon)),
-                    ),
-                    const SizedBox(height: 14),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.maroon, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                      onPressed: _loadEmiSchedule,
-                      icon: const Icon(Icons.search, size: 18),
-                      label: const Text('Get Details', style: TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              ),
+            PlotFinder(
+              title: 'Find Plot for EMI',
+              buttonLabel: 'Get Details',
+              icon: Icons.search_rounded,
+              busy: _finding,
+              onSubmit: _find,
             ),
-            const SizedBox(height: 18),
-
-            // EMI Schedule Table Card
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFE2E8F0))),
-              child: Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: const BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                    child: const Row(children: [Icon(Icons.event_repeat_outlined, color: Colors.white, size: 20), SizedBox(width: 8), Text('EMI Payment Schedule', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold))]),
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Center(
+                  child: Text('— or pick from booking list —', style: TextStyle(fontSize: 12, color: BkUi.slate, fontWeight: FontWeight.w700))),
+            ),
+            BkUi.selector(
+                'Booking *', Icons.receipt_long_rounded, b == null ? null : '${b.bookingNumber}  •  ${b.customerName}', 'Select booking', _pick,
+                sub: b == null ? null : '${b.siteName}  •  Plot ${b.plotNumber}'),
+            if (b != null) BkUi.bookingSummary(b),
+            if (b == null)
+              BkUi.empty(Icons.touch_app_outlined, 'Select a booking to load its EMI schedule')
+            else if (_loading)
+              const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: BkUi.maroon)))
+            else if (_emis.isEmpty)
+                BkUi.empty(Icons.event_busy_rounded, 'No EMI schedule for this booking\n(may be a Full Payment booking)')
+              else ...[
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    Text('Installments', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: BkUi.ink)),
+                    const Spacer(),
+                    BkUi.pill('$paid / ${_emis.length} paid', BkUi.green, icon: Icons.check_circle_rounded),
+                  ]),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: _emis.isEmpty ? 0 : paid / _emis.length,
+                      minHeight: 7,
+                      backgroundColor: const Color(0xFFF1F5F9),
+                      valueColor: const AlwaysStoppedAnimation(BkUi.green),
+                    ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: _isLoading
-                        ? const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()))
-                        : SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: DataTable(
-                              headingRowColor: WidgetStateProperty.all(const Color(0xFFFFF9EE)),
-                              columnSpacing: 18,
-                              columns: const [
-                                DataColumn(label: Text('Installment', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Due Date', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('EMI Amount', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Principal', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Interest', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                                DataColumn(label: Text('Action', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon))),
-                              ],
-                              rows: _schedule.map((item) {
-                                final isPaid = item.status == 'Paid';
-                                return DataRow(cells: [
-                                  DataCell(Text('#${item.installmentNo}', style: const TextStyle(fontWeight: FontWeight.bold))),
-                                  DataCell(Text(item.dueDate)),
-                                  DataCell(Text('₹ ${item.emiAmount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold))),
-                                  DataCell(Text('₹ ${item.principalAmount.toStringAsFixed(0)}')),
-                                  DataCell(Text('₹ ${item.interestAmount.toStringAsFixed(0)}')),
-                                  DataCell(
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(color: isPaid ? const Color(0xFFDCFCE7) : const Color(0xFFFFF3DC), borderRadius: BorderRadius.circular(8)),
-                                      child: Text(item.status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isPaid ? const Color(0xFF15803D) : Colors.orange.shade800)),
-                                    ),
-                                  ),
-                                  DataCell(
-                                    isPaid
-                                        ? const Icon(Icons.check_circle, color: Colors.green, size: 20)
-                                        : ElevatedButton(
-                                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.maroon, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2), minimumSize: const Size(0, 30)),
-                                            onPressed: () => _payEmi(item),
-                                            child: const Text('Pay EMI', style: TextStyle(fontSize: 11)),
-                                          ),
-                                  ),
-                                ]);
-                              }).toList(),
-                            ),
-                          ),
-                  ),
+                  for (final e in _emis) _emiTile(e),
                 ],
-              ),
-            ),
           ],
         ),
       ),
-      bottomNavigationBar: _buildCustomBottomNavBar(context),
     );
   }
 
-  Widget _buildCustomBottomNavBar(BuildContext context) {
-    return AdminBottomNavBar(currentIndex: _currentNavIndex);
+  Widget _emiTile(EmiInstallment e) {
+    final c = e.isPaid ? BkUi.green : (e.isOverdue ? BkUi.red : BkUi.goldDark);
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      decoration: BkUi.card(),
+      child: Row(children: [
+        Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: c.withValues(alpha: 0.12), shape: BoxShape.circle),
+          child: Text('${e.installmentNo}', style: TextStyle(fontWeight: FontWeight.w900, color: c, fontSize: 15)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(BkUi.rs(e.amount), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: BkUi.ink)),
+            Text(e.isPaid && e.paidDate.isNotEmpty ? 'Paid on ${e.paidDate}' : 'Due ${e.dueDate}',
+                style: const TextStyle(fontSize: 12, color: BkUi.slate, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+        if (e.isPaid)
+          BkUi.pill('Paid', BkUi.green, icon: Icons.check_rounded)
+        else
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: e.isOverdue ? BkUi.red : BkUi.maroon,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+            ),
+            onPressed: () => _pay(e),
+            child: Text(e.isOverdue ? 'Pay (Overdue)' : 'Pay', style: const TextStyle(fontWeight: FontWeight.w900)),
+          ),
+      ]),
+    );
   }
 }

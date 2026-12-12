@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../admin_associate_models/associate_model.dart';
 import '../../admin_associate_services/associate_service.dart';
@@ -129,9 +129,30 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
   @override
   void dispose() {
     for (final c in [
-      _projectName, _projectLocation, _sectorName, _blockName, _width, _height, _plcName, _plcCharge,
-      _plotNo, _plotPrice, _bankName, _bankBranch, _bankAccount, _bankIfsc, _searchCtrl,
-      _plotRate, _plotPrefix, _plotFrom, _plotTo, _bankMobile, _bankEmail, _assocSearch, _tds, _adminCharge,
+      _projectName,
+      _projectLocation,
+      _sectorName,
+      _blockName,
+      _width,
+      _height,
+      _plcName,
+      _plcCharge,
+      _plotNo,
+      _plotPrice,
+      _bankName,
+      _bankBranch,
+      _bankAccount,
+      _bankIfsc,
+      _searchCtrl,
+      _plotRate,
+      _plotPrefix,
+      _plotFrom,
+      _plotTo,
+      _bankMobile,
+      _bankEmail,
+      _assocSearch,
+      _tds,
+      _adminCharge,
     ]) {
       c.dispose();
     }
@@ -162,28 +183,43 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
     }
 
     // 2. The rest in parallel – each list updates on its own
-    String? firstError;
-    void fail(Object e) => firstError ??= msgOf(e);
+    final errors = <String>[];
+    Future<void> load(String name, Future<void> Function() job) async {
+      try {
+        await job();
+      } catch (e) {
+        debugPrint('[MASTERS] $name failed: $e');
+        errors.add('$name: ${msgOf(e)}');
+      }
+    }
+
     await Future.wait([
-      MastersService.fetchAllSectors(_projects).then((v) async {
+      load('Sector', () async {
+        final v = await MastersService.fetchAllSectors(_projects);
         if (mounted) setState(() => _sectors = v);
-        final blocks = await MastersService.fetchAllBlocks(_projects, v);
-        if (mounted) setState(() => _blocks = blocks);
-      }).catchError(fail),
-      MastersService.fetchPlotSizes().then((v) {
+        await load('Block', () async {
+          final blocks = await MastersService.fetchAllBlocks(_projects, v);
+          if (mounted) setState(() => _blocks = blocks);
+        });
+      }),
+      load('Plot Size', () async {
+        final v = await MastersService.fetchPlotSizes();
         if (mounted) setState(() => _sizes = v);
-      }).catchError(fail),
-      MastersService.fetchPlcs().then((v) {
+      }),
+      load('PLC', () async {
+        final v = await MastersService.fetchPlcs();
         if (mounted) setState(() => _plcs = v);
-      }).catchError(fail),
-      MastersService.fetchPlots().then((v) {
+      }),
+      load('Plot', () async {
+        final v = await MastersService.fetchPlots();
         if (mounted) setState(() => _plots = v);
-      }).catchError(fail),
-      MastersService.fetchBanks().then((v) {
+      }),
+      load('Bank', () async {
+        final v = await MastersService.fetchBanks();
         if (mounted) setState(() => _banks = v);
-      }).catchError(fail),
+      }),
     ]);
-    if (firstError != null && mounted) _toast(firstError!, error: true);
+    if (errors.isNotEmpty && mounted) _toast(errors.join('\n'), error: true);
   }
 
   void _toast(String msg, {bool error = false}) {
@@ -301,8 +337,20 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
     setState(() {
       _editingId = null;
       for (final c in [
-        _projectName, _projectLocation, _sectorName, _blockName, _width, _height, _plcName, _plcCharge,
-        _plotNo, _plotPrice, _bankName, _bankBranch, _bankAccount, _bankIfsc,
+        _projectName,
+        _projectLocation,
+        _sectorName,
+        _blockName,
+        _width,
+        _height,
+        _plcName,
+        _plcCharge,
+        _plotNo,
+        _plotPrice,
+        _bankName,
+        _bankBranch,
+        _bankAccount,
+        _bankIfsc,
       ]) {
         c.clear();
       }
@@ -328,9 +376,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
   List<SectorMaster> _sectorsOf(String? projectId) {
     if (projectId == null || projectId.isEmpty) return const [];
     final name = _projectName_(projectId).trim().toLowerCase();
-    return _sectors
-        .where((s) => s.projectId == projectId || (name.isNotEmpty && s.projectName.trim().toLowerCase() == name))
-        .toList();
+    return _sectors.where((s) => s.projectId == projectId || (name.isNotEmpty && s.projectName.trim().toLowerCase() == name)).toList();
   }
 
   PlotSizeMaster? get _selSize {
@@ -447,9 +493,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
             heightFt: double.tryParse(_height.text.trim()) ?? 0,
             areaSqFt: _area,
           );
-          id == null
-              ? await MastersService.savePlotSize(s, unit: _sizeUnit)
-              : await MastersService.updatePlotSize(id, s, unit: _sizeUnit);
+          id == null ? await MastersService.savePlotSize(s, unit: _sizeUnit) : await MastersService.updatePlotSize(id, s, unit: _sizeUnit);
         case 4:
           final p = PlcMaster(id: id ?? '', name: _plcName.text.trim(), chargePercent: double.parse(_plcCharge.text.trim()));
           id == null ? await MastersService.savePlc(p) : await MastersService.updatePlc(id, p);
@@ -464,66 +508,52 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
           final size = _selSize!;
           final rate = double.tryParse(_plotRate.text.trim()) ?? 0;
           final chosen = _plcs.where((p) => _plotPlcIds.contains(p.id)).toList();
-          Map<String, dynamic> body(String plotNo) => {
-            'site': _selProjectId, 'siteId': _selProjectId, 'projectId': _selProjectId,
-            'siteName': siteName, 'projectName': siteName,
-            if (_selSectorId != null) 'sector': _selSectorId,
-            if (_selSectorId != null) 'sectorId': _selSectorId,
+          final unit = MastersService.sizeUnit(size.id);
+          String n0(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+          final sizeLabel = '${n0(size.widthFt)} × ${n0(size.heightFt)} ${unit == 'Sq/M' ? 'Meter' : 'Feet'} = ${n0(size.areaSqFt)} $unit';
+          // POST /plots  (new Plot Master API)
+          Map<String, dynamic> body({String plotNumber = '', int? fromPlot, int? toPlot, String prefix = ''}) => {
+            'plotType': 'Regular Plot',
+            'siteName': siteName,
             'sectorName': sectorName,
-            'block': _selBlockId, 'blockId': _selBlockId, 'blockName': blockName,
-            'plotSize': size.id, 'plotSizeId': size.id, 'size': size.displayName,
-            'plotArea': size.areaSqFt, 'area': size.areaSqFt, 'unit': MastersService.sizeUnit(size.id),
-            'rate': rate, 'ratePerSqFt': rate, 'basicRate': rate,
-            'basicAmount': _plotBasic, 'basicPrice': _plotBasic,
-            'plcs': [
-              for (final p in chosen)
-                {'plc': p.id, 'plcId': p.id, 'plcName': p.name, 'percentage': p.chargePercent, 'amount': _plcAmount(p)}
-            ],
-            'plcIds': [for (final p in chosen) p.id],
-            'plcAmount': _plotPlcTotal,
-            'totalAmount': _plotTotal, 'totalPrice': _plotTotal, 'price': _plotTotal,
-            'status': _plotStatus,
-            'plotNumber': plotNo, 'plotNo': plotNo,
-            // ── Field names of the backend Plot Master API ──
-            'number': plotNo,
-            'plotType': 'Residential',
-            'plotRate': rate, 'ratePerUnit': rate,
-            'plotSizeLabel': size.displayName,
-            'plotAmount': _plotBasic,
-            'totalCost': _plotTotal,
+            'blockName': blockName,
+            'plotSizeId': size.id,
+            'plotSize': sizeLabel,
+            'areaSqFt': size.areaSqFt,
+            'plotRate': rate,
             'bookingAmount': 0,
             'allotmentPercent': 0,
-            'applicablePlcIds': [for (final p in chosen) p.id],
-            'plcNames': chosen.map((p) => p.name).join(', '),
-            'plcName': chosen.isEmpty ? '' : chosen.first.name,
-            'plcId': chosen.isEmpty ? '' : chosen.first.id,
-            'customerName': '',
+            'status': _plotStatus,
+            'prefix': prefix,
+            'plotNumber': plotNumber,
+            'fromPlot': fromPlot,
+            'toPlot': toPlot,
+            'applicablePlcs': [for (final p in chosen) p.name],
+            'facing': '',
+            'remarks': '',
           };
           if (id != null) {
-            await MastersService.updatePlotRaw(id, body(_plotNo.text.trim()));
+            await MastersService.updatePlotRaw(id, body(plotNumber: _plotNo.text.trim()));
           } else {
             final prefix = _plotPrefix.text.trim();
-            final made = await MastersService.createPlotsBulk([
-              for (var n = _plotFromN; n <= _plotToN; n++) body('$prefix$n'),
-            ]);
-            _toast('$made plot(s) generated successfully');
+            if (_plotFromN == _plotToN) {
+              await MastersService.createPlotRange(body(plotNumber: '$prefix$_plotFromN', prefix: prefix));
+            } else {
+              await MastersService.createPlotRange(body(fromPlot: _plotFromN, toPlot: _plotToN, prefix: prefix));
+            }
+            _toast('${_plotToN - _plotFromN + 1} plot(s) generated successfully');
           }
         case 6:
           final a = _selAssociate!;
-          final bankSite = _projectName_(_selProjectId!);
+          // POST /banks  (new Bank Master API)
           await MastersService.createBank({
-            // ── Field names of the backend Bank Master API ──
-            'projectId': _selProjectId, 'siteName': bankSite, 'projectName': bankSite,
-            'accountHolder': a.fullName,
-            'address': _bankBranch.text.trim(), 'bankAddress': _bankBranch.text.trim(),
-            'status': 'Active',
-            'associate': a.loginId, 'associateId': a.loginId, 'loginId': a.loginId,
-            'associateName': a.fullName, 'accountHolderName': a.fullName,
             'bankName': _bankName.text.trim(),
-            'accountNo': _bankAccount.text.trim(), 'accountNumber': _bankAccount.text.trim(),
-            'ifsc': _bankIfsc.text.trim().toUpperCase(), 'ifscCode': _bankIfsc.text.trim().toUpperCase(),
-            'branch': _bankBranch.text.trim(), 'branchName': _bankBranch.text.trim(),
-            'mobile': _bankMobile.text.trim(), 'registeredMobile': _bankMobile.text.trim(),
+            'accountNumber': _bankAccount.text.trim(),
+            'ifscCode': _bankIfsc.text.trim().toUpperCase(),
+            'branch': _bankBranch.text.trim(),
+            'associateCode': a.loginId,
+            'associateName': a.fullName,
+            'registeredMobile': _bankMobile.text.trim(),
             'email': _bankEmail.text.trim(),
           });
       }
@@ -654,14 +684,10 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
                   gradient: active ? const LinearGradient(colors: [_mMaroon, _mDeep]) : null,
                   color: active ? null : const Color(0xFFF1F5F9),
                 ),
-                child: Text('${i + 1}',
-                    style: TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w900, color: active ? _mGoldLight : _mSlate)),
+                child: Text('${i + 1}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: active ? _mGoldLight : _mSlate)),
               ),
               const SizedBox(width: 6),
-              Text(_steps[i].$2,
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w800, color: active ? _mMaroon : const Color(0xFF475569))),
+              Text(_steps[i].$2, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: active ? _mMaroon : const Color(0xFF475569))),
             ]),
           ),
         );
@@ -679,8 +705,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
       4 => ('PLC Master', 'Preferential Location Charges (%)', _plcs.length, 'Total PLC'),
       5 => ('Plot Master', 'Generate plots with rate, status & applicable PLC', _plots.length, 'Total Plots'),
       6 => ('Bank Master', 'Associate bank details – shown on the Associate Dashboard', _banks.length, 'Total Banks'),
-      _ => ('Set Charges', 'Default TDS (%) and Admin Charge (%) for new eligible plot sale commissions',
-      _chargeHistory.length, 'Versions'),
+      _ => ('Set Charges', 'Default TDS (%) and Admin Charge (%) for new eligible plot sale commissions', _chargeHistory.length, 'Versions'),
     };
     return Container(
       padding: const EdgeInsets.all(14),
@@ -713,8 +738,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
             border: Border.all(color: _mGold.withValues(alpha: 0.45)),
           ),
           child: Column(children: [
-            Text(_loading ? '…' : '$total',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _mMaroon)),
+            Text(_loading ? '…' : '$total', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _mMaroon)),
             Text(label, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: _mGoldDark)),
           ]),
         ),
@@ -738,9 +762,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
       2 => [
         _projectDropdown(resetChildren: true),
         _dropdown<String>(
-          _selProjectId == null
-              ? 'Select Site first'
-              : (_sectorsOf(_selProjectId).isEmpty ? 'No sector in this site' : 'Select Sector (Optional)'),
+          _selProjectId == null ? 'Select Site first' : (_sectorsOf(_selProjectId).isEmpty ? 'No sector in this site' : 'Select Sector (Optional)'),
           Icons.map_outlined,
           _selSectorId,
           {for (final s in _sectorsOf(_selProjectId)) s.id: s.name},
@@ -752,13 +774,11 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
         _unitPicker(),
         Row(children: [
           Expanded(
-            child: _field(_width, 'Width (${_sizeUnit == 'Sq/M' ? 'Meter' : 'Feet'}) *', '0',
-                Icons.swap_horiz_rounded, number: true),
+            child: _field(_width, 'Width (${_sizeUnit == 'Sq/M' ? 'Meter' : 'Feet'}) *', '0', Icons.swap_horiz_rounded, number: true),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: _field(_height, 'Height (${_sizeUnit == 'Sq/M' ? 'Meter' : 'Feet'}) *', '0',
-                Icons.swap_vert_rounded, number: true),
+            child: _field(_height, 'Height (${_sizeUnit == 'Sq/M' ? 'Meter' : 'Feet'}) *', '0', Icons.swap_vert_rounded, number: true),
           ),
         ]),
         Container(
@@ -771,11 +791,9 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
           child: Row(children: [
             const Icon(Icons.square_foot_rounded, color: _mGoldDark, size: 20),
             const SizedBox(width: 8),
-            Text('Total Plot Area ($_sizeUnit)',
-                style: const TextStyle(fontWeight: FontWeight.w700, color: _mSlate, fontSize: 12.5)),
+            Text('Total Plot Area ($_sizeUnit)', style: const TextStyle(fontWeight: FontWeight.w700, color: _mSlate, fontSize: 12.5)),
             const Spacer(),
-            Text('${_area.toStringAsFixed(2)} $_sizeUnit',
-                style: const TextStyle(fontWeight: FontWeight.w900, color: _mMaroon, fontSize: 15)),
+            Text('${_area.toStringAsFixed(2)} $_sizeUnit', style: const TextStyle(fontWeight: FontWeight.w900, color: _mMaroon, fontSize: 15)),
           ]),
         ),
       ],
@@ -803,9 +821,8 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
           {
             for (final b in _blocks.where((b) {
               final siteName = _projectName_(_selProjectId ?? '').toLowerCase();
-              final siteOk = _selProjectId == null ||
-                  b.projectId == _selProjectId ||
-                  (siteName.isNotEmpty && b.projectName.toLowerCase() == siteName);
+              final siteOk =
+                  _selProjectId == null || b.projectId == _selProjectId || (siteName.isNotEmpty && b.projectName.toLowerCase() == siteName);
               final sectorOk = _selSectorId == null || b.sectorId.isEmpty || b.sectorId == _selSectorId;
               return siteOk && sectorOk;
             }))
@@ -815,14 +832,17 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
         ),
         _section('2', 'Size & Price'),
         _dropdown<String>('Select Plot Size *', Icons.aspect_ratio_rounded, _selSizeId,
-            {for (final s in _sizes) s.id: '${s.displayName} – ${MastersService.sizeUnit(s.id)}'},
-                (v) => setState(() => _selSizeId = v)),
+            {for (final s in _sizes) s.id: '${s.displayName} – ${MastersService.sizeUnit(s.id)}'}, (v) => setState(() => _selSizeId = v)),
         _field(_plotRate, 'Rate per ${_selSize == null ? 'Sq/Ft' : MastersService.sizeUnit(_selSize!.id)} (₹) *', 'e.g. 1500',
-            Icons.currency_rupee_rounded, number: true),
+            Icons.currency_rupee_rounded,
+            number: true),
         _calcBox('Basic Plot Amount', _rs(_plotBasic), 'AUTO CALCULATED'),
         Row(children: [
           Expanded(
-            child: _dropdown<String>('Status', Icons.flag_outlined, _plotStatus,
+            child: _dropdown<String>(
+                'Status',
+                Icons.flag_outlined,
+                _plotStatus,
                 const {'Available': 'Available', 'Hold': 'Hold', 'Booked': 'Booked', 'Sold': 'Sold'},
                     (v) => setState(() => _plotStatus = v ?? 'Available')),
           ),
@@ -863,8 +883,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
         const Text('Charges that apply to this plot – calculated as a % of the Basic Plot Amount.',
             style: TextStyle(fontSize: 11.5, color: _mSlate, fontWeight: FontWeight.w600)),
         if (_plcs.isEmpty)
-          const Text('No PLC found – add PLC in step 5 first.',
-              style: TextStyle(fontSize: 12.5, color: _mSlate, fontWeight: FontWeight.w700))
+          const Text('No PLC found – add PLC in step 5 first.', style: TextStyle(fontSize: 12.5, color: _mSlate, fontWeight: FontWeight.w700))
         else
           Container(
             decoration: BoxDecoration(
@@ -975,8 +994,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
     final now = _chargesNow;
     Widget stat(String label, String value, {String? sub}) => Expanded(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label.toUpperCase(),
-            style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: _mSlate, letterSpacing: 0.5)),
+        Text(label.toUpperCase(), style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: _mSlate, letterSpacing: 0.5)),
         const SizedBox(height: 4),
         Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _mInk)),
         if (sub != null) Text(sub, style: const TextStyle(fontSize: 10.5, color: _mSlate, fontWeight: FontWeight.w600)),
@@ -993,8 +1011,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
             const Icon(Icons.percent_rounded, color: _mGoldLight, size: 20),
             const SizedBox(width: 8),
             const Expanded(
-              child: Text('Commission Deduction Settings',
-                  style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
+              child: Text('Commission Deduction Settings', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -1050,8 +1067,9 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
               Expanded(child: _field(_adminCharge, 'Admin Charge (%) *', '1', Icons.percent_rounded, number: true)),
             ]),
             const SizedBox(height: 4),
-            const Text('TDS = Tax Deducted at Source on Gross Commission (0% – 100%).  '
-                'Admin Charge = processing deduction on Gross Commission (0% – 100%).',
+            const Text(
+                'TDS = Tax Deducted at Source on Gross Commission (0% – 100%).  '
+                    'Admin Charge = processing deduction on Gross Commission (0% – 100%).',
                 style: TextStyle(fontSize: 10.5, color: _mSlate, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             Container(
@@ -1071,8 +1089,9 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
                 Text('• TDS and Admin Charge are calculated strictly on Gross Designation Commission, NOT on the entire Plot Sale Price.',
                     style: TextStyle(fontSize: 11.5, color: Color(0xFF334155), fontWeight: FontWeight.w600)),
                 SizedBox(height: 3),
-                Text('• Updating these percentages applies only to NEW eligible commission transactions. '
-                    'Past transactions and existing monthly payout records stay unchanged.',
+                Text(
+                    '• Updating these percentages applies only to NEW eligible commission transactions. '
+                        'Past transactions and existing monthly payout records stay unchanged.',
                     style: TextStyle(fontSize: 11.5, color: Color(0xFF334155), fontWeight: FontWeight.w600)),
               ]),
             ),
@@ -1135,11 +1154,9 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
         const Icon(Icons.history_rounded, color: _mMaroon, size: 20),
         const SizedBox(width: 8),
         const Expanded(
-          child: Text('Settings Update History',
-              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _mInk)),
+          child: Text('Settings Update History', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _mInk)),
         ),
-        Text('${_chargeHistory.length} record(s)',
-            style: const TextStyle(fontSize: 11, color: _mSlate, fontWeight: FontWeight.w700)),
+        Text('${_chargeHistory.length} record(s)', style: const TextStyle(fontSize: 11, color: _mSlate, fontWeight: FontWeight.w700)),
       ]),
       const SizedBox(height: 10),
       if (_chargesLoading)
@@ -1147,8 +1164,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
       else if (_chargeHistory.isEmpty)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 18),
-          child: Text('No history yet', textAlign: TextAlign.center,
-              style: TextStyle(color: _mSlate, fontWeight: FontWeight.w700)),
+          child: Text('No history yet', textAlign: TextAlign.center, style: TextStyle(color: _mSlate, fontWeight: FontWeight.w700)),
         )
       else
         for (var i = 0; i < _chargeHistory.length; i++)
@@ -1165,12 +1181,10 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Text('v${_chargeHistory.length - i}',
-                      style: const TextStyle(fontWeight: FontWeight.w900, color: _mMaroon, fontSize: 13)),
+                  Text('v${_chargeHistory.length - i}', style: const TextStyle(fontWeight: FontWeight.w900, color: _mMaroon, fontSize: 13)),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(_niceDate(h.updatedAt),
-                        style: const TextStyle(fontSize: 11.5, color: _mSlate, fontWeight: FontWeight.w700)),
+                    child: Text(_niceDate(h.updatedAt), style: const TextStyle(fontSize: 11.5, color: _mSlate, fontWeight: FontWeight.w700)),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1179,25 +1193,27 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(active ? 'Currently Active' : 'Archived',
-                        style: TextStyle(
-                            fontSize: 10, fontWeight: FontWeight.w900,
-                            color: active ? const Color(0xFF15803D) : _mSlate)),
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: active ? const Color(0xFF15803D) : _mSlate)),
                   ),
                 ]),
                 const SizedBox(height: 6),
-                Text.rich(TextSpan(children: [
-                  const TextSpan(text: 'TDS: ', style: TextStyle(color: _mSlate, fontWeight: FontWeight.w600)),
-                  TextSpan(text: '${h.tds.toStringAsFixed(2)}%   ', style: const TextStyle(color: _mInk, fontWeight: FontWeight.w800)),
-                  const TextSpan(text: 'Admin: ', style: TextStyle(color: _mSlate, fontWeight: FontWeight.w600)),
-                  TextSpan(text: '${h.adminCharge.toStringAsFixed(2)}%   ', style: const TextStyle(color: _mInk, fontWeight: FontWeight.w800)),
-                  const TextSpan(text: 'Total: ', style: TextStyle(color: _mSlate, fontWeight: FontWeight.w600)),
-                  TextSpan(text: '${(h.tds + h.adminCharge).toStringAsFixed(2)}%', style: const TextStyle(color: _mMaroon, fontWeight: FontWeight.w900)),
-                ]), style: const TextStyle(fontSize: 12.5)),
+                Text.rich(
+                    TextSpan(children: [
+                      const TextSpan(text: 'TDS: ', style: TextStyle(color: _mSlate, fontWeight: FontWeight.w600)),
+                      TextSpan(text: '${h.tds.toStringAsFixed(2)}%   ', style: const TextStyle(color: _mInk, fontWeight: FontWeight.w800)),
+                      const TextSpan(text: 'Admin: ', style: TextStyle(color: _mSlate, fontWeight: FontWeight.w600)),
+                      TextSpan(
+                          text: '${h.adminCharge.toStringAsFixed(2)}%   ', style: const TextStyle(color: _mInk, fontWeight: FontWeight.w800)),
+                      const TextSpan(text: 'Total: ', style: TextStyle(color: _mSlate, fontWeight: FontWeight.w600)),
+                      TextSpan(
+                          text: '${(h.tds + h.adminCharge).toStringAsFixed(2)}%',
+                          style: const TextStyle(color: _mMaroon, fontWeight: FontWeight.w900)),
+                    ]),
+                    style: const TextStyle(fontSize: 12.5)),
                 if (h.updatedBy.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
-                    child: Text('Updated by ${h.updatedBy}',
-                        style: const TextStyle(fontSize: 11.5, color: _mSlate, fontWeight: FontWeight.w600)),
+                    child: Text('Updated by ${h.updatedBy}', style: const TextStyle(fontSize: 11.5, color: _mSlate, fontWeight: FontWeight.w600)),
                   ),
               ]),
             );
@@ -1317,15 +1333,13 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
     final hits = q.isEmpty
         ? <AssociateRecord>[]
         : _associates
-        .where((a) =>
-    a.loginId.toLowerCase().contains(q) || a.fullName.toLowerCase().contains(q) || a.mobile.contains(q))
+        .where((a) => a.loginId.toLowerCase().contains(q) || a.fullName.toLowerCase().contains(q) || a.mobile.contains(q))
         .take(6)
         .toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Search Associate (ID / Name / Mobile) *',
-          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155))),
+      const Text('Search Associate (ID / Name / Mobile) *', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155))),
       const SizedBox(height: 2),
-      const Text('Associate ki ID daal kar select karein – unke account mein bank detail link ho jayegi',
+      const Text('Enter and select the Associate ID – the bank details will be linked to their account',
           style: TextStyle(fontSize: 11, color: _mSlate, fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
       if (_selAssociate != null)
@@ -1417,13 +1431,11 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
               border: Border.all(color: on ? _mMaroon : const Color(0xFFE2E8F0)),
             ),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                  size: 18, color: on ? _mGoldLight : _mSlate),
+              Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, size: 18, color: on ? _mGoldLight : _mSlate),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(label,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: on ? Colors.white : _mInk)),
+                    overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: on ? Colors.white : _mInk)),
               ),
             ]),
           ),
@@ -1562,8 +1574,7 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
           const Icon(Icons.list_alt_rounded, color: _mMaroon, size: 20),
           const SizedBox(width: 8),
           Expanded(
-            child: Text('${_steps[_step].$2} List',
-                style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _mInk)),
+            child: Text('${_steps[_step].$2} List', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _mInk)),
           ),
           IconButton(
             tooltip: 'Refresh',
@@ -1639,10 +1650,12 @@ class _MastersWorkflowScreenState extends State<MastersWorkflowScreen> {
             if (f.$2.trim().isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Text.rich(TextSpan(children: [
-                  TextSpan(text: '${f.$1}: ', style: const TextStyle(color: _mSlate, fontWeight: FontWeight.w600)),
-                  TextSpan(text: f.$2, style: const TextStyle(color: _mInk, fontWeight: FontWeight.w700)),
-                ]), style: const TextStyle(fontSize: 12)),
+                child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: '${f.$1}: ', style: const TextStyle(color: _mSlate, fontWeight: FontWeight.w600)),
+                      TextSpan(text: f.$2, style: const TextStyle(color: _mInk, fontWeight: FontWeight.w700)),
+                    ]),
+                    style: const TextStyle(fontSize: 12)),
               ),
         ]),
       ),
