@@ -18,7 +18,7 @@ import '../core/storage/session_storage.dart';
 ///   Registry     : GET /plot-registries/lookup · GET /plot-registries · POST /plot-registries · PUT /plot-registries/:id
 class BookingService {
   /// Backend laptop IP – change only this line if the IP changes.
-  static const String serverIp = '192.168.1.15';
+  static const String serverIp = '192.168.1.4';
 
   /// Older IPs this backend laptop has had – tried automatically if [serverIp] fails.
   static const List<String> _otherIps = ['192.168.1.21', '192.168.1.22'];

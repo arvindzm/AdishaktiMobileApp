@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../admin_permissions_models/permissions_model.dart';
 import '../../../admin_permissions_services/permissions_service.dart';
 import '../../../features/admin/common/widgets/admin_drawer.dart';
+import '../../../features/employee/live_camera_dialog.dart';
 
 // ─────────────── Brand colours ───────────────
 const _pMaroon = Color(0xFF6B0F1A);
@@ -117,6 +118,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     super.initState();
     _activeTab = widget.initialTab.clamp(0, 2);
     _joiningDateCtrl.text = _fmt(DateTime.now());
+    _addDefaultSalaryLines();
     _loadUsersData();
     _loadEmpCode();
     _loadCatalog();
@@ -265,11 +267,28 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
 
   Future<void> _pickImage({required bool photo}) async {
     try {
-      final x = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: photo ? 400 : 900,
-        imageQuality: photo ? 60 : 55,
+      // Ask: Live camera or Gallery
+      final src = await askPhotoSource(
+        context,
+        title: photo ? 'Employee Photo' : 'Document Scan',
+        galleryLabel: photo ? 'Choose from Gallery' : 'Choose File / Gallery',
       );
+      if (src == null) return;
+      if (!mounted) return;
+      final XFile? x = src == PhotoSource.camera
+          ? await takeLivePhotoXFile(
+              context,
+              front: photo,
+              hd: !photo,
+              title: photo ? 'Take Employee Photo' : 'Scan Document',
+              maxWidth: photo ? 400 : 900,
+              imageQuality: photo ? 60 : 55,
+            )
+          : await ImagePicker().pickImage(
+              source: ImageSource.gallery,
+              maxWidth: photo ? 400 : 900,
+              imageQuality: photo ? 60 : 55,
+            );
       if (x == null) return;
       final bytes = await x.readAsBytes();
       final mime = x.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
@@ -313,6 +332,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     _allowances.clear();
     _otherEarnings.clear();
     _deductions.clear();
+    _addDefaultSalaryLines();
     _userType = _userTypes.first;
     _bloodGroup = null;
     _docType = null;
@@ -969,8 +989,8 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
           color: const Color(0xFF8A6420)),
       const SizedBox(height: 18),
       _primaryButton(
-        editing ? 'Update Employee' : 'Register Employee',
-        editing ? Icons.save_rounded : Icons.how_to_reg_rounded,
+        editing ? 'Update Employee' : 'Save User',
+        Icons.save_rounded,
         _savingUser,
         _saveUser,
       ),
@@ -1012,9 +1032,16 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
     ),
   ]);
 
+  /// Default lines, same as the web portal: Conveyance Allowance + PF / Professional Tax
+  void _addDefaultSalaryLines() {
+    if (_allowances.isEmpty) _allowances.add(_SalLine(name: 'Conveyance Allowance'));
+    if (_deductions.isEmpty) _deductions.add(_SalLine(name: 'PF / Professional Tax'));
+  }
+
+  /// "+ Add" group: header row (title + "+ Add" button), name/amount rows with delete icon.
   Widget _lineGroup(String title, String example, List<_SalLine> list, Color color) => Container(
     margin: const EdgeInsets.only(top: 12),
-    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+    padding: const EdgeInsets.fromLTRB(12, 6, 4, 10),
     decoration: BoxDecoration(
       color: color.withValues(alpha: 0.05),
       borderRadius: BorderRadius.circular(14),
@@ -1024,9 +1051,21 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
       Row(children: [
         Container(width: 4, height: 16, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
         const SizedBox(width: 8),
-        Expanded(child: Text(title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: color))),
-        if (list.isNotEmpty) Text(_money(_sum(list)), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: color)),
+        Expanded(
+          child: Text(title.toUpperCase(),
+              style: TextStyle(fontSize: 12.5, letterSpacing: 0.6, fontWeight: FontWeight.w900, color: color)),
+        ),
+        TextButton(
+          onPressed: () => setState(() => list.add(_SalLine())),
+          style: TextButton.styleFrom(foregroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 10)),
+          child: const Text('+ Add', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+        ),
       ]),
+      if (list.isEmpty)
+        const Padding(
+          padding: EdgeInsets.only(top: 4, bottom: 2),
+          child: Text('No items added', style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Color(0xFFB8ABA5))),
+        ),
       for (final l in list)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -1048,31 +1087,23 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
                 onChanged: (_) => setState(() {}),
                 style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _pInk),
-                decoration: _deco('Amount', null),
+                decoration: _deco('0', null),
               ),
             ),
             IconButton(
-              tooltip: 'Remove',
+              tooltip: 'Delete',
               onPressed: () => setState(() => list.remove(l)),
-              icon: const Icon(Icons.remove_circle_outline_rounded, color: _pRed, size: 22),
+              icon: const Icon(Icons.delete_outline_rounded, color: _pRed, size: 22),
             ),
           ]),
         ),
-      const SizedBox(height: 6),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: () => setState(() => list.add(_SalLine())),
-          icon: Icon(Icons.add_circle_outline_rounded, size: 18, color: color),
-          label: Text('Add ${title.toLowerCase().replaceAll(RegExp(r's$'), '')}', style: TextStyle(fontWeight: FontWeight.w800, color: color)),
-        ),
-      ),
     ]),
   );
 
   Widget _salarySection() {
     final gross = _grossPay;
     final ded = _sum(_deductions);
+    final effective = _joiningDateCtrl.text.isEmpty ? '-' : _joiningDateCtrl.text;
     Widget total(String k, double v, Color c) => Expanded(
       child: Column(children: [
         Text(k, style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
@@ -1080,43 +1111,63 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
         FittedBox(child: Text(_money(v), style: TextStyle(color: c, fontSize: 15, fontWeight: FontWeight.w900))),
       ]),
     );
-    return _section(Icons.account_balance_wallet_rounded, 'Salary Structure', [
-      const SizedBox(height: 8),
-      Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(color: const Color(0xFFFBF3E4), borderRadius: BorderRadius.circular(12), border: Border.all(color: _pLine)),
-        child: Row(children: [
-          const Icon(Icons.info_outline_rounded, size: 18, color: _pGoldDark),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Monthly salary. It starts from the joining date (${_joiningDateCtrl.text.isEmpty ? '-' : _joiningDateCtrl.text}).',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _pSlate),
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      decoration: _cardDeco(),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Header: "₹ Initial Salary Structure (Revision #1)"  +  "Effective: <date>" badge
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF8A6420), Color(0xFF684B18)])),
+          child: Row(children: [
+            const Icon(Icons.currency_rupee_rounded, size: 18, color: _pGold),
+            const SizedBox(width: 6),
+            const Expanded(
+              child: Text('Initial Salary Structure (Revision #1)',
+                  style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
             ),
-          ),
-        ]),
-      ),
-      _two(
-        _amountField(_basicCtrl, 'Basic Salary *', 'e.g. 15000'),
-        _amountField(_hraCtrl, 'HRA', 'e.g. 6000'),
-      ),
-      _lineGroup('Allowances', 'e.g. Conveyance', _allowances, _pGreen),
-      _lineGroup('Other Earnings', 'e.g. Incentive', _otherEarnings, const Color(0xFF3F5E78)),
-      _lineGroup('Deductions', 'e.g. PF', _deductions, _pRed),
-      const SizedBox(height: 12),
-      Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [_pDeep, _pMaroon]),
-          borderRadius: BorderRadius.circular(14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
+              child: Text('Effective: $effective',
+                  style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+            ),
+          ]),
         ),
-        child: Row(children: [
-          total('Gross', gross, Colors.white),
-          total('Deductions', ded, const Color(0xFFF3B8B8)),
-          total('Net Pay', gross - ded, _pGold),
-        ]),
-      ),
-    ]);
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _two(
+              _amountField(_basicCtrl, 'Basic Salary (₹) *', 'e.g. 25000'),
+              _amountField(_hraCtrl, 'HRA (₹)', '0'),
+            ),
+            // Effective From = joining date (auto, read only)
+            _label('Effective From', badge: 'AUTO'),
+            InputDecorator(
+              decoration: _deco('', Icons.event_rounded),
+              child: Text(effective, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: _pSlate)),
+            ),
+            _lineGroup('Allowances', 'e.g. Conveyance Allowance', _allowances, _pGreen),
+            _lineGroup('Other Earnings', 'e.g. Incentive', _otherEarnings, const Color(0xFF3F5E78)),
+            _lineGroup('Deductions', 'e.g. PF / Professional Tax', _deductions, _pRed),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [_pDeep, _pMaroon]),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(children: [
+                total('Gross Salary', gross, Colors.white),
+                total('Total Deductions', ded, const Color(0xFFF3B8B8)),
+                total('Net Salary', gross - ded, _pGold),
+              ]),
+            ),
+          ]),
+        ),
+      ]),
+    );
   }
 
   Widget _photoPicker() {
@@ -1924,6 +1975,7 @@ class _PermissionsWorkflowScreenState extends State<PermissionsWorkflowScreen> {
 
 /// One salary line (name + amount) in the Add User salary section.
 class _SalLine {
-  final name = TextEditingController();
+  _SalLine({String name = ''}) : name = TextEditingController(text: name);
+  final TextEditingController name;
   final amount = TextEditingController();
 }

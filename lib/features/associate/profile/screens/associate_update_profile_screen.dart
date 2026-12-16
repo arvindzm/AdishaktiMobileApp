@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/storage/session_storage.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../employee/live_camera_dialog.dart';
 import '../models/associate_profile_model.dart';
 import '../services/associate_profile_service.dart';
 import '../widgets/profile_form_field.dart';
@@ -116,7 +117,7 @@ class _AssociateUpdateProfileScreenState extends State<AssociateUpdateProfileScr
               ),
               ListTile(
                 leading: const Icon(Icons.camera_alt_outlined, color: AppColors.maroon),
-                title: const Text('Take Photo with Camera'),
+                title: const Text('Take Live Photo with Camera'),
                 onTap: () => Navigator.pop(modalContext, ImageSource.camera),
               ),
             ],
@@ -127,12 +128,15 @@ class _AssociateUpdateProfileScreenState extends State<AssociateUpdateProfileScr
 
     if (source != null) {
       try {
-        final XFile? picked = await picker.pickImage(
-          source: source,
-          maxWidth: 1000,
-          maxHeight: 1000,
-          imageQuality: 85,
-        );
+        if (!mounted) return;
+        final XFile? picked = source == ImageSource.camera
+            ? await takeLivePhotoXFile(context, front: true, title: 'Take Profile Photo', maxWidth: 1000, imageQuality: 85)
+            : await picker.pickImage(
+                source: source,
+                maxWidth: 1000,
+                maxHeight: 1000,
+                imageQuality: 85,
+              );
         if (picked != null) {
           setState(() {
             _newProfileImage = File(picked.path);

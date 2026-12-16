@@ -5,7 +5,7 @@ import '../../../../core/storage/session_storage.dart';
 import '../models/associate_kyc_model.dart';
 
 class AssociateKycService {
-  static String get baseUrl => kIsWeb ? 'http://192.168.1.15:5000/api' : 'http://192.168.1.15:5000/api';
+  static String get baseUrl => kIsWeb ? 'http://192.168.1.4:5000/api' : 'http://192.168.1.4:5000/api';
 
   static final Dio _dio = Dio(
     BaseOptions(

@@ -1,7 +1,10 @@
 // HRMS: Employee Master + Departments
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../employee/live_camera_dialog.dart';
 import 'hrms_api.dart';
 import 'hrms_service.dart';
 import 'hrms_widgets.dart';
@@ -135,16 +138,30 @@ class _HrmsEmployeesScreenState extends State<HrmsEmployeesScreen> {
   ]));
 
   Future<void> _upload(HrEmployee e) async {
-    final r = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png']);
-    final f = r.firstOrNull;
-    if (f == null) return;
-    final bytes = await f.readAsBytes();
+    // Ask: Live camera photo of the document, or pick a file (PDF / image)
+    final src = await askPhotoSource(context, title: 'Upload Document', galleryLabel: 'Choose File (PDF / JPG / PNG)');
+    if (src == null) return;
+    if (!mounted) return;
+    Uint8List bytes;
+    String name;
+    if (src == PhotoSource.camera) {
+      final shot = await takeLivePhoto(context, front: false, hd: true, title: 'Capture Document', maxWidth: 1600, imageQuality: 80);
+      if (shot == null) return;
+      bytes = shot;
+      name = 'document_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    } else {
+      final r = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png']);
+      final f = r.firstOrNull;
+      if (f == null) return;
+      bytes = await f.readAsBytes();
+      name = f.name;
+    }
     if (bytes.length > 5 * 1024 * 1024) {
       if (mounted) Hr.toast(context, 'File is too large. Maximum size is 5 MB.', error: true);
       return;
     }
     try {
-      final m = await HrmsService.uploadDocument(e, bytes, f.name);
+      final m = await HrmsService.uploadDocument(e, bytes, name);
       if (!mounted) return;
       Hr.toast(context, m);
       setState(() {});

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_theme.dart';
@@ -141,7 +142,8 @@ class _LoginScreenState extends State<LoginScreen> {
     // Server gave no role at all -> decide from the ID format
     final u = username.toUpperCase();
     final looksAssociate = RegExp(r'^(DIR|LVL|AS|ASC)-').hasMatch(u);
-    if (want == 'admin') return !looksAssociate;
+    final looksCustomer = RegExp(r'^AJIC').hasMatch(u);
+    if (want == 'admin') return !looksAssociate && !looksCustomer;
     if (want == 'associate') return looksAssociate;
     return !looksAssociate; // customer
   }
@@ -169,16 +171,34 @@ class _LoginScreenState extends State<LoginScreen> {
       ('/auth/login', {...base, 'role': 'associate'}, 'associate'),
       ('/associates/login', base, 'associate'),
     ];
+    // Customer ID (AJIC...) – backend may read customerCode OR customerId, on any of these login APIs
+    final cust = <String, dynamic>{
+      ...base,
+      'customerCode': username,
+      'customerId': username,
+      'customerID': username,
+      'code': username,
+    };
     final asCustomer = <(String, Map<String, dynamic>, String)>[
-      ('/auth/login', {...base, 'customerCode': username, 'role': 'customer'}, 'customer'),
-      ('/customers/login', {...base, 'customerCode': username}, 'customer'),
+      ('/customers/login', cust, 'customer'),
+      ('/customer/login', cust, 'customer'),
+      ('/auth/customer-login', cust, 'customer'),
+      ('/auth/customer/login', cust, 'customer'),
+      ('/customers/auth/login', cust, 'customer'),
+      ('/auth/login', {...cust, 'role': 'customer', 'userType': 'customer'}, 'customer'),
     ];
     // Employee = user created in Admin → Permission → Add Users
     final asEmployee = <(String, Map<String, dynamic>, String)>[
       ('/users/login', {...base, 'employeeCode': username, 'email': username}, 'employee'),
       ('/auth/login', {...base, 'role': 'employee'}, 'employee'),
     ];
-    final attempts = looksAssociate ? [...asAssociate, ...asCustomer, ...asEmployee] : [...asCustomer, ...asAssociate, ...asEmployee];
+    final looksCustomer = RegExp(r'^AJIC').hasMatch(username.toUpperCase());
+    final attempts = looksAssociate
+        ? [...asAssociate, ...asCustomer, ...asEmployee]
+        : looksCustomer
+        ? asCustomer // Customer ID -> only customer login APIs
+        : [...asCustomer, ...asAssociate, ...asEmployee];
+    String? customerMessage; // message from a customer-specific API (shown first for AJIC IDs)
 
     String? serverMessage;
     bool reached = false;
@@ -189,6 +209,7 @@ class _LoginScreenState extends State<LoginScreen> {
           _dio.options.baseUrl = baseUrl;
           try {
             final res = await _dio.post(a.$1, data: a.$2);
+            debugPrint('[LOGIN] POST $baseUrl${a.$1} -> ${res.statusCode}');
             reached = true;
             if (res.statusCode != 200 && res.statusCode != 201) break;
 
@@ -219,10 +240,18 @@ class _LoginScreenState extends State<LoginScreen> {
               return;
             }
 
+            // ADMIN account on the normal Login button -> NOT allowed.
+            // Admin dashboard opens ONLY from "Administrator Portal Login".
+            if (account == 'admin') {
+              await SessionStorage.clear();
+              if (!mounted) return;
+              _showError('This is an Administrator ID. Please use "Administrator Portal Login" to open the Admin dashboard.');
+              return;
+            }
+
             // An employee may only log in through an employee attempt
             if (account == 'employee' && a.$3 != 'employee') break; // try the employee login instead
             final role = switch (account) {
-              'admin' => 'Admin',
               'customer' => 'Customer',
               'employee' => 'Employee',
               _ => 'Associate',
@@ -242,8 +271,8 @@ class _LoginScreenState extends State<LoginScreen> {
             if (role == 'Employee') await AdminSidebarAccess.saveLoginUser(user);
 
             if (!mounted) return;
+            // Normal login never opens /admin
             context.go(switch (role) {
-              'Admin' => '/admin',
               'Customer' => '/customer',
               'Employee' => '/employee',
               _ => '/associate',
@@ -254,9 +283,13 @@ class _LoginScreenState extends State<LoginScreen> {
               reached = true;
               final code = e.response!.statusCode ?? 0;
               final d = e.response!.data;
+              debugPrint('[LOGIN] POST $baseUrl${a.$1} -> $code ${d is Map ? (d['message'] ?? d['error'] ?? d['msg']) : ''}');
               if (code != 404 && d is Map) {
                 final m = (d['message'] ?? d['error'] ?? d['msg'])?.toString();
-                if (m != null && m.trim().isNotEmpty) serverMessage ??= m;
+                if (m != null && m.trim().isNotEmpty) {
+                  serverMessage ??= m;
+                  if (a.$3 == 'customer' && a.$1 != '/auth/login') customerMessage ??= m;
+                }
               }
               break; // server answered -> next attempt (no need to try the other server)
             }
@@ -269,7 +302,9 @@ class _LoginScreenState extends State<LoginScreen> {
       await SessionStorage.clear();
       if (!mounted) return;
       _showError(
-          !reached ? 'Server not reachable. Please check your internet / server and try again.' : (serverMessage ?? 'Invalid Login ID or Password.'));
+          !reached
+              ? 'Server not reachable. Please check your internet / server and try again.'
+              : (customerMessage ?? serverMessage ?? 'Invalid Login ID or Password.'));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -277,7 +312,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   // Login Function
   Future<void> _login() async {
-    if (_userController.text.trim().isEmpty || _passwordController.text.isEmpty) {
+    if (_userController.text.trim().isEmpty || _passwordController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please enter Login ID and Password.'),
@@ -287,7 +322,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     final username = _userController.text.trim();
-    final password = _passwordController.text;
+    final password = _passwordController.text.trim();
 
     // Never keep an old session (token / role) from a previous login
     await SessionStorage.clear();
@@ -361,7 +396,9 @@ class _LoginScreenState extends State<LoginScreen> {
           if (!_roleAllowed(_role, server, username)) {
             await SessionStorage.clear();
             if (!mounted) return;
-            _showError(server.isNotEmpty
+            _showError(_role == 'Admin' && server.isNotEmpty
+                ? 'This is a ${server[0].toUpperCase()}${server.substring(1)} ID, not an Administrator ID. Please go "Back to User Login" and use the normal Login button.'
+                : server.isNotEmpty
                 ? 'This ID is a ${server[0].toUpperCase()}${server.substring(1)} account. Please login as ${server[0].toUpperCase()}${server.substring(1)}.'
                 : 'Invalid $_role ID or password.');
             return;

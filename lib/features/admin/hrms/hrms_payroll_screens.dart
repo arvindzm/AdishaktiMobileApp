@@ -90,9 +90,9 @@ class _HrmsSalaryStructuresScreenState extends State<HrmsSalaryStructuresScreen>
         const SizedBox(height: 12),
         HrSection(
           title: 'Salary Structures & Revisions',
+          icon: Icons.currency_rupee_rounded,
+          subtitle: 'Historical revisions are preserved; new revisions apply from their effective date.',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Old revisions are kept. A new revision applies from its effective date.', style: TextStyle(fontSize: 11.5, color: Hr.slate, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
               HrDrop(
                 value: _empF,
@@ -103,46 +103,99 @@ class _HrmsSalaryStructuresScreenState extends State<HrmsSalaryStructuresScreen>
               HrButton('New Salary Revision', Icons.add_rounded, () => _edit(null)),
             ]),
             const SizedBox(height: 10),
-            if (shown.isEmpty) const HrEmpty('No salary structures yet.'),
-            for (final s in shown)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: Hr.itemDeco(s.active ? null : Hr.slate),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  HrPersonHead(
-                    s.employeeName,
-                    s.employeeCode,
-                    sub: [if (s.revision > 0) 'Rev #${s.revision}', if (s.effectiveFrom.isNotEmpty) 'From ${_d(s.effectiveFrom)}'].join('  •  '),
-                    trailing: Hr.statusPill(s.active ? 'Active' : 'Inactive'),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 6, runSpacing: 6, children: [
-                    Hr.pill('Basic ${rs(s.basic)} + HRA ${rs(s.hra)}', Hr.slate),
-                    for (final a in [...s.allowances, ...s.otherEarnings]) Hr.pill('${a.name} ${rs(a.amount)}', Hr.green),
-                    for (final d in s.deductionItems) Hr.pill('${d.name} -${rs(d.amount)}', Hr.red),
-                    if (s.isIncrement) Hr.pill('Increment +${rs(s.incrementAmount)}', Hr.amber),
-                  ]),
-                  const SizedBox(height: 10),
-                  HrMoneyRow(rs(s.gross), rs(s.deductions), rs(s.net)),
-                  if (latest.contains(s)) ...[
-                    const SizedBox(height: 8),
-                    Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      hrAct('Give Increment', Icons.trending_up_rounded, Hr.green, () => _increment(s)),
-                      hrAct('Revise', Icons.edit_outlined, Hr.maroon, () => _edit(s), solid: true),
-                    ]),
-                  ],
-                ]),
+            hrAdaptive(
+              table: () => HrTable(
+                columns: const ['Employee', 'Rev #', 'Effective From', 'Basic + HRA', 'Gross', 'Deductions', 'Net Salary', 'Status', 'Actions'],
+                flex: const [4, 1, 2, 3, 2, 2, 2, 2, 4],
+                empty: 'No salary structures yet.',
+                rows: [
+                  for (final s in shown)
+                    [
+                      hrEmpCell(s.employeeName, s.employeeCode),
+                      hrCell(s.revision > 0 ? '#${s.revision}' : '—', mono: true),
+                      hrCell(_d(s.effectiveFrom), mono: true),
+                      hrCell('${rs(s.basic)} + ${rs(s.hra)}', mono: true),
+                      hrCell(rs(s.gross), mono: true),
+                      hrCell(rs(s.deductions), color: Hr.red, mono: true),
+                      hrCell(rs(s.net), bold: true, mono: true),
+                      Hr.statusPill(s.active ? 'Active' : 'Inactive'),
+                      latest.contains(s)
+                          ? Wrap(spacing: 4, runSpacing: 4, children: [
+                              hrAct('Give Increment', Icons.trending_up_rounded, Hr.blue, () => _increment(s)),
+                              hrIconAct(Icons.edit_outlined, Hr.maroon, 'Revise', () => _edit(s)),
+                            ])
+                          : const SizedBox(),
+                    ],
+                ],
               ),
+              cards: () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (shown.isEmpty) const HrEmpty('No salary structures yet.'),
+                for (final s in shown)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: Hr.itemDeco(s.active ? null : Hr.slate),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      HrPersonHead(
+                        s.employeeName,
+                        s.employeeCode,
+                        sub: [if (s.revision > 0) 'Rev #${s.revision}', if (s.effectiveFrom.isNotEmpty) 'From ${_d(s.effectiveFrom)}'].join('  •  '),
+                        trailing: Hr.statusPill(s.active ? 'Active' : 'Inactive'),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 6, runSpacing: 6, children: [
+                        Hr.pill('Basic ${rs(s.basic)} + HRA ${rs(s.hra)}', Hr.slate),
+                        for (final a in [...s.allowances, ...s.otherEarnings]) Hr.pill('${a.name} ${rs(a.amount)}', Hr.green),
+                        for (final d in s.deductionItems) Hr.pill('${d.name} -${rs(d.amount)}', Hr.red),
+                        if (s.isIncrement) Hr.pill('Increment +${rs(s.incrementAmount)}', Hr.amber),
+                      ]),
+                      const SizedBox(height: 10),
+                      HrMoneyRow(rs(s.gross), rs(s.deductions), rs(s.net)),
+                      if (latest.contains(s)) ...[
+                        const SizedBox(height: 8),
+                        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                          hrAct('Give Increment', Icons.trending_up_rounded, Hr.green, () => _increment(s)),
+                          hrAct('Revise', Icons.edit_outlined, Hr.maroon, () => _edit(s), solid: true),
+                        ]),
+                      ],
+                    ]),
+                  ),
+              ]),
+            ),
           ]),
         ),
         const SizedBox(height: 12),
         HrSection(
           title: 'Increment History',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (incs.isEmpty) const HrEmpty('No increments given yet.'),
-            for (final s in incs) _incRow(s),
-          ]),
+          icon: Icons.trending_up_rounded,
+          child: hrAdaptive(
+            table: () => HrTable(
+              columns: const ['Employee', 'Previous Salary', 'Increment', 'Percentage', 'New Salary', 'Effective From', 'Reason', 'Created By'],
+              flex: const [4, 2, 2, 2, 2, 2, 3, 3],
+              empty: 'No increments given yet.',
+              rows: [
+                for (final s in incs)
+                  () {
+                    final prev = s.previousGross > 0 ? s.previousGross : s.gross - s.incrementAmount;
+                    final pct = s.incrementPercent > 0 ? s.incrementPercent : (prev > 0 ? s.incrementAmount * 100 / prev : 0);
+                    return <Widget>[
+                      hrEmpCell(s.employeeName, s.employeeCode),
+                      hrCell(rs(prev), mono: true),
+                      hrCell('+${rs(s.incrementAmount)}', color: Hr.green, mono: true),
+                      hrCell('${pct.toStringAsFixed(pct == pct.roundToDouble() ? 0 : 1)}%', mono: true),
+                      hrCell(rs(s.gross), bold: true, mono: true),
+                      hrCell(_d(s.effectiveFrom), mono: true),
+                      hrCell(s.remarks, color: Hr.slate),
+                      hrCell(s.createdBy, color: Hr.slate),
+                    ];
+                  }(),
+              ],
+            ),
+            cards: () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (incs.isEmpty) const HrEmpty('No increments given yet.'),
+              for (final s in incs) _incRow(s),
+            ]),
+          ),
         ),
       ],
     );
@@ -582,6 +635,7 @@ class _HrmsPayrollScreenState extends State<HrmsPayrollScreen> {
             HrStat('Draft / Pending', '${draftPending.length}', rs(_sumNet(draftPending)), Icons.pending_actions_outlined, tone: Hr.amber),
             HrStat('Approved (Ready to Pay)', '${approved.length}', rs(_sumNet(approved)), Icons.verified_user_outlined, tone: Hr.blue),
             HrStat('Paid', '${paid.length} / ${_list.length}', rs(_sumNet(paid)), Icons.verified_outlined, tone: Hr.green),
+            HrStat('Approved Payable Amount', rs(_sumNet(approved)), 'ready to pay', Icons.account_balance_outlined, tone: Hr.maroon),
           ]),
           const SizedBox(height: 10),
           _breakdown(),
@@ -648,8 +702,13 @@ class _HrmsPayrollScreenState extends State<HrmsPayrollScreen> {
             const SizedBox(height: 8),
             TextField(controller: _q, onChanged: (_) => setState(() {}), decoration: Hr.deco('Search employee', Icons.search_rounded)),
             const SizedBox(height: 10),
-            if (shown.isEmpty) HrEmpty(widget.payslipsOnly ? 'No finalized payslips available.' : 'Payroll not generated for this month yet.'),
-            for (final p in shown) _card(p),
+            hrAdaptive(
+              table: () => _table(shown),
+              cards: () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (shown.isEmpty) HrEmpty(widget.payslipsOnly ? 'No finalized payslips available.' : 'Payroll not generated for this month yet.'),
+                for (final p in shown) _card(p),
+              ]),
+            ),
           ]),
         ),
       ],
@@ -685,6 +744,43 @@ class _HrmsPayrollScreenState extends State<HrmsPayrollScreen> {
       ]),
     );
   }
+
+  String _n(double v) => v.toStringAsFixed(v == v.roundToDouble() ? 0 : 1);
+
+  /// Web-style payroll table (laptop / web)
+  Widget _table(List<HrPayslip> shown) => HrTable(
+    columns: const ['Employee', 'Paid / LOP', 'Gross Salary', 'Half-day Ded.', 'Absent / LOP Ded.', 'Other Ded.', 'Total Ded.', 'OT (Hrs / Amt)', 'Net Payable', 'Status', 'Actions'],
+    flex: const [4, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3],
+    minColWidth: 95,
+    empty: widget.payslipsOnly ? 'No finalized payslips available.' : 'Payroll not generated for this month yet.',
+    rows: [
+      for (final p in shown)
+        [
+          hrEmpCell(p.employeeName, p.employeeCode),
+          hrCell('${_n(p.paidDays)} / ${_n(p.lopDays)}', mono: true),
+          hrCell(rs(p.gross), mono: true),
+          hrCell(rs(p.halfDayDed), color: Hr.red, mono: true),
+          hrCell(rs(p.absentDed), color: Hr.red, mono: true),
+          hrCell(rs(p.otherDed), color: Hr.red, mono: true),
+          hrCell(rs(p.deductions), color: Hr.red, mono: true),
+          hrCell('${_n(p.otHours)}h / ${rs(p.overtime)}', mono: true),
+          hrCell(rs(p.net), bold: true, mono: true),
+          Hr.statusPill(p.status),
+          Wrap(spacing: 2, runSpacing: 2, children: [
+            hrIconAct(Icons.visibility_outlined, Hr.slate, 'View', () => _slip(p)),
+            if (!widget.payslipsOnly && HrmsService.currentRun == null && p.payrollId.isNotEmpty) ...[
+              if (_isDraft(p) || _st(p) == 'rejected') hrIconAct(Icons.send_rounded, Hr.blue, 'Submit for approval', () => _rowDo(p, 'submit')),
+              if (_isPending(p)) ...[
+                hrIconAct(Icons.check_rounded, Hr.green, 'Approve', () => _rowDo(p, 'approve')),
+                hrIconAct(Icons.close_rounded, Hr.red, 'Reject', () => _rowDo(p, 'reject')),
+              ],
+            ],
+            if (!widget.payslipsOnly && (_st(p) == 'approved' || (HrmsService.currentRun != null && _st(p) != 'paid')))
+              hrIconAct(Icons.payments_outlined, Hr.green, 'Mark as Paid', () => _pay(p)),
+          ]),
+        ],
+    ],
+  );
 
   Widget _card(HrPayslip p) => Container(
     margin: const EdgeInsets.only(bottom: 8),
@@ -964,6 +1060,7 @@ class _HrmsPayrollHistoryScreenState extends State<HrmsPayrollHistoryScreen> {
       const SizedBox(height: 12),
       HrSection(
         title: 'Payroll History',
+        icon: Icons.history_rounded,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(spacing: 8, runSpacing: 8, children: [
             HrDrop(value: _emp, items: ['All Employees', for (final e in _emps) '${e.name} (${e.code})'], width: 210, onChanged: (v) => _set(() => _emp = v)),
@@ -974,6 +1071,25 @@ class _HrmsPayrollHistoryScreenState extends State<HrmsPayrollHistoryScreen> {
             HrDrop(value: _status, items: const ['All Statuses', 'Draft', 'Pending Approval', 'Approved', 'Paid', 'Rejected'], width: 160, onChanged: (v) => _set(() => _status = v)),
           ]),
           const SizedBox(height: 10),
+          hrAdaptive(
+            table: () => HrTable(
+              columns: const ['Period', 'Employee', 'Dept / Site', 'Gross', 'Net Payable', 'Status', 'Details'],
+              flex: const [2, 4, 3, 2, 2, 2, 1],
+              empty: 'No payroll records for this filter.',
+              rows: [
+                for (final r in _list)
+                  [
+                    hrCell('${r.year}-${r.month.toString().padLeft(2, '0')}', mono: true),
+                    hrEmpCell(r.employeeName, r.employeeCode),
+                    hrCell('${r.department.isEmpty ? '—' : r.department} / ${r.site.isEmpty ? '—' : r.site}', color: Hr.slate),
+                    hrCell(rs(r.gross), mono: true),
+                    hrCell(rs(r.net), bold: true, mono: true),
+                    Hr.statusPill(r.status),
+                    hrIconAct(Icons.visibility_outlined, Hr.blue, 'Details', () => hrPayslipSheet(context, r)),
+                  ],
+              ],
+            ),
+            cards: () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (_list.isEmpty) const HrEmpty('No payroll records for this filter.'),
           for (final r in _list)
             InkWell(
@@ -998,6 +1114,8 @@ class _HrmsPayrollHistoryScreenState extends State<HrmsPayrollHistoryScreen> {
                 ]),
               ),
             ),
+            ]),
+          ),
         ]),
       ),
     ],

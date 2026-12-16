@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_assets.dart';
@@ -29,6 +30,19 @@ class PremiumDrawerGroup {
 }
 
 const List<PremiumDrawerGroup> _adminMenu = [
+  PremiumDrawerGroup(icon: Icons.work_outline_rounded, title: 'HR Management', items: [
+    PremiumDrawerItem(icon: Icons.space_dashboard_outlined, title: 'HRMS Dashboard', path: '/admin/hrms'),
+    PremiumDrawerItem(icon: Icons.badge_outlined, title: 'Employees', path: '/admin/hrms/employees'),
+    PremiumDrawerItem(icon: Icons.apartment_outlined, title: 'Departments', path: '/admin/hrms/departments'),
+    PremiumDrawerItem(icon: Icons.how_to_reg_outlined, title: 'Attendance', path: '/admin/hrms/attendance'),
+    PremiumDrawerItem(icon: Icons.event_busy_outlined, title: 'Leaves', path: '/admin/hrms/leaves'),
+    PremiumDrawerItem(icon: Icons.celebration_outlined, title: 'Holidays', path: '/admin/hrms/holidays'),
+    PremiumDrawerItem(icon: Icons.more_time_outlined, title: 'Overtime', path: '/admin/hrms/overtime'),
+    PremiumDrawerItem(icon: Icons.account_balance_wallet_outlined, title: 'Salary Structures', path: '/admin/hrms/salary-structures'),
+    PremiumDrawerItem(icon: Icons.payments_outlined, title: 'Monthly Payroll', path: '/admin/hrms/payroll'),
+    PremiumDrawerItem(icon: Icons.receipt_long_outlined, title: 'Payslips', path: '/admin/hrms/payslips'),
+    PremiumDrawerItem(icon: Icons.history_outlined, title: 'Payroll History', path: '/admin/hrms/payroll-history'),
+  ]),
   PremiumDrawerGroup(icon: Icons.store_outlined, title: 'Masters', items: [
     PremiumDrawerItem(icon: Icons.domain, title: 'Project Masters', path: '/admin/masters?step=0'),
     PremiumDrawerItem(icon: Icons.map_outlined, title: 'Sector Master', path: '/admin/masters?step=1'),
@@ -58,29 +72,6 @@ const List<PremiumDrawerGroup> _adminMenu = [
   PremiumDrawerGroup(icon: Icons.people_outline_rounded, title: 'Customer', items: [
     PremiumDrawerItem(icon: Icons.person_add_outlined, title: 'Registration', path: '/admin/customer/registration'),
     PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'List', path: '/admin/customers'),
-  ]),
-  PremiumDrawerGroup(icon: Icons.work_outline_rounded, title: 'HR Management', items: [
-    PremiumDrawerItem(icon: Icons.space_dashboard_outlined, title: 'HRMS Dashboard', path: '/admin/hrms'),
-    PremiumDrawerItem(icon: Icons.badge_outlined, title: 'Employees', path: '/admin/hrms/employees'),
-    PremiumDrawerItem(icon: Icons.apartment_outlined, title: 'Departments', path: '/admin/hrms/departments'),
-    PremiumDrawerItem(icon: Icons.how_to_reg_outlined, title: 'Attendance', path: '/admin/hrms/attendance'),
-    PremiumDrawerItem(icon: Icons.event_busy_outlined, title: 'Leaves', path: '/admin/hrms/leaves'),
-    PremiumDrawerItem(icon: Icons.celebration_outlined, title: 'Holidays', path: '/admin/hrms/holidays'),
-    PremiumDrawerItem(icon: Icons.more_time_outlined, title: 'Overtime', path: '/admin/hrms/overtime'),
-    PremiumDrawerItem(icon: Icons.account_balance_wallet_outlined, title: 'Salary Structures', path: '/admin/hrms/salary-structures'),
-    PremiumDrawerItem(icon: Icons.payments_outlined, title: 'Monthly Payroll', path: '/admin/hrms/payroll'),
-    PremiumDrawerItem(icon: Icons.receipt_long_outlined, title: 'Payslips', path: '/admin/hrms/payslips'),
-    PremiumDrawerItem(icon: Icons.history_outlined, title: 'Payroll History', path: '/admin/hrms/payroll-history'),
-  ]),
-  PremiumDrawerGroup(icon: Icons.agriculture_outlined, title: 'Kisan Management', items: [
-    PremiumDrawerItem(icon: Icons.person_add_alt_outlined, title: 'Registration', path: '/admin/kisan/registration'),
-    PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'Kisan List', path: '/admin/kisan/list'),
-    PremiumDrawerItem(icon: Icons.receipt_long_outlined, title: 'Kisan Ledger', path: '/admin/kisan/ledger'),
-  ]),
-  PremiumDrawerGroup(icon: Icons.trending_up_rounded, title: 'Investor', items: [
-    PremiumDrawerItem(icon: Icons.person_add_alt_1_outlined, title: 'Registration', path: '/admin/investor/registration'),
-    PremiumDrawerItem(icon: Icons.format_list_bulleted, title: 'List', path: '/admin/investor/list'),
-    PremiumDrawerItem(icon: Icons.receipt_long_outlined, title: 'Investor Ledger', path: '/admin/investor/ledger'),
   ]),
   PremiumDrawerGroup(icon: Icons.location_city_outlined, title: 'Plot', items: [
     PremiumDrawerItem(icon: Icons.book_online_outlined, title: 'Booking', path: '/admin/plot/booking'),
@@ -222,9 +213,21 @@ class AdminSidebarAccess {
   static Future<void> saveLoginUser(Map<String, dynamic>? user) async {
     final p = await SharedPreferences.getInstance();
     final perms = user?['permissions'];
-    await p.setStringList(_kPerms, perms is List ? perms.map((e) => '$e').toList() : const []);
+    await p.setStringList(_kPerms, perms is List ? perms.map(_permOf).where((e) => e.isNotEmpty).toList() : const []);
     await p.setString(_kUser, jsonEncode(user ?? const {}));
     reset();
+  }
+
+  /// A permission may come as a plain string or as {key: ..} / {permission: ..}
+  static String _permOf(dynamic e) {
+    if (e is Map) {
+      for (final k in ['key', 'permission', 'value', 'name', 'id']) {
+        final v = e[k];
+        if (v != null && '$v'.trim().isNotEmpty) return '$v'.trim();
+      }
+      return '';
+    }
+    return '$e'.trim();
   }
 
   static Future<Set<String>> _savedPerms() async {
@@ -245,31 +248,112 @@ class AdminSidebarAccess {
     }
   }
 
-  /// Fresh permissions: GET /users (match login ID). Employee falls back to the login copy.
+  // ── Backend permission keys -> sidebar options ──
+  // Set Permission screen saves 2 kinds of keys:
+  //   • sidebar keys : menu_permission_user-list_view
+  //   • API keys     : perm_userlist_view / users_create / master_project_view …
+  // The drawer only understood sidebar keys, so API keys showed "No modules assigned".
+  // Here every API key is matched to the sidebar option with the same name.
+  static const _actions = {'view', 'read', 'list', 'create', 'add', 'edit', 'update', 'delete', 'remove', 'export', 'approve', 'all', 'manage', 'access'};
+  static const _prefixes = {'perm', 'permission', 'permissions', 'menu', 'module', 'api', 'admin'};
+
+  static String _flat(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '');
+  static String _single(String s) => s.endsWith('s') && s.length > 4 ? s.substring(0, s.length - 1) : s;
+
+  static bool _same(String a, String b) {
+    if (a.isEmpty || b.isEmpty) return false;
+    a = _single(a);
+    b = _single(b);
+    if (a == b) return true;
+    if (a.length >= 6 && b.length >= 6 && (a.endsWith(b) || b.endsWith(a))) return true;
+    return false;
+  }
+
+  /// Adds the matching `menu_..._view` (and same action) keys for every non-sidebar key.
+  static Set<String> expand(Set<String> perms) {
+    final out = <String>{...perms};
+    for (final raw in perms) {
+      final key = raw.trim().toLowerCase();
+      if (key.isEmpty || key.startsWith('menu_')) continue;
+      final parts = key.split(RegExp(r'[_.:\-\s/]+')).where((x) => x.isNotEmpty).toList();
+      while (parts.isNotEmpty && _prefixes.contains(parts.first)) {
+        parts.removeAt(0);
+      }
+      var action = 'view';
+      if (parts.length > 1 && _actions.contains(parts.last)) action = parts.removeLast();
+      if (parts.isEmpty) continue;
+      final body = parts.join();
+      final rest = parts.skip(1).join();
+      final act = const {'read', 'list', 'access'}.contains(action)
+          ? 'view'
+          : const {'add'}.contains(action)
+          ? 'create'
+          : const {'update'}.contains(action)
+          ? 'edit'
+          : const {'remove'}.contains(action)
+          ? 'delete'
+          : action;
+
+      for (final g in _adminMenu) {
+        final gs = _flat(g.title);
+        final wholeGroup = _single(body) == _single(gs);
+        for (final i in g.items) {
+          final its = _flat(i.title);
+          final hit = wholeGroup ||
+              _same(body, its) ||
+              _same(body, '$gs$its') ||
+              (parts.length > 1 && _single(parts.first) == _single(gs) && (_same(rest, its) || (rest.length >= 4 && its.startsWith(rest))));
+          if (!hit) continue;
+          out.add(sidebarPermKey(g.title, i.title, 'View')); // any right on an option = can open it
+          for (final a in sidebarActions(g.title)) {
+            if (act == 'all' || act == 'manage' || a.toLowerCase() == act) out.add(sidebarPermKey(g.title, i.title, a));
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Fresh permissions of the logged-in employee: GET /users (match login ID) -> GET /users/:id -> login copy.
   static Future<Set<String>?> load() async {
     final meId = _n((await SessionStorage.getUserId()) ?? '');
-    if (meId.isEmpty) return null;
+    final code = _n((await SessionStorage.getUserCode()) ?? '');
+    final mail = _n((await SessionStorage.getUserEmail()) ?? '');
+    if (meId.isEmpty && code.isEmpty) return null;
+    final ids = {meId, code, mail}..remove('');
     final employee = await isEmployee();
     Set<String>? allowed;
     UserDetailItem? found;
     try {
       final users = await PermissionsService.fetchUsers().timeout(const Duration(seconds: 8));
-      final hit = users.where((u) => [u.loginId, u.empCode, u.email, u.mobile].map(_n).contains(meId));
+      final hit = users.where((u) => [u.loginId, u.empCode, u.email, u.mobile, u.id].map(_n).any(ids.contains));
       if (hit.isNotEmpty) found = hit.first;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[SIDEBAR] GET /users failed: $e');
+    }
 
     if (employee) {
-      found ??= await savedUser();
-      allowed = found != null && found.permissions.isNotEmpty ? found.permissions.toSet() : await _savedPerms();
-      if (found != null) {
-        final p = await SharedPreferences.getInstance();
-        await p.setStringList(_kPerms, allowed.toList());
+      final saved = await savedUser();
+      // GET /users not allowed for employee token? -> try GET /users/:id with the saved record id
+      if (found == null && saved != null && saved.id.isNotEmpty) {
+        try {
+          found = await PermissionsService.fetchUser(saved.id).timeout(const Duration(seconds: 8));
+        } catch (e) {
+          debugPrint('[SIDEBAR] GET /users/${saved.id} failed: $e');
+        }
       }
+      found ??= saved;
+      final raw = found != null && found.permissions.isNotEmpty ? found.permissions.map(_permOf).toSet() : await _savedPerms();
+      final p = await SharedPreferences.getInstance();
+      await p.setStringList(_kPerms, raw.toList());
+      allowed = expand(raw);
+      debugPrint('[SIDEBAR] employee perms from API: $raw');
+      debugPrint('[SIDEBAR] modules shown: ${filter(allowed).map((g) => '${g.title}(${g.items.length})').toList()}');
       me = found;
     } else if (found != null) {
-      final perms = found.permissions.toSet();
+      final perms = found.permissions.map(_permOf).toSet();
       // Sidebar permissions not set yet for this user -> keep old behaviour (full menu)
-      if (!_n(found.userType).contains('super') && perms.any((k) => k.startsWith('menu_'))) allowed = perms;
+      if (!_n(found.userType).contains('super') && perms.isNotEmpty && perms.any((k) => k.startsWith('menu_'))) allowed = expand(perms);
     }
     _allowed = allowed;
     return allowed;
@@ -295,7 +379,7 @@ class AdminSidebarAccess {
 
   /// Route guard for employees: may this path be opened? (uses the saved permissions)
   static Future<bool> employeeMayOpen(String path) async {
-    final allowed = _allowed ?? await _savedPerms();
+    final allowed = _allowed ?? expand(await _savedPerms());
     for (final g in filter(allowed)) {
       for (final i in g.items) {
         final base = i.path.split('?').first;

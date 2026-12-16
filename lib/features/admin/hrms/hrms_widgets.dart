@@ -708,3 +708,88 @@ Widget hrAct(String text, IconData icon, Color c, VoidCallback? onTap, {bool sol
     ),
   ),
 );
+
+// ───────────── Web-portal style table (used on wide screens) ─────────────
+
+/// Shows [table] when there is room (laptop / web), otherwise [cards] (phone).
+Widget hrAdaptive({required Widget Function() table, required Widget Function() cards, double breakpoint = 760}) =>
+    LayoutBuilder(builder: (c, box) => box.maxWidth >= breakpoint ? table() : cards());
+
+/// Table like the web admin portal: small uppercase header, light row lines.
+/// Scrolls sideways when the columns do not fit.
+class HrTable extends StatelessWidget {
+  const HrTable({super.key, required this.columns, required this.rows, this.flex, this.minColWidth = 105, this.empty = 'No records found.'});
+  final List<String> columns;
+  final List<List<Widget>> rows;
+  final List<int>? flex;
+  final double minColWidth;
+  final String empty;
+
+  int _f(int i) => (flex != null && i < flex!.length) ? flex![i] : 2;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (c, box) {
+    final need = [for (var i = 0; i < columns.length; i++) _f(i)].fold<int>(0, (a, b) => a + b) * minColWidth / 2;
+    final w = box.maxWidth.isFinite && box.maxWidth > need ? box.maxWidth : need;
+    Widget line(List<Widget> cells, {bool head = false}) => Container(
+      padding: EdgeInsets.symmetric(vertical: head ? 10 : 11),
+      decoration: BoxDecoration(
+        color: head ? Hr.goldSoft : null,
+        border: const Border(bottom: BorderSide(color: Hr.line)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        for (var i = 0; i < columns.length; i++)
+          Expanded(
+            flex: _f(i),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Align(alignment: Alignment.centerLeft, child: i < cells.length ? cells[i] : const SizedBox()),
+            ),
+          ),
+      ]),
+    );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: SizedBox(
+        width: w,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          line([
+            for (final h in columns)
+              Text(h.toUpperCase(), style: const TextStyle(fontSize: 10.5, letterSpacing: 0.6, fontWeight: FontWeight.w900, color: Hr.slate)),
+          ], head: true),
+          if (rows.isEmpty) HrEmpty(empty),
+          for (final r in rows) line(r),
+        ]),
+      ),
+    );
+  });
+}
+
+/// Plain table cell text.
+Widget hrCell(String text, {Color color = Hr.ink, bool bold = false, bool mono = false, int lines = 2}) => Text(
+  text.isEmpty ? '—' : text,
+  maxLines: lines,
+  overflow: TextOverflow.ellipsis,
+  style: TextStyle(fontSize: 12.5, color: color, fontWeight: bold ? FontWeight.w900 : FontWeight.w700, fontFamily: mono ? 'monospace' : null),
+);
+
+/// "Bharav (EMP-419144)" cell.
+Widget hrEmpCell(String name, String code) => Text.rich(
+  TextSpan(children: [
+    TextSpan(text: name.isEmpty ? '—' : name, style: const TextStyle(fontWeight: FontWeight.w900, color: Hr.ink)),
+    if (code.isNotEmpty) TextSpan(text: ' ($code)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Hr.goldDark, fontFamily: 'monospace')),
+  ]),
+  maxLines: 2,
+  overflow: TextOverflow.ellipsis,
+  style: const TextStyle(fontSize: 12.5),
+);
+
+/// Small icon action used inside table rows (eye, send, check, cross …).
+Widget hrIconAct(IconData icon, Color c, String tip, VoidCallback? onTap) => Tooltip(
+  message: tip,
+  child: InkWell(
+    borderRadius: BorderRadius.circular(8),
+    onTap: onTap,
+    child: Padding(padding: const EdgeInsets.all(5), child: Icon(icon, size: 18, color: c)),
+  ),
+);

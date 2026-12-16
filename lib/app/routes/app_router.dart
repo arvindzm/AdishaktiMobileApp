@@ -29,12 +29,6 @@ import '../../features/admin/hrms/hrms_people_screens.dart';
 import '../../features/admin/hrms/hrms_attendance_screen.dart';
 import '../../features/admin/hrms/hrms_leave_screens.dart';
 import '../../features/admin/hrms/hrms_payroll_screens.dart';
-import '../../admin_kisan_screens/kisan/kisan_registration_screen.dart';
-import '../../admin_kisan_screens/kisan/kisan_list_screen.dart';
-import '../../admin_kisan_screens/kisan/kisan_ledger_screen.dart';
-import '../../admin_investor_screens/investor/investor_registration_screen.dart';
-import '../../admin_investor_screens/investor/investor_list_screen.dart';
-import '../../admin_investor_screens/investor/investor_ledger_screen.dart';
 import '../../admin_ledger_screens/ledger/associate_ledger_screen.dart';
 import '../../admin_ledger_screens/ledger/employee_ledger_screen.dart';
 import '../../admin_ledger_screens/ledger/customer_ledger_screen.dart';
@@ -232,32 +226,6 @@ class AppRouter {
       GoRoute(
           path: '/admin/hr/attendance-report',
           builder: (context, state) => const AttendanceReportScreen()),
-      GoRoute(
-          path: '/admin/kisan/registration',
-          builder: (context, state) => const KisanRegistrationScreen()),
-      GoRoute(
-          path: '/admin/kisan/list',
-          builder: (context, state) => const KisanListScreen()),
-      GoRoute(
-        path: '/admin/kisan/ledger',
-        builder: (context, state) {
-          final code = state.uri.queryParameters['code'];
-          return KisanLedgerScreen(initialKisanCode: code);
-        },
-      ),
-      GoRoute(
-          path: '/admin/investor/registration',
-          builder: (context, state) => const InvestorRegistrationScreen()),
-      GoRoute(
-          path: '/admin/investor/list',
-          builder: (context, state) => const InvestorListScreen()),
-      GoRoute(
-        path: '/admin/investor/ledger',
-        builder: (context, state) {
-          final code = state.uri.queryParameters['code'];
-          return InvestorLedgerScreen(initialInvestorCode: code);
-        },
-      ),
       GoRoute(
         path: '/admin/ledger/associate',
         builder: (context, state) {

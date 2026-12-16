@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../../../core/storage/session_storage.dart';
 
 class AssociatePasswordService {
-  static String get baseUrl => kIsWeb ? 'http://192.168.1.15:5000/api' : 'http://192.168.1.15:5000/api';
+  static String get baseUrl => kIsWeb ? 'http://192.168.1.4:5000/api' : 'http://192.168.1.4:5000/api';
 
   static final Dio _dio = Dio(
     BaseOptions(

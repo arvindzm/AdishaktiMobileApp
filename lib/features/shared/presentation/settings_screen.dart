@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/storage/session_storage.dart';
+import '../../employee/live_camera_dialog.dart';
 import '../../admin/common/widgets/admin_drawer.dart' show showPremiumLogoutDialog;
 
 // ─────────────── Brand colours ───────────────
@@ -27,8 +28,8 @@ const _red = Color(0xFFB4232C);
 /// Tries the known routes one by one and NEVER reports a fake success.
 class _AccountApi {
   static List<String> get _bases => kIsWeb
-      ? const ['http://192.168.1.15:5000/api', 'http://10.0.2.2:5000/api']
-      : const ['http://10.0.2.2:5000/api', 'http://192.168.1.15:5000/api'];
+      ? const ['http://192.168.1.4:5000/api', 'http://10.0.2.2:5000/api']
+      : const ['http://10.0.2.2:5000/api', 'http://192.168.1.4:5000/api'];
   static String? _base;
 
   static final Dio _dio = Dio(BaseOptions(
@@ -225,7 +226,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ───────────────────────── photo ─────────────────────────
   Future<void> _pick(ImageSource source) async {
     try {
-      final x = await ImagePicker().pickImage(source: source, maxWidth: 500, maxHeight: 500, imageQuality: 70);
+      // Camera → LIVE camera (web: live preview in app, phone: camera app)
+      final XFile? x = source == ImageSource.camera
+          ? await takeLivePhotoXFile(context, front: true, title: 'Take Profile Photo', maxWidth: 500, imageQuality: 70)
+          : await ImagePicker().pickImage(source: source, maxWidth: 500, maxHeight: 500, imageQuality: 70);
       if (x == null) return;
       final bytes = await x.readAsBytes();
       if (bytes.length > 2 * 1024 * 1024) {
@@ -258,7 +262,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _pick(ImageSource.gallery);
               })),
               const SizedBox(width: 12),
-              Expanded(child: _sourceTile(Icons.photo_camera_rounded, 'Camera', () {
+              Expanded(child: _sourceTile(Icons.photo_camera_rounded, 'Live Camera', () {
                 Navigator.pop(ctx);
                 _pick(ImageSource.camera);
               })),
@@ -525,7 +529,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         right: -2,
         bottom: -2,
         child: GestureDetector(
-          onTap: _choosePhoto,
+          onTap: () => _pick(ImageSource.camera),
           child: Container(
             width: size * 0.32,
             height: size * 0.32,
@@ -791,7 +795,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 16),
         if (_pending == null)
           Row(children: [
-            Expanded(child: _gradientButton('Choose Photo', Icons.photo_library_rounded, _choosePhoto)),
+            Expanded(child: _gradientButton('Take Photo', Icons.photo_camera_rounded, () => _pick(ImageSource.camera))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SizedBox(
+                height: 52,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _maroon,
+                    side: BorderSide(color: _maroon.withValues(alpha: 0.4)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  onPressed: () => _pick(ImageSource.gallery),
+                  icon: const Icon(Icons.photo_library_rounded),
+                  label: const Text('Gallery', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
             if (_photo.isNotEmpty) ...[
               const SizedBox(width: 10),
               SizedBox(
@@ -988,4 +1008,4 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     ]),
   );
-}
+}

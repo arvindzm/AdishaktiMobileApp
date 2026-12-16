@@ -8,9 +8,9 @@ import '../admin_customer_models/customer_model.dart';
 
 /// Service handling data operations and HTTP API calls for Customer Registration & Directory.
 class CustomerService {
-  static const String webBaseUrl = 'http://192.168.1.15:5000/api';
+  static const String webBaseUrl = 'http://192.168.1.4:5000/api';
   static const String emulatorBaseUrl = 'http://10.0.2.2:5000/api';
-  static const String lanBaseUrl = 'http://192.168.1.15:5000/api';
+  static const String lanBaseUrl = 'http://192.168.1.4:5000/api';
 
   static final Dio _dio = Dio(
     BaseOptions(

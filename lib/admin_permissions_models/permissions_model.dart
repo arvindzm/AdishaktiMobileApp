@@ -107,7 +107,7 @@ class UserDetailItem {
       photo: v(['photo', 'photoUrl', 'profilePhoto'], [idn]),
       documentScan: v(['documentScan'], [idn]),
       loginId: v(['loginId', 'username', 'employeeCode']),
-      password: _plainOnly(v(['plainPassword', 'visiblePassword', 'initialPassword', 'tempPassword', 'password'])),
+      password: _plainOnly(v(['plainPassword', 'temporaryPassword', 'tempPass', 'passwordText', 'visiblePassword', 'initialPassword', 'tempPassword', 'password'])),
       isActive: active,
       hasIdentityUpload: v(['documentScan', 'photo'], [idn]).isNotEmpty,
       permissions: perms is List

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../employee/live_camera_dialog.dart';
 
 class KycDocumentUploadCard extends StatelessWidget {
   const KycDocumentUploadCard({
@@ -72,7 +73,7 @@ class KycDocumentUploadCard extends StatelessWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.camera_alt_outlined, color: AppColors.maroon),
-                title: const Text('Take Photo with Camera'),
+                title: const Text('Take Live Photo with Camera'),
                 onTap: () => Navigator.pop(modalContext, ImageSource.camera),
               ),
             ],
@@ -83,12 +84,15 @@ class KycDocumentUploadCard extends StatelessWidget {
 
     if (source != null) {
       try {
-        final XFile? picked = await picker.pickImage(
-          source: source,
-          maxWidth: 1600,
-          maxHeight: 1600,
-          imageQuality: 85,
-        );
+        if (!context.mounted) return;
+        final XFile? picked = source == ImageSource.camera
+            ? await takeLivePhotoXFile(context, front: false, hd: true, title: 'Capture $title', maxWidth: 1600, imageQuality: 85)
+            : await picker.pickImage(
+                source: source,
+                maxWidth: 1600,
+                maxHeight: 1600,
+                imageQuality: 85,
+              );
         if (picked != null) {
           onFileSelected(File(picked.path));
         }

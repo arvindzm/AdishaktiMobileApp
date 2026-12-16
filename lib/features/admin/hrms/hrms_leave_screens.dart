@@ -455,7 +455,28 @@ class _HrmsHolidaysScreenState extends State<HrmsHolidaysScreen> {
       if (_tab == 0)
         HrSection(
           title: 'Holidays $_year',
-          child: _shown.isEmpty
+          icon: Icons.celebration_outlined,
+          child: hrAdaptive(
+            table: () => HrTable(
+              columns: const ['Date', 'Holiday Name', 'Applicable Site', 'Description', 'Status', 'Actions'],
+              flex: const [2, 3, 3, 3, 2, 2],
+              empty: 'No holidays configured for this filter.',
+              rows: [
+                for (final h in _shown)
+                  [
+                    hrCell(ymd(h.date), mono: true),
+                    hrCell(h.name, bold: true, color: h.active ? Hr.ink : Hr.slate),
+                    hrCell(h.site == 'Common' ? 'All Sites (Common)' : h.site, color: Hr.slate),
+                    hrCell(h.type, color: Hr.slate),
+                    Hr.statusPill(h.active ? 'Active' : 'Inactive'),
+                    Wrap(spacing: 2, children: [
+                      hrIconAct(Icons.edit_outlined, Hr.blue, 'Edit', () => _edit(h)),
+                      if (h.active) hrIconAct(Icons.event_busy_outlined, Hr.red, 'Disable', () => _delete(h)),
+                    ]),
+                  ],
+              ],
+            ),
+            cards: () => _shown.isEmpty
               ? const Center(child: HrEmpty('No holidays configured for this filter.'))
               : Column(children: [
             for (final h in _shown)
@@ -491,6 +512,7 @@ class _HrmsHolidaysScreenState extends State<HrmsHolidaysScreen> {
                 ]),
               ),
           ]),
+          ),
         )
       else
         _calendar(),
@@ -708,10 +730,37 @@ class _HrmsOvertimeScreenState extends State<HrmsOvertimeScreen> {
         if (_tab == 0)
           HrSection(
             title: 'Overtime Requests (${shown.length})',
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (shown.isEmpty) const HrEmpty('No overtime requests found.'),
-              for (final o in shown) _card(o),
-            ]),
+            icon: Icons.more_time_rounded,
+            child: hrAdaptive(
+              table: () => HrTable(
+                columns: const ['Employee', 'Work Date', 'Requested', 'Calculated', 'Approved', 'Amount', 'Reason', 'Status', 'Actions'],
+                flex: const [4, 2, 2, 2, 2, 2, 3, 2, 2],
+                empty: 'No overtime requests found.',
+                rows: [
+                  for (final o in shown)
+                    [
+                      hrEmpCell(o.employeeName, o.employeeCode),
+                      hrCell(ymd(o.date), mono: true),
+                      hrCell('${o.hours}h', mono: true),
+                      hrCell(o.calculatedHours > 0 ? '${o.calculatedHours}h' : '—', mono: true),
+                      hrCell(_apprH(o) > 0 ? '${_apprH(o)}h' : '—', color: Hr.green, mono: true),
+                      hrCell(o.amount > 0 ? rs(o.amount) : '—', mono: true),
+                      hrCell(o.reason, color: Hr.slate),
+                      Hr.statusPill(o.status),
+                      _is(o, 'pending')
+                          ? Wrap(spacing: 2, children: [
+                              hrIconAct(Icons.check_rounded, Hr.green, 'Approve', () => _review(o, true)),
+                              hrIconAct(Icons.close_rounded, Hr.red, 'Reject', () => _review(o, false)),
+                            ])
+                          : const SizedBox(),
+                    ],
+                ],
+              ),
+              cards: () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (shown.isEmpty) const HrEmpty('No overtime requests found.'),
+                for (final o in shown) _card(o),
+              ]),
+            ),
           )
         else
           _summary(shown),
@@ -751,7 +800,25 @@ class _HrmsOvertimeScreenState extends State<HrmsOvertimeScreen> {
     }
     return HrSection(
       title: 'Employee Summary',
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      icon: Icons.groups_outlined,
+      child: hrAdaptive(
+        table: () => HrTable(
+          columns: const ['Employee', 'Requests', 'Pending', 'Requested Hours', 'Approved Hours', 'Approved Amount'],
+          flex: const [4, 2, 2, 2, 2, 2],
+          empty: 'No overtime data for this filter.',
+          rows: [
+            for (final e in m.entries)
+              [
+                hrEmpCell(e.key.split('|').first, e.key.split('|').last),
+                hrCell('${e.value.length}', mono: true),
+                hrCell('${e.value.where((o) => _is(o, 'pending')).length}', color: Hr.amber, mono: true),
+                hrCell('${e.value.fold<double>(0, (s, o) => s + o.hours).toStringAsFixed(1)}h', mono: true),
+                hrCell('${e.value.fold<double>(0, (s, o) => s + _apprH(o)).toStringAsFixed(1)}h', color: Hr.green, mono: true),
+                hrCell(rs(e.value.where((o) => _is(o, 'approved')).fold<double>(0, (s, o) => s + o.amount)), bold: true, mono: true),
+              ],
+          ],
+        ),
+        cards: () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (m.isEmpty) const HrEmpty('No overtime data for this filter.'),
         for (final e in m.entries)
           Container(
@@ -770,6 +837,7 @@ class _HrmsOvertimeScreenState extends State<HrmsOvertimeScreen> {
             ]),
           ),
       ]),
+      ),
     );
   }
 
