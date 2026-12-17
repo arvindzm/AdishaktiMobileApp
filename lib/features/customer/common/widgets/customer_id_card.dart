@@ -27,7 +27,7 @@ class _CustomerIdCardState extends State<CustomerIdCard> {
     setState(() => _isLoading = true);
     try {
       final userId = await SessionStorage.getUserId();
-      _sessionUserId = userId ?? 'CUST-1001';
+      _sessionUserId = (userId ?? '').trim();
 
       final profileData = await CustomerProfileService.fetchProfile();
       if (!mounted) return;
@@ -52,7 +52,7 @@ class _CustomerIdCardState extends State<CustomerIdCard> {
 
     final customerId = (_profile != null && _profile!.customerId.trim().isNotEmpty)
         ? _profile!.customerId
-        : (_sessionUserId.isNotEmpty ? _sessionUserId : 'CUST-1001');
+        : _sessionUserId;
 
     return Container(
       width: double.infinity,

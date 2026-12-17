@@ -10,15 +10,33 @@ import '../models/customer_reports_model.dart';
 ///  CUSTOMER PANEL – API LINKS (sirf yahan path badlo)
 /// ============================================================
 class CustomerEndpoints {
-  static const myBookings = '/customers/my-bookings'; // GET – customer ki apni bookings
+  static const myBookings = ''; // was '/customers/my-bookings' // not on backend (404, checked 17 Dec) -> uses /bookings
 }
 
 class CustomerReportsService {
-  /// Last call me demo data dikhaya gaya tha?
-  static bool lastBookingsWereDemo = false;
+  /// Last call me server se data nahi aaya? (screen pe message dikhane ke liye)
+  static bool lastBookingsFailed = false;
+  static bool lastPlotsFailed = false;
 
-  /// Customer ki bookings.
-  /// 1) Customer wali API  2) /bookings me se sirf meri bookings  3) Demo data
+  /// Bina filter ki poori list (dropdown options banane ke liye)
+  static List<CustomerBookingDetailRecord> lastAllBookings = [];
+  static List<CustomerPlotRecord> lastAllPlots = [];
+
+  /// Customer ki bookings ka raw record (EMI schedule, associate info ke liye)
+  static List<BookingApiRecord> lastRawBookings = [];
+
+  /// "dd/mm/yyyy" ya "yyyy-mm-dd" -> DateTime
+  static DateTime? parseDate(String s) {
+    final t = s.trim();
+    var m = RegExp(r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})').firstMatch(t);
+    if (m != null) return DateTime(int.parse(m[3]!), int.parse(m[2]!), int.parse(m[1]!));
+    m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(t);
+    if (m != null) return DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+    return DateTime.tryParse(t);
+  }
+
+  /// Customer ki bookings (sirf logged-in customer ki, koi dummy data nahi).
+  /// 1) Customer wali API  2) /bookings me se sirf meri bookings
   static Future<List<CustomerBookingDetailRecord>> fetchBookingDetails({
     String? site,
     String? sector,
@@ -32,36 +50,53 @@ class CustomerReportsService {
   }) async {
     final me = ((await SessionStorage.getUserId()) ?? '').trim().toUpperCase();
     List<CustomerBookingDetailRecord>? list;
-    lastBookingsWereDemo = false;
+    lastBookingsFailed = false;
+    lastRawBookings = [];
+
+    bool mine(BookingApiRecord b) {
+      final c = b.customerId.trim().toUpperCase();
+      return c.isEmpty || c == me;
+    }
 
     // 1) Customer API
     try {
       final rows = AssociateApi.listOf(await AssociateApi.get(CustomerEndpoints.myBookings));
-      list = [for (var i = 0; i < rows.length; i++) _fromRecord(BookingApiRecord.fromApi(rows[i]), i + 1)];
+      final recs = rows.map(BookingApiRecord.fromApi).where(mine).toList();
+      lastRawBookings = recs;
+      list = [for (var i = 0; i < recs.length; i++) _fromRecord(recs[i], i + 1)];
     } catch (e) {
       debugPrint('[CUSTOMER] my-bookings API not ready: $e');
     }
 
     // 2) /bookings me se sirf is customer ki
-    if (list == null) {
+    if (list == null || list.isEmpty) {
       try {
         final all = await BookingService.getBookings();
-        final mine = all.where((b) => b.customerId.trim().toUpperCase() == me).toList();
-        list = [for (var i = 0; i < mine.length; i++) _fromRecord(mine[i], i + 1)];
+        final recs = all.where((b) => b.customerId.trim().toUpperCase() == me && me.isNotEmpty).toList();
+        lastRawBookings = recs;
+        list = [for (var i = 0; i < recs.length; i++) _fromRecord(recs[i], i + 1)];
       } catch (e) {
         debugPrint('[CUSTOMER] /bookings fallback failed: $e');
       }
     }
 
-    // 3) Demo
     if (list == null) {
-      lastBookingsWereDemo = true;
-      list = CustomerBookingDetailRecord.sampleBookings;
+      lastBookingsFailed = true;
+      list = [];
     }
+    lastAllBookings = list;
 
     bool has(String? f) => f != null && f.trim().isNotEmpty && !f.startsWith('All ');
     bool like(String v, String? f) => !has(f) || v.toLowerCase().contains(f!.trim().toLowerCase());
+    final from = fromDate == null ? null : DateTime(fromDate.year, fromDate.month, fromDate.day);
+    final to = toDate == null ? null : DateTime(toDate.year, toDate.month, toDate.day);
     return list.where((b) {
+      if (from != null || to != null) {
+        final d = parseDate(b.bookingDate);
+        if (d == null) return false;
+        if (from != null && d.isBefore(from)) return false;
+        if (to != null && d.isAfter(to)) return false;
+      }
       return like(b.siteName, site) &&
           like(b.sector, sector) &&
           like(b.block, block) &&
@@ -95,7 +130,7 @@ class CustomerReportsService {
     );
   }
 
-  /// Plot availability – GET /plots/inventory. API na chale to demo data.
+  /// Plot availability – GET /plots/inventory (live). API na chale to khali list.
   static Future<List<CustomerPlotRecord>> fetchPlotAvailability({
     String? site,
     String? sector,
@@ -104,6 +139,7 @@ class CustomerReportsService {
     String? status,
   }) async {
     List<CustomerPlotRecord> list;
+    lastPlotsFailed = false;
     try {
       final plots = await BookingService.fetchAllPlots();
       list = plots.map((pl) {
@@ -120,9 +156,11 @@ class CustomerReportsService {
         );
       }).toList();
     } catch (e) {
-      debugPrint('[CUSTOMER] plot inventory failed, showing demo: $e');
-      list = CustomerPlotRecord.samplePlots;
+      debugPrint('[CUSTOMER] plot inventory failed: $e');
+      lastPlotsFailed = true;
+      list = [];
     }
+    lastAllPlots = list;
 
     bool has(String? f) => f != null && f.trim().isNotEmpty && !f.startsWith('All');
     bool like(String v, String? f) => !has(f) || v.toLowerCase().contains(f!.trim().toLowerCase());

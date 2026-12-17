@@ -6,8 +6,8 @@ import '../admin_plot_services/booking_service.dart';
 
 /// Service handling data operations and HTTP API calls for Associate Registration, Profile & Directory.
 class AssociateService {
-  static const String emulatorBaseUrl = 'http://10.0.2.2:5000/api';
-  static String get lanBaseUrl => 'http://${BookingService.serverIp}:5000/api';
+  static const String emulatorBaseUrl = 'http://10.0.2.2:5001/api';
+  static String get lanBaseUrl => 'http://${BookingService.serverIp}:5001/api';
 
   static final Dio _dio = Dio(
     BaseOptions(

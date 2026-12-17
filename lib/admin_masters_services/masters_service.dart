@@ -20,8 +20,8 @@ class MastersService {
   // Web (Chrome) -> backend laptop IP first. Android emulator -> 10.0.2.2 first.
   /// Same backend IP as BookingService (change it there: BookingService.serverIp)
   static List<String> get _baseUrls => kIsWeb
-      ? ['http://${BookingService.serverIp}:5000/api', 'http://192.168.1.21:5000/api']
-      : ['http://${BookingService.serverIp}:5000/api', 'http://10.0.2.2:5000/api'];
+      ? ['http://${BookingService.serverIp}:5001/api', 'http://192.168.1.21:5001/api']
+      : ['http://${BookingService.serverIp}:5001/api', 'http://10.0.2.2:5001/api'];
   static String? _workingBaseUrl;
 
   static final Dio _dio = Dio(BaseOptions(

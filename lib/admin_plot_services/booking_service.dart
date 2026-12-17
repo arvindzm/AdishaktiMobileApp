@@ -25,11 +25,11 @@ class BookingService {
 
   static List<String> get _bases {
     final list = [
-      'http://$serverIp:5000/api',
-      for (final ip in _otherIps) 'http://$ip:5000/api',
-      if (kIsWeb && Uri.base.host.isNotEmpty) 'http://${Uri.base.host}:5000/api',
-      if (kIsWeb) 'http://localhost:5000/api',
-      if (!kIsWeb) 'http://10.0.2.2:5000/api',
+      'http://$serverIp:5001/api',
+      for (final ip in _otherIps) 'http://$ip:5001/api',
+      if (kIsWeb && Uri.base.host.isNotEmpty) 'http://${Uri.base.host}:5001/api',
+      if (kIsWeb) 'http://localhost:5001/api',
+      if (!kIsWeb) 'http://10.0.2.2:5001/api',
     ];
     return list.toSet().toList();
   }

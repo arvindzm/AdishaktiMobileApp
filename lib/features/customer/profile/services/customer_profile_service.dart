@@ -7,7 +7,7 @@ import '../../../../core/storage/session_storage.dart';
 import '../models/customer_profile_model.dart';
 
 class CustomerProfileService {
-  static String get baseUrl => 'http://${BookingService.serverIp}:5000/api';
+  static String get baseUrl => 'http://${BookingService.serverIp}:5001/api';
 
   static final Dio _dio = Dio(
     BaseOptions(
@@ -103,9 +103,8 @@ class CustomerProfileService {
     final options = await _getAuthOptions();
 
     // 1) Profile endpoints (only the record that matches this customer ID is used)
+    // '/customers/profile' and '/customers/me' are not on the backend (404, checked 17 Dec)
     final candidateEndpoints = <String, bool>{
-      '/customers/profile': true,
-      '/customers/me': true,
       '/customers/$userId': false,
       '/customers?id=$userId': false,
       '/customers?customerId=$userId': false,
@@ -179,9 +178,9 @@ class CustomerProfileService {
         payloadData = profile.toJson();
       }
 
+      // PUT '/customers/profile' and '/customers/update' only hit the generic '/customers/:id' route
+      // (with "profile"/"update" as id), so they were removed (checked 17 Dec).
       final candidateEndpoints = [
-        '/customers/profile',
-        '/customers/update',
         '/customers/$userId',
       ];
 
@@ -222,9 +221,12 @@ class CustomerProfileService {
         }
       }
 
+      // Koi bhi update API ne success nahi diya – jhootha "success" mat dikhao
       return {
-        'success': true,
-        'message': 'Customer profile details updated successfully!',
+        'success': false,
+        'message': lastDioError?.response?.statusCode == 404
+            ? 'Profile update API server pe nahi mili (404). Backend se customer profile update endpoint confirm karein.'
+            : 'Profile update nahi hua. Server connection check karein.',
       };
     } catch (e) {
       return {'success': false, 'message': e.toString()};

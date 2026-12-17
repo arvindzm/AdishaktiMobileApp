@@ -14,7 +14,14 @@ import '../../admin/common/widgets/admin_drawer.dart';
 import '../../shared/presentation/notifications_screen.dart';
 import '../common/widgets/associate_bottom_nav_bar.dart';
 import '../common/widgets/associate_drawer.dart';
+import '../accounts_payout/services/payout_service.dart';
+import '../business_bookings/models/booking_model.dart';
+import '../business_bookings/services/booking_service.dart';
+import '../business_bookings/services/business_report_service.dart';
+import '../common/associate_api.dart';
 import '../profile/services/associate_profile_service.dart';
+import '../team/models/associate_team_member_model.dart';
+import '../team/services/associate_team_service.dart';
 
 class AssociateDashboardScreen extends StatefulWidget {
   const AssociateDashboardScreen({super.key});
@@ -33,8 +40,15 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
   bool _isLoadingLevel = true;
 
   final double _monthlyTarget = 500000;
-  final double _monthlyAchieved = 0;
-  final List<String> _recentActivities = const [];
+  double _monthlyAchieved = 0;
+  List<String> _recentActivities = const [];
+
+  // Payout figures (live from monthly payouts + advances)
+  String _levelIncome = '0';
+  String _tds = '0';
+  String _adminCharge = '0';
+  String _netAmount = '0';
+  String _advance = '0.00';
 
   @override
   void initState() {
@@ -115,17 +129,56 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
           await SessionStorage.saveUserName(_associateName);
         }
 
-        // 3. Direct team count
+        // 3 + 4. Direct & downline team (members whose sponsor chain leads to me)
+        List<AssociateTeamMemberModel> directs = const [];
+        List<AssociateTeamMemberModel> downline = const [];
         try {
-          final directs = await AssociateService.fetchDirectAssociates(loginId: userId);
+          final team = await Future.wait([
+            AssociateTeamService.fetchDirect(force: true),
+            AssociateTeamService.fetchDownline(),
+          ]);
+          directs = team[0];
+          downline = team[1];
           _directCount = directs.length;
+          _downlineCount = downline.length;
+        } catch (_) {}
+        if (mounted) setState(() {});
+
+        // 5. Business (self + team bookings) and this month's achievement
+        final now = DateTime.now();
+        final monthStart = DateTime(now.year, now.month, 1);
+        List<BookingModel> monthBookings = const [];
+        try {
+          final reportF = BusinessReportService.fetchBusinessReport();
+          final monthF = BookingService.fetchBookings(fromDate: monthStart, toDate: now);
+          final report = await reportF;
+          final month = await monthF;
+          final total = report.totalCombinedBusiness;
+          if (_amount(total) > 0 || _amount(_totalBusiness) == 0) _totalBusiness = total;
+          monthBookings = month
+              .where((b) => !b.status.toLowerCase().contains('cancel') && !b.status.toLowerCase().contains('reject'))
+              .toList();
+          _monthlyAchieved = monthBookings.fold<double>(0, (t, b) => t + _amount(b.totalAmount));
         } catch (_) {}
 
-        // 4. Downline team count
+        // 6. Payout figures
         try {
-          final downlines = await AssociateService.fetchLevelAssociates(loginId: userId);
-          _downlineCount = downlines.length;
+          final t = await PayoutService.fetchTotals();
+          _levelIncome = AssociateApi.rupees(t['levelIncome'] ?? 0);
+          _tds = AssociateApi.rupees(t['tds'] ?? 0);
+          _adminCharge = AssociateApi.rupees(t['adminCharges'] ?? 0);
+          _netAmount = AssociateApi.rupees(t['netPayable'] ?? 0);
+          _advance = AssociateApi.rupees(t['advance'] ?? 0);
         } catch (_) {}
+
+        // 7. Recent activity: this month's bookings + direct team members
+        final acts = <String>[
+          for (final b in monthBookings.take(4))
+            '${b.isSelf ? 'Booking' : 'Team booking'} ${b.bookingNo} • ${[b.siteName, if (b.plotNo.isNotEmpty) 'Plot ${b.plotNo}'].where((x) => x.isNotEmpty).join(', ')} • ${b.totalAmount}',
+          for (final m in directs.take(3))
+            'Direct member ${m.memberName.isEmpty ? m.associateId : m.memberName} (${m.associateId})${m.joiningDate.isNotEmpty ? ' joined ${m.joiningDate}' : ''}',
+        ];
+        _recentActivities = acts;
       }
     } catch (_) {}
 
@@ -135,6 +188,8 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
       _isLoadingLevel = false;
     });
   }
+
+  static double _amount(String v) => double.tryParse(v.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
 
   void _showProfileModal(BuildContext context) {
     showPremiumProfileSheet(
@@ -261,7 +316,7 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                     _AssociatePortalCard(
                       title: 'LEVEL INCOME',
                       subtitle: 'Rank Commission',
-                      value: '0',
+                      value: _levelIncome,
                       gradientColors: const [
                         Color(0xFF7A4A7E),
                         Color(0xFF7A4A7E),
@@ -275,7 +330,7 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                     _AssociatePortalCard(
                       title: 'TDS',
                       subtitle: 'Tax Deduction',
-                      value: '0',
+                      value: _tds,
                       gradientColors: const [
                         Color(0xFF5E4E4A),
                         Color(0xFF2B1D1F),
@@ -289,7 +344,7 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                     _AssociatePortalCard(
                       title: 'ADMIN CHARGE',
                       subtitle: 'Service Fee',
-                      value: '0',
+                      value: _adminCharge,
                       gradientColors: const [
                         Color(0xFF8B1A2B),
                         Color(0xFF8B1A2B),
@@ -303,7 +358,7 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                     _AssociatePortalCard(
                       title: 'NET AMOUNT',
                       subtitle: 'Net Earnings',
-                      value: '0',
+                      value: _netAmount,
                       gradientColors: const [
                         Color(0xFFB7832F),
                         Color(0xFFB7832F),
@@ -317,7 +372,7 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
                     _AssociatePortalCard(
                       title: 'ADVANCE PAYMENT',
                       subtitle: 'Advance Records',
-                      value: '0.00',
+                      value: _advance,
                       gradientColors: const [
                         Color(0xFF3F5E78),
                         Color(0xFF3F5E78),

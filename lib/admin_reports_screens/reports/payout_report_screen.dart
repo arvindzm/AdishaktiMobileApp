@@ -142,17 +142,19 @@ class _ReportShellState extends State<ReportShell> {
         _filtersOpen = r.rows.isEmpty;
       });
     } on ReportNoAccess catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _st = _St.noAccess;
           _error = e.message;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _st = _St.error;
           _error = BkUi.err(e);
         });
+      }
     }
   }
 
@@ -323,9 +325,9 @@ class _ReportShellState extends State<ReportShell> {
           ),
           const Padding(
             padding: EdgeInsets.fromLTRB(14, 0, 14, 14),
-            child: const Text(
+            child: Text(
               'Direct printer / PDF needs the "printing" package (pubspec). For now: copy to Excel and print, or take a screenshot.',
-              style: const TextStyle(fontSize: 11, color: const Color(0xFF7A5418), fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 11, color: Color(0xFF7A5418), fontWeight: FontWeight.w600),
             ),
           ),
         ]),
@@ -672,11 +674,12 @@ class _ReportShellState extends State<ReportShell> {
             borderRadius: BorderRadius.circular(14),
             onTap: () async {
               final p = await BkUi.date(context, v ?? DateTime.now());
-              if (p != null)
+              if (p != null) {
                 setState(() {
                   _f[x.key] = rDate(p);
                   _view = null;
                 });
+              }
             },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
@@ -1107,8 +1110,9 @@ class _ReportShellState extends State<ReportShell> {
     final l = s.toLowerCase();
     if (l.contains('bounce') || l.contains('cancel') || l.contains('reject') || l.contains('overdue') || l.contains('fail')) return BkUi.red;
     if (l.contains('pending') || l.contains('due') || l.contains('payable') || l.contains('progress') || l.contains('hold')) return BkUi.goldDark;
-    if (l.contains('paid') || l.contains('verif') || l.contains('complet') || l.contains('achiev') || l.contains('book') || l.contains('active'))
+    if (l.contains('paid') || l.contains('verif') || l.contains('complet') || l.contains('achiev') || l.contains('book') || l.contains('active')) {
       return BkUi.green;
+    }
     return BkUi.blue;
   }
 

@@ -21,8 +21,8 @@ import '../core/storage/session_storage.dart';
 ///  9 Balance Sheet     : GET /accounts/balance-sheet?asOfDate=
 class AccountsService {
   static List<String> get _bases => kIsWeb
-      ? ['http://${BookingService.serverIp}:5000/api']
-      : ['http://${BookingService.serverIp}:5000/api', 'http://10.0.2.2:5000/api'];
+      ? ['http://${BookingService.serverIp}:5001/api']
+      : ['http://${BookingService.serverIp}:5001/api', 'http://10.0.2.2:5001/api'];
   static String? _base;
 
   static final Dio _dio = Dio(BaseOptions(
@@ -65,7 +65,7 @@ class AccountsService {
         throw Exception(m.isNotEmpty ? m : 'Request failed ($code).');
       }
     }
-    throw Exception('Server not reachable (${BookingService.serverIp}:5000). Check backend is running.');
+    throw Exception('Server not reachable (${BookingService.serverIp}:5001). Check backend is running.');
   }
 
   static List _list(dynamic res, [List<String> keys = const []]) {

@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../models/associate_kyc_model.dart';
 import '../services/associate_kyc_service.dart';
+import '../models/associate_profile_model.dart';
+import '../services/associate_profile_service.dart';
 import '../widgets/kyc_document_upload_card.dart';
 import '../widgets/profile_form_field.dart';
 
@@ -71,43 +73,37 @@ class _AssociateKycDocumentsScreenState extends State<AssociateKycDocumentsScree
     setState(() => _isLoading = true);
     try {
       final kyc = await AssociateKycService.fetchKycDetails();
+      // KYC abhi submit nahi hua ho to profile (registration) ki details pehle se bhar do
+      AssociateProfileModel? pr;
+      try {
+        pr = await AssociateProfileService.fetchProfile();
+      } catch (_) {}
+      String or(String a, String? b) => a.isNotEmpty ? a : (b ?? '');
 
       if (!mounted) return;
       setState(() {
         _kycModel = kyc;
-        _firstNameController.text = kyc.firstName.isNotEmpty ? kyc.firstName : 'Rajesh';
-        _lastNameController.text = kyc.lastName.isNotEmpty ? kyc.lastName : 'Sharma';
-        _mobileController.text = kyc.mobile.isNotEmpty ? kyc.mobile : '9876543210';
-        _emailController.text = kyc.email.isNotEmpty ? kyc.email : 'rajesh.associate@example.com';
+        _firstNameController.text = or(kyc.firstName, pr?.firstName);
+        _lastNameController.text = or(kyc.lastName, pr?.lastName);
+        _mobileController.text = or(kyc.mobile, pr?.mobile);
+        _emailController.text = or(kyc.email, pr?.email);
         _relation = kyc.relation.isNotEmpty ? kyc.relation : 'Father';
-        _fatherNameController.text = kyc.fatherName.isNotEmpty ? kyc.fatherName : 'Suresh Sharma';
-        _addressController.text = kyc.address.isNotEmpty ? kyc.address : '102, Civil Lines, Bhopal, MP';
+        _fatherNameController.text = kyc.fatherName;
+        _addressController.text = or(kyc.address, pr?.address);
 
-        _accountNoController.text = kyc.accountNumber.isNotEmpty ? kyc.accountNumber : '30928173645';
-        _bankNameController.text = kyc.bankName.isNotEmpty ? kyc.bankName : 'State Bank of India';
-        _bankBranchController.text = kyc.bankBranch.isNotEmpty ? kyc.bankBranch : 'Main Branch';
-        _ifscController.text = kyc.ifsc.isNotEmpty ? kyc.ifsc : 'SBIN0001234';
+        _accountNoController.text = or(kyc.accountNumber, pr?.accountNumber);
+        _bankNameController.text = or(kyc.bankName, pr?.bankName);
+        _bankBranchController.text = or(kyc.bankBranch, pr?.bankBranch);
+        _ifscController.text = or(kyc.ifsc, pr?.ifsc);
 
-        _aadhaarNoController.text = kyc.aadhaarNo.isNotEmpty ? kyc.aadhaarNo : '8942-1029-4821';
-        _panNoController.text = kyc.panNo.isNotEmpty ? kyc.panNo : 'ABCDE1234F';
+        _aadhaarNoController.text = kyc.aadhaarNo;
+        _panNoController.text = kyc.panNo;
 
         _isLoading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _firstNameController.text = 'Rajesh';
-        _lastNameController.text = 'Sharma';
-        _mobileController.text = '9876543210';
-        _emailController.text = 'rajesh.associate@example.com';
-        _fatherNameController.text = 'Suresh Sharma';
-        _addressController.text = '102, Civil Lines, Bhopal, MP';
-        _accountNoController.text = '30928173645';
-        _bankNameController.text = 'State Bank of India';
-        _bankBranchController.text = 'Main Branch';
-        _ifscController.text = 'SBIN0001234';
-        _aadhaarNoController.text = '8942-1029-4821';
-        _panNoController.text = 'ABCDE1234F';
         _isLoading = false;
       });
     }

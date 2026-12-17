@@ -17,7 +17,7 @@ class PermissionsService {
   // ───────────────────────── HTTP setup ─────────────────────────
   /// Same backend IP as BookingService (change it there: BookingService.serverIp)
   static List<String> get _baseUrls =>
-      kIsWeb ? ['http://${BookingService.serverIp}:5000/api'] : ['http://${BookingService.serverIp}:5000/api', 'http://10.0.2.2:5000/api'];
+      kIsWeb ? ['http://${BookingService.serverIp}:5001/api'] : ['http://${BookingService.serverIp}:5001/api', 'http://10.0.2.2:5001/api'];
 
   /// Server address without /api – used to show uploaded photos (/uploads/...)
   static String get serverOrigin => (_workingBaseUrl ?? _baseUrls.first).replaceFirst(RegExp(r'/api/?$'), '');

@@ -18,6 +18,8 @@ class CustomerModuleScreen extends StatelessWidget {
   final String category;
   final String title;
 
+  static const _ownHero = {'Update Profile', 'Change Password', 'Booking Details', 'Plot Availability'};
+
   @override
   Widget build(BuildContext context) {
     final cleanCategory = Uri.decodeComponent(category);
@@ -59,12 +61,15 @@ class CustomerModuleScreen extends StatelessWidget {
       drawer: const CustomerDrawer(),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PremiumPageHeader(title: cleanTitle, subtitle: 'Customer Portal  •  $cleanCategory', tag: 'CUSTOMER PORTAL', icon: Icons.dashboard_customize_rounded),
-              const SizedBox(height: 16),
+              // In 4 screens ka apna hero card hai, isliye common header sirf baaki ke liye
+              if (!_ownHero.contains(cleanTitle)) ...[
+                PremiumPageHeader(title: cleanTitle, subtitle: 'Customer Portal  •  $cleanCategory', tag: 'CUSTOMER PORTAL', icon: Icons.dashboard_customize_rounded),
+                const SizedBox(height: 16),
+              ],
 
               // Render corresponding view
               _buildViewContent(context, cleanTitle),

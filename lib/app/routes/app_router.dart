@@ -167,6 +167,10 @@ class AppRouter {
         },
       ),
       GoRoute(
+        path: '/admin/masters/plot-detail',
+        builder: (context, state) => const PlotDetailMapScreen(),
+      ),
+      GoRoute(
         path: '/admin/permissions',
         builder: (context, state) {
           final tabStr = state.uri.queryParameters['tab'];

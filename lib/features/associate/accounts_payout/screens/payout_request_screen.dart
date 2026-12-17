@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/storage/session_storage.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../models/payout_model.dart';
 import '../services/payout_service.dart';
 
 class PayoutRequestScreen extends StatefulWidget {
@@ -18,7 +17,7 @@ class _PayoutRequestScreenState extends State<PayoutRequestScreen> {
   double _walletBalance = 18500.00;
   String _selectedMethod = 'Bank Transfer (NEFT/IMPS)';
   String _associateName = '';
-  String _loginId = 'AS-10294';
+  String _loginId = '';
 
   bool _isSubmitting = false;
 
@@ -40,13 +39,12 @@ class _PayoutRequestScreenState extends State<PayoutRequestScreen> {
   }
 
   Future<void> _loadUserSession() async {
-    final userId = await SessionStorage.getUserId() ?? 'AS-10294';
+    final userId = await SessionStorage.getUserId() ?? '';
     final name = ((await SessionStorage.getUserName()) ?? '').trim();
     // Wallet balance = ledger ka aakhri net balance (jab ledger API ready ho)
     try {
       final ledger = await PayoutService.fetchLedgerHistory();
-      final isDemo = ledger.isNotEmpty && ledger.first.referenceNo == PayoutLedgerItem.sampleLedger.first.referenceNo;
-      if (!isDemo && ledger.isNotEmpty) {
+      if (ledger.isNotEmpty) {
         final bal = double.tryParse(ledger.last.netBalance.replaceAll(RegExp(r'[^0-9.\-]'), ''));
         if (bal != null && mounted) setState(() => _walletBalance = bal);
       }

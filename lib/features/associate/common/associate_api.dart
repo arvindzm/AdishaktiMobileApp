@@ -8,27 +8,38 @@ import '../../../core/storage/session_storage.dart';
 ///  ASSOCIATE PANEL – SAARE API LINK EK JAGAH
 /// ============================================================
 ///  Backend developer jab API de, to sirf neeche wale path badlo.
-///  Agar koi API abhi ready nahi hai (404 / error), to screen
-///  apne aap demo data dikhayegi – app crash nahi hoga.
+///  Agar koi associate API abhi ready nahi hai (404 / error), to service
+///  admin wali existing API (/bookings, /monthly-payouts/admin,
+///  /associates/admin/advances, /associates, /level-associates) se sirf
+///  logged-in associate ka data nikalti hai. Kuch na mile to khali list –
+///  koi demo / dummy data nahi.
 /// ============================================================
 class AssociateEndpoints {
   // Business & Bookings
-  static const bookings = '/associates/my-bookings'; // GET  ?fromDate&toDate
+  // '' = route not on backend yet (checked 17 Dec: 404). Service then uses the admin route directly.
+  static const bookings = ''; // was '/associates/my-bookings' // not on backend (404, checked 17 Dec)
   static const plotInventory = '/plots/inventory'; // GET  (already used by admin)
-  static const businessReport = '/associates/business-report'; // GET  ?fromDate&toDate
+  static const businessReport = ''; // was '/associates/business-report' // not on backend (404, checked 17 Dec)
 
   // Accounts & Payout
-  static const payoutLedger = '/associates/payout-ledger'; // GET
-  static const payoutReports = '/associates/payout-reports'; // GET  ?payoutNo&fromDate&toDate
-  static const advancePayments = '/associates/advance-payments'; // GET  ?fromDate&toDate
-  static const payoutRequest = '/associates/payout-request'; // POST {amount, paymentMode, bankAccountNo, ifscCode}
+  static const payoutLedger = ''; // was '/associates/payout-ledger' // not on backend (404, checked 17 Dec)
+  static const payoutReports = ''; // was '/associates/payout-reports' // not on backend (404, checked 17 Dec)
+  static const advancePayments = ''; // was '/associates/advance-payments' // not on backend (404, checked 17 Dec)
+  static const payoutRequest = ''; // was '/associates/payout-request' // not on backend (404, checked 17 Dec)
 
   // Team (direct + downline abhi /associates aur /level-associates se ban jaate hain)
-  static const binaryTree = '/associates/binary-tree'; // GET
+  static const binaryTree = ''; // was '/associates/binary-tree' // not on backend (404, checked 17 Dec)
+}
+
+/// Thrown (without any network call) when a screen asks for a route the backend doesn't have yet.
+class ApiNotAvailable implements Exception {
+  const ApiNotAvailable();
+  @override
+  String toString() => 'This feature is not available on the server yet.';
 }
 
 class AssociateApi {
-  static String get baseUrl => 'http://${BookingService.serverIp}:5000/api';
+  static String get baseUrl => 'http://${BookingService.serverIp}:5001/api';
 
   static final Dio _dio = Dio(BaseOptions(
     connectTimeout: const Duration(seconds: 8),
@@ -56,12 +67,14 @@ class AssociateApi {
   }
 
   static Future<dynamic> get(String path, {Map<String, dynamic> query = const {}}) async {
+    if (path.isEmpty) throw const ApiNotAvailable(); // no network call for a route the backend doesn't have
     final res = await _dio.get('$baseUrl$path', queryParameters: cleanQuery(query), options: await _options());
     debugPrint('[ASSOCIATE API] GET $path -> ${res.statusCode}');
     return _unwrap(res.data);
   }
 
   static Future<dynamic> post(String path, Map<String, dynamic> body) async {
+    if (path.isEmpty) throw const ApiNotAvailable();
     final res = await _dio.post('$baseUrl$path', data: body, options: await _options());
     debugPrint('[ASSOCIATE API] POST $path -> ${res.statusCode}');
     return _unwrap(res.data);

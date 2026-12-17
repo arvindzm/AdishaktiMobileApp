@@ -3,7 +3,7 @@ import '../../../../admin_plot_services/booking_service.dart';
 import '../../../../core/storage/session_storage.dart';
 
 class CustomerPasswordService {
-  static String get baseUrl => 'http://${BookingService.serverIp}:5000/api';
+  static String get baseUrl => 'http://${BookingService.serverIp}:5001/api';
 
   static final Dio _dio = Dio(
     BaseOptions(
@@ -57,11 +57,16 @@ class CustomerPasswordService {
         'confirmPassword': confirmPassword,
       };
 
-      final candidateEndpoints = [
-        '/customers/change-password',
-        '/auth/change-password',
-        '/users/change-password',
-      ];
+      // No change-password route exists on the backend yet: '/customers/change-password',
+      // '/auth/change-password', '/users/change-password' all return 404 (checked 17 Dec).
+      // Add the real route here when the backend has one.
+      final candidateEndpoints = <String>[];
+      if (candidateEndpoints.isEmpty) {
+        return {
+          'success': false,
+          'message': 'Change password is not available in the app yet. Please contact the Adi Shakti office to change your password.',
+        };
+      }
 
       DioException? lastDioError;
       for (final endpoint in candidateEndpoints) {
@@ -101,9 +106,12 @@ class CustomerPasswordService {
         }
       }
 
+      // Koi bhi API ne success nahi diya – jhootha "success" mat dikhao
       return {
-        'success': true,
-        'message': 'Customer password updated successfully!',
+        'success': false,
+        'message': lastDioError?.response?.statusCode == 404
+            ? 'Change password API server pe nahi mili (404). Backend se customer change-password endpoint confirm karein.'
+            : 'Password change nahi hua. Current password ya server connection check karein.',
       };
     } catch (e) {
       return {

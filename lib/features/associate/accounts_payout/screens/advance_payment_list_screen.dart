@@ -38,9 +38,20 @@ class _AdvancePaymentListScreenState extends State<AdvancePaymentListScreen> {
     required String query,
     required DateTime? fromDate,
     required DateTime? toDate,
-  }) {
+  }) async {
+    setState(() => _isLoading = true);
+    final list = await PayoutService.fetchAdvancePayments(fromDate: fromDate, toDate: toDate);
+    if (!mounted) return;
+    final q = query.trim().toLowerCase();
     setState(() {
-      _filteredList = List.from(_allAdvanceList);
+      _filteredList = list
+          .where((a) =>
+              q.isEmpty ||
+              a.description.toLowerCase().contains(q) ||
+              a.paymentMode.toLowerCase().contains(q) ||
+              a.bankDetails.toLowerCase().contains(q))
+          .toList();
+      _isLoading = false;
     });
   }
 

@@ -3,11 +3,13 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import '../../../../admin_plot_services/booking_service.dart' as admin;
 import '../../../../core/storage/session_storage.dart';
 import '../../common/associate_api.dart';
+import '../../team/services/associate_team_service.dart';
 import '../models/booking_model.dart';
 
 class BookingService {
   /// Associate ki bookings.
-  /// 1) Associate wali API  2) Admin /bookings me se sirf meri bookings  3) Demo data
+  /// 1) Associate wali API  2) Admin /bookings me se meri + meri downline ki bookings.
+  /// Kuch na mile to khali list (koi demo data nahi).
   static Future<List<BookingModel>> fetchBookings({
     String? customerId,
     String? bookingNo,
@@ -37,19 +39,36 @@ class BookingService {
       debugPrint('[ASSOCIATE] bookings API not ready: $e');
     }
 
-    // 2) Admin bookings list, filtered to my own bookings
+    // 2) Admin bookings list -> my own bookings (self) + my downline's bookings (team)
     try {
       final all = await admin.BookingService.getBookings();
-      return all
-          .where((b) => b.associateId.trim().toUpperCase() == me)
-          .map((b) => fromApi(b.raw, me))
-          .toList();
+      final team = <String>{};
+      try {
+        for (final m in await AssociateTeamService.fetchDownline()) {
+          if (m.associateId.trim().isNotEmpty) team.add(m.associateId.trim().toUpperCase());
+        }
+      } catch (_) {}
+      bool inRange(String date, String created) {
+        if (fromDate == null && toDate == null) return true;
+        final d = DateTime.tryParse(date) ?? DateTime.tryParse(created);
+        if (d == null) return true;
+        if (fromDate != null && d.isBefore(DateTime(fromDate.year, fromDate.month, fromDate.day))) return false;
+        if (toDate != null && d.isAfter(DateTime(toDate.year, toDate.month, toDate.day, 23, 59, 59))) return false;
+        return true;
+      }
+      final out = <BookingModel>[];
+      for (final r in all) {
+        final a = r.associateId.trim().toUpperCase();
+        if (a.isEmpty || (a != me && !team.contains(a))) continue;
+        if (!inRange(r.bookingDate, r.raw['createdAt']?.toString() ?? '')) continue;
+        out.add(fromApi(r.raw, me));
+      }
+      return out;
     } catch (e) {
       debugPrint('[ASSOCIATE] /bookings fallback failed: $e');
     }
 
-    // 3) Demo data
-    return BookingModel.sampleBookings;
+    return const [];
   }
 
   /// API JSON -> BookingModel (bahut saare field naam samajhta hai)

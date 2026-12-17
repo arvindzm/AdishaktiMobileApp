@@ -5,7 +5,7 @@ import '../models/associate_profile_model.dart';
 import '../../../../admin_plot_services/booking_service.dart';
 
 class AssociateProfileService {
-  static String get baseUrl => 'http://${BookingService.serverIp}:5000/api';
+  static String get baseUrl => 'http://${BookingService.serverIp}:5001/api';
 
   static final Dio _dio = Dio(
     BaseOptions(
@@ -73,9 +73,8 @@ class AssociateProfileService {
 
     final options = await _getAuthOptions();
 
+    // '/associates/profile' and '/associates/me' are not on the backend (404, checked 17 Dec)
     final candidateEndpoints = [
-      '/associates/profile',
-      '/associates/me',
       '/associates?loginId=$userId',
       '/level-associates?loginId=$userId',
     ];
@@ -97,11 +96,7 @@ class AssociateProfileService {
     }
 
     // Fallback to default user model with session ID if endpoints fail
-    return AssociateProfileModel(
-      loginId: userId,
-      firstName: userId,
-      lastName: '',
-    );
+    return AssociateProfileModel(loginId: userId);
   }
 
   /// Updates Associate Profile details and uploads new avatar if provided.
@@ -126,9 +121,9 @@ class AssociateProfileService {
         payloadData = profile.toJson();
       }
 
+      // PUT '/associates/profile' and '/associates/update' only hit the generic '/associates/:id' route
+      // (with "profile"/"update" as id), so they were removed (checked 17 Dec).
       final candidateEndpoints = [
-        '/associates/profile',
-        '/associates/update',
         '/associates/$userId',
       ];
 
@@ -169,10 +164,9 @@ class AssociateProfileService {
         }
       }
 
-      // Return status report if endpoint not reachable
       return {
-        'success': true,
-        'message': 'Profile details saved locally. (Backend endpoint /associates/profile configured)',
+        'success': false,
+        'message': 'Profile could not be updated. Server did not accept the request, please try again later.',
       };
     } catch (e) {
       return {'success': false, 'message': e.toString()};

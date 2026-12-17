@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../models/payout_model.dart';
+import '../../profile/services/associate_profile_service.dart';
+import '../../common/associate_api.dart';
 import '../services/payout_service.dart';
 import '../widgets/payout_empty_state.dart';
 import '../widgets/payout_summary_card.dart';
@@ -15,6 +17,15 @@ class PayoutLedgerScreen extends StatefulWidget {
 class _PayoutLedgerScreenState extends State<PayoutLedgerScreen> {
   List<PayoutLedgerItem> _ledgerList = [];
   bool _isLoading = true;
+  String _name = '';
+  String _loginId = '';
+  String _designation = '';
+  String _bankName = '';
+  String _account = '';
+  String _ifsc = '';
+  double _advance = 0;
+
+  String get _maskedAccount => _account.length > 4 ? '****${_account.substring(_account.length - 4)}' : (_account.isEmpty ? 'Not added' : _account);
 
   @override
   void initState() {
@@ -25,6 +36,18 @@ class _PayoutLedgerScreenState extends State<PayoutLedgerScreen> {
   void _loadLedger() async {
     setState(() => _isLoading = true);
     final list = await PayoutService.fetchLedgerHistory();
+    try {
+      final pr = await AssociateProfileService.fetchProfile();
+      _name = '${pr.firstName} ${pr.lastName}'.trim();
+      _loginId = pr.loginId;
+      _designation = pr.designation;
+      _bankName = pr.bankName;
+      _account = pr.accountNumber;
+      _ifsc = pr.ifsc;
+    } catch (_) {}
+    try {
+      _advance = (await PayoutService.fetchTotals())['advance'] ?? 0;
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       _ledgerList = list;
@@ -94,28 +117,28 @@ class _PayoutLedgerScreenState extends State<PayoutLedgerScreen> {
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
                 childAspectRatio: constraints.maxWidth > 700 ? 2.2 : 2.8,
-                children: const [
+                children: [
                   PayoutSummaryCard(
-                    title: 'Rajesh Sharma',
-                    subtitle: 'ID: AS-10294 • Root (25%)',
-                    amount: 'AS-10294',
-                    gradientColors: [Color(0xFF8E1B22), Color(0xFF6B0F1A), Color(0xFF3A0A10)],
+                    title: _name.isNotEmpty ? _name : 'Associate',
+                    subtitle: 'ID: ${_loginId.isNotEmpty ? _loginId : '-'}${_designation.isNotEmpty ? ' • $_designation' : ''}',
+                    amount: _loginId.isNotEmpty ? _loginId : '-',
+                    gradientColors: const [Color(0xFF8E1B22), Color(0xFF6B0F1A), Color(0xFF3A0A10)],
                     icon: Icons.person_pin_outlined,
                     badgeText: 'PROFILE',
                   ),
                   PayoutSummaryCard(
-                    title: 'State Bank of India',
-                    subtitle: 'A/C: ****3645 • SBIN0001234',
-                    amount: 'SBI ****3645',
-                    gradientColors: [Color(0xFF3F5E78), Color(0xFF3F5E78), Color(0xFF34506A)],
+                    title: _bankName.isNotEmpty ? _bankName : 'Bank details',
+                    subtitle: 'A/C: $_maskedAccount${_ifsc.isNotEmpty ? ' • $_ifsc' : ''}',
+                    amount: _bankName.isNotEmpty ? '$_bankName $_maskedAccount' : 'Not added',
+                    gradientColors: const [Color(0xFF3F5E78), Color(0xFF3F5E78), Color(0xFF34506A)],
                     icon: Icons.account_balance_outlined,
-                    badgeText: 'VERIFIED',
+                    badgeText: _account.isNotEmpty ? 'BANK' : 'PENDING',
                   ),
                   PayoutSummaryCard(
                     title: 'Advance Balance',
-                    subtitle: 'Current Field Advance',
-                    amount: '₹ 7,500.00',
-                    gradientColors: [Color(0xFFB7832F), Color(0xFFB7832F), Color(0xFF8A6420)],
+                    subtitle: 'Total advance received',
+                    amount: AssociateApi.rupees(_advance),
+                    gradientColors: const [Color(0xFFB7832F), Color(0xFFB7832F), Color(0xFF8A6420)],
                     icon: Icons.price_check_outlined,
                     badgeText: 'ADVANCE',
                   ),

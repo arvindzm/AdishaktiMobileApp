@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import '../profile/services/customer_profile_service.dart';
 import '../reports/models/customer_reports_model.dart';
 import '../reports/services/customer_reports_service.dart';
+import '../../associate/common/associate_api.dart';
+import '../../../admin_plot_models/booking_model.dart' show BookingApiRecord, EmiInstallment, PlotQuery;
+import '../../../admin_plot_services/booking_service.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../shared/presentation/notifications_screen.dart';
@@ -34,7 +37,16 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
 
   /// Customer ki asli bookings (backend se)
   List<CustomerBookingDetailRecord> _myBookings = [];
-  bool _bookingsAreDemo = false;
+  bool _bookingsFailed = false;
+
+  /// Raw bookings (My Plot Account section ke liye) + selected booking
+  List<BookingApiRecord> _rawBookings = [];
+  int _selBooking = 0;
+
+  /// Live plots (GET /plots/inventory) – Properties tab
+  List<CustomerPlotRecord> _plots = [];
+  bool _plotsLoading = true;
+  bool _plotsFailed = false;
 
   List<Map<String, String>> get _recentBookings => [
         for (final b in _myBookings.take(3))
@@ -49,7 +61,23 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           },
       ];
 
+  Future<void> _loadPlots() async {
+    if (mounted) setState(() => _plotsLoading = true);
+    final list = await CustomerReportsService.fetchPlotAvailability();
+    if (!mounted) return;
+    setState(() {
+      _plots = list;
+      _plotsFailed = CustomerReportsService.lastPlotsFailed;
+      _plotsLoading = false;
+    });
+  }
+
+  Future<void> _refreshAll() async {
+    await Future.wait([_loadBookings(), _loadPlots()]);
+  }
+
   Future<void> _loadBookings() async {
+    if (mounted) setState(() => _isLoadingStats = true);
     try {
       final list = await CustomerReportsService.fetchBookingDetails();
       if (!mounted) return;
@@ -57,13 +85,18 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           words.any((w) => b.status.toLowerCase().contains(w));
       setState(() {
         _myBookings = list;
-        _bookingsAreDemo = CustomerReportsService.lastBookingsWereDemo;
+        _bookingsFailed = CustomerReportsService.lastBookingsFailed;
+        _rawBookings = List.of(CustomerReportsService.lastRawBookings);
+        if (_selBooking >= _rawBookings.length) _selBooking = 0;
         _totalBookings = list.length;
         _cancelledBookings = list.where((b) => st(b, ['cancel'])).length;
         _registeredBookings = list.where((b) => st(b, ['regist', 'confirm', 'complet', 'allot'])).length;
         _pendingBookings = _totalBookings - _cancelledBookings - _registeredBookings;
+        _isLoadingStats = false;
       });
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingStats = false);
+    }
   }
 
   void _onNotificationsChanged() {
@@ -83,10 +116,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     NotificationStore.load();
     _loadCustomerProfile();
     _loadBookings();
+    _loadPlots();
   }
 
   Future<void> _loadCustomerProfile() async {
-    setState(() => _isLoadingStats = true);
     try {
       final userId = await SessionStorage.getUserId();
       if (userId != null && userId.isNotEmpty) {
@@ -96,7 +129,6 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         setState(() {
           _customerId = userId;
           _customerName = saved.isNotEmpty ? saved : userId;
-          _isLoadingStats = false;
         });
         // Load the customer's OWN name from the server (never another customer's).
         try {
@@ -109,11 +141,6 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         return;
       }
     } catch (_) {}
-
-    if (!mounted) return;
-    setState(() {
-      _isLoadingStats = false;
-    });
   }
 
   void _showProfileModal(BuildContext context) {
@@ -158,7 +185,11 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
 
   // Tab 0: Customer Dashboard Content
   Widget _buildDashboardTab(BuildContext context) {
-    return ListView(
+    return RefreshIndicator(
+      color: AppColors.maroon,
+      onRefresh: _refreshAll,
+      child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(18),
       children: [
         // 1. Promotional Offer Carousel Slider
@@ -221,6 +252,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         ),
         const SizedBox(height: 24),
 
+        // 2b. My Plot Account (Booked plot, amounts, associate, Hold / EMI / Cancel / Refer)
+        _buildMyPlotSection(context),
+        const SizedBox(height: 24),
+
         // 3. Recent Bookings Section (Premium)
         _PremiumRecentBookings(
           bookings: _recentBookings,
@@ -232,55 +267,698 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         const _DashboardBrandFooter(portalName: 'Customer Portal'),
         const SizedBox(height: 100), // Bottom padding for floating bottom nav bar
       ],
+      ),
     );
   }
 
-  // Tab 1: Properties Tab
-  Widget _buildPropertiesTab(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text(
-          'Plot Availability Directory',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.text),
-        ),
-        const SizedBox(height: 16),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 4,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 1.2,
-          ),
-          itemCount: 20,
-          itemBuilder: (context, index) {
-            final plotNo = index + 1;
-            final isBooked = plotNo % 5 == 0;
-            final isReserved = plotNo % 7 == 0;
-            final color = isBooked ? AppColors.maroon : (isReserved ? const Color(0xFFB7832F) : const Color(0xFF2F7D52));
+  // ═══════════ My Plot Account – customer sketch wala section ═══════════
+  BookingApiRecord? get _selected =>
+      _rawBookings.isEmpty ? null : _rawBookings[_selBooking.clamp(0, _rawBookings.length - 1)];
 
-            return Container(
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
-                border: Border.all(color: color, width: 1.5),
-                borderRadius: BorderRadius.circular(10),
+  static String _rs(double v) => AssociateApi.rupees(v);
+
+  Widget _buildMyPlotSection(BuildContext context) {
+    final b = _selected;
+    final active = _rawBookings.where((x) => !x.status.toLowerCase().contains('cancel')).toList();
+    final totalBusiness = active.fold<double>(0, (s, x) => s + x.totalAmount);
+    final totalPaid = active.fold<double>(0, (s, x) => s + x.paidAmount);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text('My Plot Account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.text)),
+            ),
+            TextButton.icon(
+              onPressed: () => context.push('/customer/profile/update'),
+              icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.maroon),
+              label: const Text('Edit Profile', style: TextStyle(color: AppColors.maroon, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+
+        // Total Business strip
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFF3A0A10), Color(0xFF6B0F1A)]),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFFC9A24A), size: 30),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('TOTAL BUSINESS', style: TextStyle(color: Color(0xFFF3E3B5), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                    const SizedBox(height: 2),
+                    Text(_isLoadingStats ? '...' : _rs(totalBusiness),
+                        style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+                  ],
+                ),
               ),
-              child: Center(
-                child: Text('P-$plotNo', style: TextStyle(fontWeight: FontWeight.bold, color: color)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('${active.length} Plot${active.length == 1 ? '' : 's'}',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  Text('Paid ${_rs(totalPaid)}', style: const TextStyle(color: Color(0xFFF3E3B5), fontSize: 12)),
+                ],
               ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Booking chooser (agar 1 se zyada plot hai)
+        if (_rawBookings.length > 1)
+          SizedBox(
+            height: 42,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _rawBookings.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, i) {
+                final x = _rawBookings[i];
+                return ChoiceChip(
+                  label: Text(x.plotNumber.isNotEmpty ? 'Plot ${x.plotNumber}' : x.bookingNumber),
+                  selected: i == _selBooking,
+                  selectedColor: const Color(0xFFF3E3B5),
+                  onSelected: (_) => setState(() => _selBooking = i),
+                );
+              },
+            ),
+          ),
+        if (_rawBookings.length > 1) const SizedBox(height: 10),
+
+        if (b == null)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Text(
+                _isLoadingStats
+                    ? 'Loading your plot details...'
+                    : (_bookingsFailed ? 'Could not connect to the server.' : 'You have no booked plot yet. Use "Hold Plot" to request one.'),
+                style: const TextStyle(color: AppColors.muted),
+              ),
+            ),
+          )
+        else
+          _bookedPlotCard(b),
+        const SizedBox(height: 14),
+
+        // Action buttons
+        LayoutBuilder(
+          builder: (context, c) {
+            final w = c.maxWidth > 700 ? (c.maxWidth - 30) / 4 : (c.maxWidth - 10) / 2;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                _actionButton(w, Icons.pan_tool_alt_outlined, 'Hold Plot', 'Request a plot hold', const Color(0xFFB7832F), _showHoldForm),
+                _actionButton(w, Icons.calendar_month_outlined, 'EMI Schedule', 'Installments & dues', const Color(0xFF3F5E78),
+                    b == null ? null : () => _showEmiSchedule(b)),
+                _actionButton(w, Icons.cancel_outlined, 'Cancel Request', 'Request booking cancel', const Color(0xFFB4232C),
+                    b == null ? null : () => _showCancelForm(b)),
+                _actionButton(w, Icons.person_add_alt_1_outlined, 'Refer', 'Refer a friend', const Color(0xFF2F7D52), _showReferForm),
+              ],
             );
           },
         ),
-        const SizedBox(height: 100),
       ],
+    );
+  }
+
+  Widget _bookedPlotCard(BookingApiRecord b) {
+    final st = b.status.toLowerCase();
+    final stColor = st.contains('cancel')
+        ? const Color(0xFFB4232C)
+        : (st.contains('pend') || st.contains('hold'))
+            ? const Color(0xFFB7832F)
+            : const Color(0xFF2F7D52);
+    final paidPct = b.totalAmount > 0 ? (b.paidAmount / b.totalAmount).clamp(0.0, 1.0) : 0.0;
+    final emi = b.emiMonths > 0 ? '${b.emiMonths} x ${_rs(b.emiAmount)}' : (b.paymentPlan.isEmpty ? '-' : b.paymentPlan);
+    final assocMobile = AssociateApi.pick(b.raw, ['associateMobile', 'associatePhone', 'associate.mobile', 'associateMobileNo']);
+
+    Widget tile(String label, String value, Color color, IconData icon) => Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withValues(alpha: 0.25)),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: const TextStyle(fontSize: 11, color: AppColors.muted, fontWeight: FontWeight.w600)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Booked plot details
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.circular(12)),
+                  child: const Icon(Icons.home_work_rounded, color: AppColors.maroon),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('BOOKED PLOT', style: TextStyle(fontSize: 10.5, color: AppColors.muted, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                      Text(
+                        [if (b.plotNumber.isNotEmpty) 'Plot ${b.plotNumber}', b.plotSize].where((x) => x.isNotEmpty).join(' • '),
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: AppColors.text),
+                      ),
+                      Text([b.siteName, b.sectorName, b.blockName].where((x) => x.isNotEmpty).join(', '),
+                          style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                      Text('${b.bookingNumber} • ${b.bookingDate}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                    ],
+                  ),
+                ),
+                Chip(
+                  label: Text(b.status.isEmpty ? 'Booked' : b.status,
+                      style: TextStyle(color: stColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                  backgroundColor: stColor.withValues(alpha: 0.12),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Amount tiles
+            LayoutBuilder(
+              builder: (context, c) {
+                final cols = c.maxWidth > 600 ? 4 : 2;
+                final w = (c.maxWidth - (cols - 1) * 10) / cols;
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    SizedBox(width: w, child: tile('Total Amount', _rs(b.totalAmount), AppColors.maroon, Icons.currency_rupee_rounded)),
+                    SizedBox(width: w, child: tile('Paid Amount', _rs(b.paidAmount), const Color(0xFF2F7D52), Icons.check_circle_outline_rounded)),
+                    SizedBox(width: w, child: tile('EMI', emi, const Color(0xFF3F5E78), Icons.calendar_month_outlined)),
+                    SizedBox(width: w, child: tile('Due Balance', _rs(b.balanceAmount), const Color(0xFFB4232C), Icons.pending_actions_outlined)),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: paidPct,
+                minHeight: 8,
+                backgroundColor: const Color(0xFFF3E3B5),
+                color: const Color(0xFF2F7D52),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text('${(paidPct * 100).toStringAsFixed(0)}% paid',
+                style: const TextStyle(fontSize: 11, color: AppColors.muted, fontWeight: FontWeight.w600)),
+            const Divider(height: 24),
+
+            // Associate connection
+            Row(
+              children: [
+                const CircleAvatar(
+                  radius: 20,
+                  backgroundColor: Color(0xFFF3E3B5),
+                  child: Icon(Icons.support_agent_rounded, color: AppColors.maroon),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('YOUR ASSOCIATE', style: TextStyle(fontSize: 10.5, color: AppColors.muted, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                      Text(b.associateName.isEmpty ? 'Not assigned' : b.associateName,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      Text(
+                        [if (b.associateId.isNotEmpty) 'ID: ${b.associateId}', if (assocMobile.isNotEmpty) assocMobile].join('  •  '),
+                        style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                if (assocMobile.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Copy mobile number',
+                    icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.maroon),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: assocMobile));
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Associate mobile copied')));
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _actionButton(double width, IconData icon, String title, String sub, Color color, VoidCallback? onTap) {
+    final enabled = onTap != null;
+    return SizedBox(
+      width: width,
+      child: Material(
+        color: enabled ? color.withValues(alpha: 0.10) : const Color(0xFFF1EDEA),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            child: Row(
+              children: [
+                Icon(icon, color: enabled ? color : AppColors.muted, size: 24),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: enabled ? color : AppColors.muted)),
+                      Text(sub, style: const TextStyle(fontSize: 11, color: AppColors.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// EMI schedule – live API: GET /plot-payments/emi-schedule
+  void _showEmiSchedule(BookingApiRecord b) {
+    final future = BookingService.emiSchedule(
+      PlotQuery(site: b.siteName, sector: b.sectorName, block: b.blockName, plotNumber: b.plotNumber),
+    );
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.of(ctx).size.height * 0.7,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('EMI Schedule • Plot ${b.plotNumber}',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.maroon)),
+            ),
+            Expanded(
+              child: FutureBuilder<List<EmiInstallment>>(
+                future: future,
+                builder: (context, snap) {
+                  if (snap.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator(color: AppColors.maroon));
+                  }
+                  if (snap.hasError) {
+                    return Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text('Could not load EMI schedule.\n${snap.error}', style: const TextStyle(color: AppColors.muted)),
+                    );
+                  }
+                  final list = snap.data ?? const <EmiInstallment>[];
+                  if (list.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text('No EMI installments for this plot.', style: TextStyle(color: AppColors.muted)),
+                    );
+                  }
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    itemCount: list.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, i) {
+                      final e = list[i];
+                      final color = e.isPaid
+                          ? const Color(0xFF2F7D52)
+                          : (e.isOverdue ? const Color(0xFFB4232C) : const Color(0xFFB7832F));
+                      return ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: color.withValues(alpha: 0.12),
+                          child: Text('${e.installmentNo}', style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+                        ),
+                        title: Text(_rs(e.amount), style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text('Due: ${e.dueDate}${e.paidDate.isNotEmpty ? '   Paid: ${e.paidDate}' : ''}'),
+                        trailing: Text(e.isPaid ? 'Paid' : e.status,
+                            style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Common form sheet (Hold / Cancel / Refer). Abhi PREVIEW hai – API link baad me.
+  void _showRequestForm({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required List<(String, TextInputType, int)> fields,
+    Map<String, String> prefill = const {},
+    Set<String> mandatory = const {},
+    String submitLabel = 'Submit',
+  }) {
+    final ctrls = {for (final f in fields) f.$1: TextEditingController(text: prefill[f.$1] ?? '')};
+    final formKey = GlobalKey<FormState>();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Form(
+            key: formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, color: color),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: color))),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                const SizedBox(height: 14),
+                for (final f in fields) ...[
+                  TextFormField(
+                    controller: ctrls[f.$1],
+                    keyboardType: f.$2,
+                    maxLines: f.$3,
+                    readOnly: prefill.containsKey(f.$1) && f.$1.startsWith('Booking'),
+                    decoration: InputDecoration(
+                      labelText: mandatory.contains(f.$1) ? '${f.$1} *' : f.$1,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      isDense: true,
+                    ),
+                    validator: (v) {
+                      final t = (v ?? '').trim();
+                      if (mandatory.contains(f.$1) && t.isEmpty) return '${f.$1} is required';
+                      if (f.$2 == TextInputType.phone && t.isNotEmpty && !RegExp(r'^\d{10}$').hasMatch(t)) {
+                        return 'Enter a 10 digit mobile number';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                const SizedBox(height: 6),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: color, minimumSize: const Size(0, 48)),
+                  onPressed: () {
+                    if (!(formKey.currentState?.validate() ?? false)) return;
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('$title: preview only – request is not sent to the server yet.')),
+                    );
+                  },
+                  icon: const Icon(Icons.send_rounded),
+                  label: Text(submitLabel),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showHoldForm() {
+    final b = _selected;
+    _showRequestForm(
+      title: 'Hold Plot',
+      subtitle: 'Request the office to hold a plot for you.',
+      icon: Icons.pan_tool_alt_outlined,
+      color: const Color(0xFFB7832F),
+      fields: const [
+        ('Site', TextInputType.text, 1),
+        ('Sector', TextInputType.text, 1),
+        ('Block', TextInputType.text, 1),
+        ('Plot No.', TextInputType.text, 1),
+        ('Hold Days', TextInputType.number, 1),
+        ('Remark', TextInputType.multiline, 3),
+      ],
+      prefill: {if (b != null && b.siteName.isNotEmpty) 'Site': b.siteName},
+      mandatory: const {'Site', 'Plot No.'},
+      submitLabel: 'Send Hold Request',
+    );
+  }
+
+  void _showCancelForm(BookingApiRecord b) {
+    _showRequestForm(
+      title: 'Cancel Request',
+      subtitle: 'Your cancellation request will be reviewed by the office.',
+      icon: Icons.cancel_outlined,
+      color: const Color(0xFFB4232C),
+      fields: const [
+        ('Booking No.', TextInputType.text, 1),
+        ('Reason', TextInputType.multiline, 3),
+      ],
+      prefill: {'Booking No.': b.bookingNumber},
+      mandatory: const {'Reason'},
+      submitLabel: 'Send Cancel Request',
+    );
+  }
+
+  void _showReferForm() {
+    _showRequestForm(
+      title: 'Refer a Friend',
+      subtitle: 'Share details of someone interested in a plot.',
+      icon: Icons.person_add_alt_1_outlined,
+      color: const Color(0xFF2F7D52),
+      fields: const [
+        ('Name', TextInputType.name, 1),
+        ('Mobile', TextInputType.phone, 1),
+        ('City', TextInputType.text, 1),
+        ('Interested In', TextInputType.text, 1),
+        ('Remark', TextInputType.multiline, 2),
+      ],
+      mandatory: const {'Name', 'Mobile'},
+      submitLabel: 'Send Referral',
+    );
+  }
+
+  // Tab 1: Properties Tab (live – GET /plots/inventory)
+  static Color _plotColor(String status) {
+    final v = status.toLowerCase();
+    if (v.contains('avail')) return const Color(0xFF2F7D52);
+    if (v.contains('hold')) return const Color(0xFFB7832F);
+    if (v.contains('allot')) return const Color(0xFF3F5E78);
+    return AppColors.maroon; // Booked
+  }
+
+  void _showPlotInfo(CustomerPlotRecord p) {
+    final color = _plotColor(p.status);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Plot ${p.plotNo}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final row in [
+              ['Site', p.siteName],
+              ['Sector', p.sector],
+              ['Block', p.block],
+              ['Area', p.areaSqFt],
+              ['Rate / Sq.Ft.', p.ratePerSqFt],
+              ['Total Amount', p.totalAmount],
+              ['Facing', p.facing],
+            ])
+              if (row[1].trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    children: [
+                      SizedBox(width: 110, child: Text(row[0], style: const TextStyle(color: AppColors.muted, fontSize: 12.5))),
+                      Expanded(child: Text(row[1], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
+                    ],
+                  ),
+                ),
+            const SizedBox(height: 8),
+            Chip(
+              label: Text(p.status, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12)),
+              backgroundColor: color.withValues(alpha: 0.12),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
+  Widget _legendDot(String label, Color c, int n) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(width: 10, height: 10, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+          Text('$label ($n)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        ],
+      );
+
+  Widget _buildPropertiesTab(BuildContext context) {
+    int count(String w) => _plots.where((p) => p.status.toLowerCase().contains(w)).length;
+    return RefreshIndicator(
+      color: AppColors.maroon,
+      onRefresh: _loadPlots,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Plot Availability Directory',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.text),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => context.go('/customer/module/Reports/Plot%20Availability'),
+                icon: const Icon(Icons.manage_search_outlined, size: 18),
+                label: const Text('Search'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (!_plotsLoading && _plots.isNotEmpty)
+            Wrap(
+              spacing: 14,
+              runSpacing: 6,
+              children: [
+                _legendDot('Available', _plotColor('available'), count('avail')),
+                _legendDot('On Hold', _plotColor('hold'), count('hold')),
+                _legendDot('Booked', _plotColor('booked'), count('book')),
+                _legendDot('Allotted', _plotColor('allot'), count('allot')),
+              ],
+            ),
+          const SizedBox(height: 14),
+          if (_plotsLoading)
+            const Padding(
+              padding: EdgeInsets.all(40),
+              child: Center(child: CircularProgressIndicator(color: AppColors.maroon)),
+            )
+          else if (_plots.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  _plotsFailed ? 'Could not connect to the server. Pull down to retry.' : 'No plots found.',
+                  style: const TextStyle(color: AppColors.muted),
+                ),
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, c) => GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: c.maxWidth > 700 ? 8 : 4,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 1.1,
+                ),
+                itemCount: _plots.length,
+                itemBuilder: (context, index) {
+                  final p = _plots[index];
+                  final color = _plotColor(p.status);
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _showPlotInfo(p),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.15),
+                        border: Border.all(color: color, width: 1.5),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.all(4),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(p.plotNo, style: TextStyle(fontWeight: FontWeight.bold, color: color)),
+                          ),
+                          if (p.sector.isNotEmpty || p.block.isNotEmpty)
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                [p.sector, p.block].where((x) => x.isNotEmpty).join(' • '),
+                                style: TextStyle(fontSize: 9, color: color),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          const SizedBox(height: 100),
+        ],
+      ),
     );
   }
 
   // Tab 2: Bookings Tab
   Widget _buildBookingsTab(BuildContext context) {
-    return ListView(
+    return RefreshIndicator(
+      color: AppColors.maroon,
+      onRefresh: _loadBookings,
+      child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(20),
       children: [
         const Text(
@@ -290,24 +968,31 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         const SizedBox(height: 16),
         const OfferCarouselSlider(category: 'booking'),
         const SizedBox(height: 16),
-        if (_bookingsAreDemo)
+        if (_bookingsFailed)
           Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(color: const Color(0xFFFBF3E4), borderRadius: BorderRadius.circular(10)),
-            child: const Text('Could not connect to the server – showing demo data.',
+            child: const Text('Could not connect to the server. Pull down to retry.',
                 style: TextStyle(fontSize: 12, color: Color(0xFF8A6420))),
           ),
-        if (_myBookings.isEmpty)
+        if (_isLoadingStats)
+          const Padding(
+            padding: EdgeInsets.all(40),
+            child: Center(child: CircularProgressIndicator(color: AppColors.maroon)),
+          )
+        else if (_myBookings.isEmpty && !_bookingsFailed)
           const Card(
             child: Padding(
               padding: EdgeInsets.all(20),
               child: Text('You have no bookings yet.', style: TextStyle(color: AppColors.muted)),
             ),
           ),
-        for (final b in _myBookings) _bookingCard(b),
+        if (!_isLoadingStats)
+          for (final b in _myBookings) _bookingCard(b),
         const SizedBox(height: 100),
       ],
+      ),
     );
   }
 

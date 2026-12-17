@@ -64,7 +64,7 @@ class _AssociateRegistrationScreenState extends State<AssociateRegistrationScree
   }
 
   Future<void> _loadSponsorDefaults() async {
-    final userId = await SessionStorage.getUserId() ?? 'AS-10294';
+    final userId = await SessionStorage.getUserId() ?? '';
     if (!mounted) return;
     setState(() {
       _sponsorCodeController.text = userId;

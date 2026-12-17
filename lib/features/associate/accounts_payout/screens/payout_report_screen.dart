@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../models/payout_model.dart';
+import '../../common/associate_api.dart';
 import '../services/payout_service.dart';
 import '../widgets/payout_empty_state.dart';
 import '../widgets/payout_filter_section.dart';
@@ -17,6 +18,9 @@ class _PayoutReportScreenState extends State<PayoutReportScreen> {
   List<PayoutReportItem> _allReports = [];
   List<PayoutReportItem> _filteredReports = [];
   bool _isLoading = true;
+
+  double _sum(String Function(PayoutReportItem r) f) => _filteredReports.fold<double>(
+      0, (t, r) => t + (double.tryParse(f(r).replaceAll(RegExp(r'[^0-9.\-]'), '')) ?? 0));
 
   @override
   void initState() {
@@ -138,36 +142,36 @@ class _PayoutReportScreenState extends State<PayoutReportScreen> {
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
                 childAspectRatio: constraints.maxWidth > 700 ? 1.5 : 1.3,
-                children: const [
+                children: [
                   PayoutSummaryCard(
                     title: 'Gross Commission',
                     subtitle: 'Total Earned',
-                    amount: '₹ 83,000.00',
-                    gradientColors: [Color(0xFF3A0A10), Color(0xFF6B0F1A)],
+                    amount: AssociateApi.rupees(_sum((r) => r.grossAmount)),
+                    gradientColors: const [Color(0xFF3A0A10), Color(0xFF6B0F1A)],
                     icon: Icons.monetization_on_outlined,
                     badgeText: 'GROSS',
                   ),
                   PayoutSummaryCard(
-                    title: 'Admin Charge (5%)',
+                    title: 'Admin Charge',
                     subtitle: 'Platform Fee',
-                    amount: '₹ 4,150.00',
-                    gradientColors: [Color(0xFF8B1A2B), Color(0xFF8B1A2B)],
+                    amount: AssociateApi.rupees(_sum((r) => r.adminCharges)),
+                    gradientColors: const [Color(0xFF8B1A2B), Color(0xFF8B1A2B)],
                     icon: Icons.admin_panel_settings_outlined,
                     badgeText: 'DEDUCTION',
                   ),
                   PayoutSummaryCard(
-                    title: 'TDS Deduction (5%)',
+                    title: 'TDS Deduction',
                     subtitle: 'Government Tax',
-                    amount: '₹ 4,150.00',
-                    gradientColors: [Color(0xFF5E4E4A), Color(0xFF2B1D1F)],
+                    amount: AssociateApi.rupees(_sum((r) => r.tdsAmount)),
+                    gradientColors: const [Color(0xFF5E4E4A), Color(0xFF2B1D1F)],
                     icon: Icons.receipt_long_outlined,
                     badgeText: 'TAX',
                   ),
                   PayoutSummaryCard(
                     title: 'Net Payable Amount',
                     subtitle: 'Final Wallet Credit',
-                    amount: '₹ 74,700.00',
-                    gradientColors: [Color(0xFFB7832F), Color(0xFFB7832F)],
+                    amount: AssociateApi.rupees(_sum((r) => r.netPayable)),
+                    gradientColors: const [Color(0xFFB7832F), Color(0xFFB7832F)],
                     icon: Icons.account_balance_wallet_outlined,
                     badgeText: 'NET',
                   ),

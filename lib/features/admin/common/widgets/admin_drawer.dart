@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_assets.dart';
@@ -50,6 +49,7 @@ const List<PremiumDrawerGroup> _adminMenu = [
     PremiumDrawerItem(icon: Icons.aspect_ratio, title: 'Plot Size Master', path: '/admin/masters?step=3'),
     PremiumDrawerItem(icon: Icons.grade_outlined, title: 'PLC Master', path: '/admin/masters?step=4'),
     PremiumDrawerItem(icon: Icons.home_work_outlined, title: 'Plot Master', path: '/admin/masters?step=5'),
+    PremiumDrawerItem(icon: Icons.map_rounded, title: 'Plot Detail', path: '/admin/masters/plot-detail'),
     PremiumDrawerItem(icon: Icons.account_balance, title: 'Add Bank', path: '/admin/masters?step=6'),
     PremiumDrawerItem(icon: Icons.percent_rounded, title: 'Set Charges', path: '/admin/masters?step=7'),
   ]),
@@ -314,7 +314,7 @@ class AdminSidebarAccess {
     return out;
   }
 
-  /// Fresh permissions of the logged-in employee: GET /users (match login ID) -> GET /users/:id -> login copy.
+  /// Fresh permissions: admin -> GET /users (match login ID); employee -> GET /users/:id -> login copy.
   static Future<Set<String>?> load() async {
     final meId = _n((await SessionStorage.getUserId()) ?? '');
     final code = _n((await SessionStorage.getUserCode()) ?? '');
@@ -324,17 +324,21 @@ class AdminSidebarAccess {
     final employee = await isEmployee();
     Set<String>? allowed;
     UserDetailItem? found;
-    try {
-      final users = await PermissionsService.fetchUsers().timeout(const Duration(seconds: 8));
-      final hit = users.where((u) => [u.loginId, u.empCode, u.email, u.mobile, u.id].map(_n).any(ids.contains));
-      if (hit.isNotEmpty) found = hit.first;
-    } catch (e) {
-      debugPrint('[SIDEBAR] GET /users failed: $e');
+    // GET /users (all users) is admin-only on the backend -> an employee token gets 403.
+    // So only admins read the list; an employee reads its own record below (GET /users/:id).
+    if (!employee) {
+      try {
+        final users = await PermissionsService.fetchUsers().timeout(const Duration(seconds: 8));
+        final hit = users.where((u) => [u.loginId, u.empCode, u.email, u.mobile, u.id].map(_n).any(ids.contains));
+        if (hit.isNotEmpty) found = hit.first;
+      } catch (e) {
+        debugPrint('[SIDEBAR] GET /users failed: $e');
+      }
     }
 
     if (employee) {
       final saved = await savedUser();
-      // GET /users not allowed for employee token? -> try GET /users/:id with the saved record id
+      // Employee: own record via GET /users/:id (saved record id from login)
       if (found == null && saved != null && saved.id.isNotEmpty) {
         try {
           found = await PermissionsService.fetchUser(saved.id).timeout(const Duration(seconds: 8));

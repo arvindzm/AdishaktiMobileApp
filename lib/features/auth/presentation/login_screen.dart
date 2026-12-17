@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_theme.dart';
@@ -28,7 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
   // Backend API Configuration with candidate base URLs
   final Dio _dio = Dio(
     BaseOptions(
-      baseUrl: 'http://10.0.2.2:5000/api',
+      baseUrl: 'http://10.0.2.2:5001/api',
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 15),
       headers: {
@@ -39,8 +38,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   // Same server as the rest of the app (BookingService.serverIp), emulator as fallback
   List<String> get _baseUrls => [
-    'http://${BookingService.serverIp}:5000/api',
-    'http://10.0.2.2:5000/api',
+    'http://${BookingService.serverIp}:5001/api',
+    'http://10.0.2.2:5001/api',
   ];
 
   /// Saves name / email / code from the login response (sidebar + app bar show them)
@@ -166,39 +165,26 @@ class _LoginScreenState extends State<LoginScreen> {
       'loginId': username,
       'password': password,
     };
-    // (path, body, account type this attempt is for)
-    final asAssociate = <(String, Map<String, dynamic>, String)>[
-      ('/auth/login', {...base, 'role': 'associate'}, 'associate'),
-      ('/associates/login', base, 'associate'),
-    ];
-    // Customer ID (AJIC...) – backend may read customerCode OR customerId, on any of these login APIs
-    final cust = <String, dynamic>{
-      ...base,
-      'customerCode': username,
-      'customerId': username,
-      'customerID': username,
-      'code': username,
-    };
-    final asCustomer = <(String, Map<String, dynamic>, String)>[
-      ('/customers/login', cust, 'customer'),
-      ('/customer/login', cust, 'customer'),
-      ('/auth/customer-login', cust, 'customer'),
-      ('/auth/customer/login', cust, 'customer'),
-      ('/customers/auth/login', cust, 'customer'),
-      ('/auth/login', {...cust, 'role': 'customer', 'userType': 'customer'}, 'customer'),
-    ];
-    // Employee = user created in Admin → Permission → Add Users
-    final asEmployee = <(String, Map<String, dynamic>, String)>[
-      ('/users/login', {...base, 'employeeCode': username, 'email': username}, 'employee'),
-      ('/auth/login', {...base, 'role': 'employee'}, 'employee'),
-    ];
     final looksCustomer = RegExp(r'^AJIC').hasMatch(username.toUpperCase());
-    final attempts = looksAssociate
-        ? [...asAssociate, ...asCustomer, ...asEmployee]
-        : looksCustomer
-        ? asCustomer // Customer ID -> only customer login APIs
-        : [...asCustomer, ...asAssociate, ...asEmployee];
-    String? customerMessage; // message from a customer-specific API (shown first for AJIC IDs)
+    // Backend has ONE login API for every account type: POST /auth/login.
+    // We call it once; the role in the response decides which dashboard opens.
+    final body = <String, dynamic>{
+      ...base,
+      if (looksCustomer) ...{
+        'customerCode': username,
+        'customerId': username,
+        'customerID': username,
+        'code': username,
+        'role': 'customer',
+        'userType': 'customer',
+      },
+      if (looksAssociate) 'role': 'associate',
+    };
+    // ID format tells the account type only when the server sends no role
+    final fallbackAccount = looksAssociate ? 'associate' : 'customer';
+    final attempts = <(String, Map<String, dynamic>, String)>[
+      ('/auth/login', body, fallbackAccount),
+    ];
 
     String? serverMessage;
     bool reached = false;
@@ -220,7 +206,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
             // Which account is this really?
             var account = _serverRole(data, token, a.$1);
-            if (account.isEmpty) account = looksAssociate ? 'associate' : a.$3;
+            if (account.isEmpty) account = a.$3;
 
             Map<String, dynamic>? user;
             if (data is Map) {
@@ -249,8 +235,6 @@ class _LoginScreenState extends State<LoginScreen> {
               return;
             }
 
-            // An employee may only log in through an employee attempt
-            if (account == 'employee' && a.$3 != 'employee') break; // try the employee login instead
             final role = switch (account) {
               'customer' => 'Customer',
               'employee' => 'Employee',
@@ -286,10 +270,7 @@ class _LoginScreenState extends State<LoginScreen> {
               debugPrint('[LOGIN] POST $baseUrl${a.$1} -> $code ${d is Map ? (d['message'] ?? d['error'] ?? d['msg']) : ''}');
               if (code != 404 && d is Map) {
                 final m = (d['message'] ?? d['error'] ?? d['msg'])?.toString();
-                if (m != null && m.trim().isNotEmpty) {
-                  serverMessage ??= m;
-                  if (a.$3 == 'customer' && a.$1 != '/auth/login') customerMessage ??= m;
-                }
+                if (m != null && m.trim().isNotEmpty) serverMessage ??= m;
               }
               break; // server answered -> next attempt (no need to try the other server)
             }
@@ -304,7 +285,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _showError(
           !reached
               ? 'Server not reachable. Please check your internet / server and try again.'
-              : (customerMessage ?? serverMessage ?? 'Invalid Login ID or Password.'));
+              : (serverMessage ?? 'Invalid Login ID or Password.'));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

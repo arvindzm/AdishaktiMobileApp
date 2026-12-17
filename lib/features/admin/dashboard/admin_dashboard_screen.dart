@@ -21,12 +21,77 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
-  int _currentNavIndex = 0;
+  final int _currentNavIndex = 0;
   bool _isLoadingAssociatesCount = true;
   String _associatesCount = '...';
 
   bool _isLoadingCustomersCount = true;
   String _customersCount = '...';
+
+  // Live business numbers (from GET /bookings)
+  bool _isLoadingBusiness = true;
+  String _totalBusiness = '...';
+  String _directBusiness = '...';
+  String _totalGrowth = '';
+  String _directGrowth = '';
+
+  static String _fmtAmount(double v) {
+    String t(double x) {
+      final f = x.toStringAsFixed(x >= 100 ? 0 : (x >= 10 ? 1 : 2));
+      return f.contains('.') ? f.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '') : f;
+    }
+    if (v >= 10000000) return '${t(v / 10000000)} Cr';
+    if (v >= 100000) return '${t(v / 100000)} Lakh';
+    if (v >= 1000) return '${t(v / 1000)} K';
+    return v.round().toString();
+  }
+
+  /// This month vs last month, e.g. "+18%". Empty when there is nothing to compare.
+  static String _growthOf(double thisMonth, double lastMonth) {
+    if (lastMonth <= 0) return thisMonth > 0 ? 'New' : '';
+    final pct = ((thisMonth - lastMonth) / lastMonth * 100).round();
+    return pct >= 0 ? '+$pct%' : '$pct%';
+  }
+
+  Future<void> _loadBusiness() async {
+    if (mounted) setState(() => _isLoadingBusiness = true);
+    try {
+      final list = await BookingService.getBookings();
+      final now = DateTime.now();
+      final lastM = DateTime(now.year, now.month - 1);
+      double total = 0, paid = 0, tThis = 0, tLast = 0, pThis = 0, pLast = 0;
+      for (final b in list) {
+        final st = b.status.toLowerCase();
+        if (st.contains('cancel') || st.contains('reject')) continue;
+        total += b.totalAmount;
+        paid += b.paidAmount;
+        final d = DateTime.tryParse(bkStr(b.raw, ['bookingDate', 'date', 'createdAt']))?.toLocal();
+        if (d == null) continue;
+        if (d.year == now.year && d.month == now.month) {
+          tThis += b.totalAmount;
+          pThis += b.paidAmount;
+        } else if (d.year == lastM.year && d.month == lastM.month) {
+          tLast += b.totalAmount;
+          pLast += b.paidAmount;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _isLoadingBusiness = false;
+        _totalBusiness = _fmtAmount(total);
+        _directBusiness = _fmtAmount(paid);
+        _totalGrowth = _growthOf(tThis, tLast);
+        _directGrowth = _growthOf(pThis, pLast);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingBusiness = false;
+        if (_totalBusiness == '...') _totalBusiness = 'Error';
+        if (_directBusiness == '...') _directBusiness = 'Error';
+      });
+    }
+  }
 
   void _onNotificationsChanged() {
     if (mounted) setState(() {});
@@ -52,6 +117,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _isLoadingAssociatesCount = true;
       _isLoadingCustomersCount = true;
     });
+    _loadBusiness();
 
     try {
       final results = await Future.wait([
@@ -148,7 +214,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     title: 'Total Associates',
                     value: _isLoadingAssociatesCount ? '...' : _associatesCount,
                     subtitle: 'Level & Direct Team',
-                    growth: '+12%',
+                    growth: '',
                     icon: Icons.groups_rounded,
                     gradientColors: const [
                       Color(0xFF3F5E78),
@@ -165,7 +231,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     title: 'Total Customers',
                     value: _isLoadingCustomersCount ? '...' : _customersCount,
                     subtitle: 'Registered Clients',
-                    growth: '+8%',
+                    growth: '',
                     icon: Icons.people_rounded,
                     gradientColors: const [
                       Color(0xFF2F7D52),
@@ -180,9 +246,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                   DashboardStatCard(
                     title: 'Total Business',
-                    value: '2.4 Cr',
-                    subtitle: 'Overall Revenue',
-                    growth: '+18%',
+                    value: _isLoadingBusiness ? '...' : _totalBusiness,
+                    subtitle: 'Total Booking Value',
+                    growth: _isLoadingBusiness ? '' : _totalGrowth,
                     icon: Icons.payments_rounded,
                     gradientColors: const [
                       Color(0xFF8E1B22),
@@ -194,9 +260,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                   DashboardStatCard(
                     title: 'Direct Business',
-                    value: '85 Lakh',
-                    subtitle: 'Direct Sales Volume',
-                    growth: '+15%',
+                    value: _isLoadingBusiness ? '...' : _directBusiness,
+                    subtitle: 'Amount Received',
+                    growth: _isLoadingBusiness ? '' : _directGrowth,
                     icon: Icons.trending_up_rounded,
                     gradientColors: const [
                       Color(0xFFB7832F),
@@ -1272,11 +1338,12 @@ class _RecentBookingsCardState extends State<_RecentBookingsCard> {
   }
 
   Future<void> _load() async {
-    if (mounted)
+    if (mounted) {
       setState(() {
         _loading = true;
         _error = null;
       });
+    }
     try {
       final list = await BookingService.getBookings();
       final items = [for (var i = 0; i < list.length; i++) _map(list[i], i)];

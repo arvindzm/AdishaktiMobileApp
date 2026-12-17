@@ -6,9 +6,9 @@ import '../admin_team_models/team_model.dart';
 
 /// Service handling API and data operations for the Admin Team Module.
 class TeamService {
-  static const String webBaseUrl = 'http://192.168.1.4:5000/api';
-  static const String emulatorBaseUrl = 'http://10.0.2.2:5000/api';
-  static const String lanBaseUrl = 'http://192.168.1.4:5000/api';
+  static const String webBaseUrl = 'http://192.168.1.4:5001/api';
+  static const String emulatorBaseUrl = 'http://10.0.2.2:5001/api';
+  static const String lanBaseUrl = 'http://192.168.1.4:5001/api';
 
   static bool _debugLoggedAssociateKeys = false;
   static bool _debugLoggedCustomerKeys = false;

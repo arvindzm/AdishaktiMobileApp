@@ -6,7 +6,7 @@ import '../models/plot_model.dart';
 
 class PlotInventoryService {
   /// Plot inventory – GET /plots/inventory (wahi API jo admin panel use karta hai).
-  /// API na chale to demo data.
+  /// API na chale to khali list.
   static Future<List<PlotModel>> fetchPlotInventory({
     String? site,
     String? sector,
@@ -40,8 +40,8 @@ class PlotInventoryService {
         );
       }).toList();
     } catch (e) {
-      debugPrint('[ASSOCIATE] plot inventory API failed, showing demo: $e');
-      return PlotModel.samplePlots;
+      debugPrint('[ASSOCIATE] plot inventory API failed: $e');
+      return const [];
     }
   }
 

@@ -64,14 +64,14 @@ class _AssociateUpdateProfileScreenState extends State<AssociateUpdateProfileScr
 
       if (!mounted) return;
       setState(() {
-        _firstNameController.text = profile.firstName.isNotEmpty ? profile.firstName : 'Rajesh';
-        _lastNameController.text = profile.lastName.isNotEmpty ? profile.lastName : 'Sharma';
-        _mobileController.text = profile.mobile.isNotEmpty ? profile.mobile : '9876543210';
-        _emailController.text = profile.email.isNotEmpty ? profile.email : 'rajesh.associate@example.com';
-        _accountNoController.text = profile.accountNumber.isNotEmpty ? profile.accountNumber : '30928173645';
-        _bankNameController.text = profile.bankName.isNotEmpty ? profile.bankName : 'State Bank of India';
-        _bankBranchController.text = profile.bankBranch.isNotEmpty ? profile.bankBranch : 'Main Branch';
-        _ifscController.text = profile.ifsc.isNotEmpty ? profile.ifsc : 'SBIN0001234';
+        _firstNameController.text = profile.firstName;
+        _lastNameController.text = profile.lastName;
+        _mobileController.text = profile.mobile;
+        _emailController.text = profile.email;
+        _accountNoController.text = profile.accountNumber;
+        _bankNameController.text = profile.bankName;
+        _bankBranchController.text = profile.bankBranch;
+        _ifscController.text = profile.ifsc;
         _profilePicUrl = profile.profilePictureUrl;
         _associateLevel = profile.designation.isNotEmpty ? profile.designation : 'Associate';
         _isLoading = false;
@@ -79,14 +79,6 @@ class _AssociateUpdateProfileScreenState extends State<AssociateUpdateProfileScr
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _firstNameController.text = 'Rajesh';
-        _lastNameController.text = 'Sharma';
-        _mobileController.text = '9876543210';
-        _emailController.text = 'rajesh.associate@example.com';
-        _accountNoController.text = '30928173645';
-        _bankNameController.text = 'State Bank of India';
-        _bankBranchController.text = 'Main Branch';
-        _ifscController.text = 'SBIN0001234';
         _isLoading = false;
       });
     }
@@ -287,7 +279,7 @@ class _AssociateUpdateProfileScreenState extends State<AssociateUpdateProfileScr
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Associate ID: ${_loginId.isNotEmpty ? _loginId : "AS-10294"} • $_associateLevel',
+                      'Associate ID: ${_loginId.isNotEmpty ? _loginId : "-"} • $_associateLevel',
                       style: const TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
                   ],

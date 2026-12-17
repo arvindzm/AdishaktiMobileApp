@@ -27,7 +27,7 @@ class _AssociateIdCardState extends State<AssociateIdCard> {
     setState(() => _isLoading = true);
     try {
       final userId = await SessionStorage.getUserId();
-      _sessionUserId = userId ?? 'AS-10294';
+      _sessionUserId = userId ?? '';
 
       final profileData = await AssociateProfileService.fetchProfile();
       if (!mounted) return;
@@ -48,11 +48,11 @@ class _AssociateIdCardState extends State<AssociateIdCard> {
   Widget build(BuildContext context) {
     final fullName = (_profile != null && _profile!.fullName.trim().isNotEmpty)
         ? _profile!.fullName
-        : (_sessionUserId.isNotEmpty ? _sessionUserId : 'avir');
+        : (_sessionUserId.isNotEmpty ? _sessionUserId : 'Associate');
 
     final associateId = (_profile != null && _profile!.loginId.trim().isNotEmpty)
         ? _profile!.loginId
-        : (_sessionUserId.isNotEmpty ? _sessionUserId : 'AS-10294');
+        : (_sessionUserId.isNotEmpty ? _sessionUserId : '-');
 
     return Container(
       width: double.infinity,

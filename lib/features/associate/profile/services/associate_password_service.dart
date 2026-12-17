@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../../../core/storage/session_storage.dart';
 
 class AssociatePasswordService {
-  static String get baseUrl => kIsWeb ? 'http://192.168.1.4:5000/api' : 'http://192.168.1.4:5000/api';
+  static String get baseUrl => kIsWeb ? 'http://192.168.1.4:5001/api' : 'http://192.168.1.4:5001/api';
 
   static final Dio _dio = Dio(
     BaseOptions(
@@ -57,11 +57,16 @@ class AssociatePasswordService {
         'confirmPassword': confirmPassword,
       };
 
-      final candidateEndpoints = [
-        '/associates/change-password',
-        '/auth/change-password',
-        '/users/change-password',
-      ];
+      // No change-password route exists on the backend yet: '/associates/change-password',
+      // '/auth/change-password', '/users/change-password' all return 404 (checked 17 Dec).
+      // Add the real route here when the backend has one.
+      final candidateEndpoints = <String>[];
+      if (candidateEndpoints.isEmpty) {
+        return {
+          'success': false,
+          'message': 'Change password is not available in the app yet. Please contact the Adi Shakti office to change your password.',
+        };
+      }
 
       DioException? lastDioError;
       for (final endpoint in candidateEndpoints) {
@@ -102,8 +107,8 @@ class AssociatePasswordService {
       }
 
       return {
-        'success': true,
-        'message': 'Password updated successfully!',
+        'success': false,
+        'message': 'Password could not be changed. Server did not accept the request, please try again later.',
       };
     } catch (e) {
       return {

@@ -5,7 +5,7 @@ import '../../../../core/storage/session_storage.dart';
 import '../models/associate_kyc_model.dart';
 
 class AssociateKycService {
-  static String get baseUrl => kIsWeb ? 'http://192.168.1.4:5000/api' : 'http://192.168.1.4:5000/api';
+  static String get baseUrl => kIsWeb ? 'http://192.168.1.4:5001/api' : 'http://192.168.1.4:5001/api';
 
   static final Dio _dio = Dio(
     BaseOptions(
@@ -36,9 +36,8 @@ class AssociateKycService {
 
     final options = await _getAuthOptions();
 
+    // GET /associates/me/kyc exists on the backend; '/associates/kyc' and '/kyc/details' are 404 (checked 17 Dec)
     final candidateEndpoints = [
-      '/associates/kyc',
-      '/kyc/details',
       '/associates/me/kyc',
       '/associates/kyc/$userId',
     ];
@@ -101,9 +100,9 @@ class AssociateKycService {
 
       final formData = FormData.fromMap(formDataMap);
 
+      // '/kyc/upload' is not on the backend (404, checked 17 Dec)
       final candidateEndpoints = [
         '/associates/kyc',
-        '/kyc/upload',
         '/associates/$userId/kyc',
       ];
 
@@ -145,8 +144,8 @@ class AssociateKycService {
       }
 
       return {
-        'success': true,
-        'message': 'KYC details submitted successfully! Status updated to Pending verification.',
+        'success': false,
+        'message': 'KYC could not be submitted. Server did not accept the request, please try again later.',
       };
     } catch (e) {
       return {'success': false, 'message': e.toString()};

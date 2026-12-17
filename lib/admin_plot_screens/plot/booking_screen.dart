@@ -133,8 +133,8 @@ class BkUi {
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFF8B1A2B), maroon, deep], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(colors: [Color(0xFF8B1A2B), maroon, deep], begin: Alignment.topLeft, end: Alignment.bottomRight),
         ),
         child: Row(children: [
           Icon(icon, size: 18, color: gold),

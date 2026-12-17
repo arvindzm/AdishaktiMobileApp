@@ -262,7 +262,6 @@ enum DayMark { present, late, halfDay, absent, leave, weekOff, holiday, future, 
 /// Attendance API + local fallback (same pattern as other services)
 class EmployeeAttendanceService {
   static bool lastWasLocal = false;
-  static String get _base => 'http://${BookingService.serverIp}:5000/api';
 
   // ═══ HRMS attendance API (from backend developer) ═══
   static const hrmsPhoto = '/my-attendance/photo'; // POST multipart: file -> data.id
@@ -395,23 +394,8 @@ class EmployeeAttendanceService {
         debugPrint('[ATTENDANCE] GET $b$hrmsMyAttendance -> ${e.response?.statusCode}');
       }
     }
-    for (final path in ['/attendance/me', '/attendance/my', '/employee-attendance/me', '/attendance']) {
-      try {
-        final r = await _dio.get('$_base$path', queryParameters: q, options: await _opts());
-        final out = <String, AttendanceDay>{};
-        for (final e in _list(r.data).whereType<Map>()) {
-          final d = AttendanceDay.fromJson(e);
-          if (d != null) out[_ymd(d.date)] = d;
-        }
-        lastWasLocal = false;
-        return await _withLocal(out, year, month);
-      } on DioException catch (e) {
-        final c = e.response?.statusCode;
-        if (c == 404 || c == 405 || e.response == null) continue;
-        debugPrint('[ATTENDANCE] $path -> $c');
-        continue;
-      }
-    }
+    // Old fallback routes (/attendance/me, /attendance/my, /employee-attendance/me, /attendance)
+    // are not on the backend (404, checked 17 Dec) -> removed. HRMS failed -> records on this phone.
     lastWasLocal = true;
     final all = await _local();
     return {
@@ -440,7 +424,7 @@ class EmployeeAttendanceService {
   static String _fullUrl(String p) {
     if (p.isEmpty || p.startsWith('data:') || p.startsWith('http')) return p;
     if (!p.contains('/') && !p.contains('.')) return ''; // only a file id, no picture
-    return 'http://${BookingService.serverIp}:5000${p.startsWith('/') ? '' : '/'}$p';
+    return 'http://${BookingService.serverIp}:5001${p.startsWith('/') ? '' : '/'}$p';
   }
 
   /// Keep this punch on the phone too (time + selfie + GPS) for the day details.
@@ -474,31 +458,8 @@ class EmployeeAttendanceService {
       await _remember(checkIn, now, photo, lat, lng);
       return hrms;
     }
-    final body = {
-      'type': checkIn ? 'check-in' : 'check-out',
-      'time': now.toIso8601String(),
-      'date': _ymd(now),
-      'photo': photo,
-      'selfie': photo,
-      'latitude': lat,
-      'longitude': lng,
-      'address': address,
-    };
-    final paths = checkIn ? ['/attendance/check-in', '/attendance/checkin', '/attendance/punch-in'] : ['/attendance/check-out', '/attendance/checkout', '/attendance/punch-out'];
-    for (final path in paths) {
-      try {
-        final r = await _dio.post('$_base$path', data: body, options: await _opts());
-        lastWasLocal = false;
-        await _remember(checkIn, now, photo, lat, lng);
-        final m = r.data is Map ? (r.data['message'] ?? '').toString() : '';
-        return m.isNotEmpty ? m : (checkIn ? 'Punch In successful' : 'Punch Out successful');
-      } on DioException catch (e) {
-        final c = e.response?.statusCode;
-        if (c == 404 || c == 405 || e.response == null) continue;
-        final m = e.response?.data is Map ? (e.response!.data['message'] ?? '').toString() : '';
-        throw Exception(m.isNotEmpty ? m : 'Request failed ($c)');
-      }
-    }
+    // Old fallback routes (/attendance/check-in, /checkin, /punch-in ...) are not on the backend
+    // (404, checked 17 Dec) -> removed. HRMS punch failed -> keep on this phone.
     // backend route not ready -> keep on this phone
     lastWasLocal = true;
     await _remember(checkIn, now, photo, lat, lng);

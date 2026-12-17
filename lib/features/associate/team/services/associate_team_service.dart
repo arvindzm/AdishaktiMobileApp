@@ -23,6 +23,9 @@ class AssociateTeamService {
 
   static String _key(String s) => s.trim().toUpperCase();
 
+  /// Sab associates (direct + level), duplicate hata ke – tree banane ke kaam aata hai.
+  static Future<List<AssociateRecord>> everyone({bool force = false}) => _everyone(force: force);
+
   static AssociateTeamMemberModel _toMember(AssociateRecord a, int sr) => AssociateTeamMemberModel(
         srNo: sr,
         associateId: a.loginId,
@@ -37,7 +40,7 @@ class AssociateTeamService {
         placementLeg: '-',
       );
 
-  /// Mere direct members (jinka sponsor main hoon). Error aaye to demo list.
+  /// Mere direct members (jinka sponsor main hoon). Error aaye to khali list.
   static Future<List<AssociateTeamMemberModel>> fetchDirect({bool force = false}) async {
     try {
       final me = _key((await SessionStorage.getUserId()) ?? '');
@@ -45,12 +48,12 @@ class AssociateTeamService {
       final mine = all.where((a) => _key(a.sponsorId) == me).toList();
       return [for (var i = 0; i < mine.length; i++) _toMember(mine[i], i + 1)];
     } catch (e) {
-      debugPrint('[ASSOCIATE] direct team API failed, showing demo: $e');
-      return AssociateTeamMemberModel.sampleDirectList;
+      debugPrint('[ASSOCIATE] direct team API failed: $e');
+      return const [];
     }
   }
 
-  /// Meri poori downline (direct + unke neeche sab). Error aaye to demo list.
+  /// Meri poori downline (direct + unke neeche sab). Error aaye to khali list.
   static Future<List<AssociateTeamMemberModel>> fetchDownline({bool force = false}) async {
     try {
       final me = _key((await SessionStorage.getUserId()) ?? '');
@@ -74,8 +77,8 @@ class AssociateTeamService {
       }
       return [for (var i = 0; i < out.length; i++) _toMember(out[i], i + 1)];
     } catch (e) {
-      debugPrint('[ASSOCIATE] downline API failed, showing demo: $e');
-      return AssociateTeamMemberModel.sampleDownlineList;
+      debugPrint('[ASSOCIATE] downline API failed: $e');
+      return const [];
     }
   }
 }

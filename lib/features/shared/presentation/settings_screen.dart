@@ -28,8 +28,8 @@ const _red = Color(0xFFB4232C);
 /// Tries the known routes one by one and NEVER reports a fake success.
 class _AccountApi {
   static List<String> get _bases => kIsWeb
-      ? const ['http://192.168.1.4:5000/api', 'http://10.0.2.2:5000/api']
-      : const ['http://10.0.2.2:5000/api', 'http://192.168.1.4:5000/api'];
+      ? const ['http://192.168.1.4:5001/api', 'http://10.0.2.2:5001/api']
+      : const ['http://10.0.2.2:5001/api', 'http://192.168.1.4:5001/api'];
   static String? _base;
 
   static final Dio _dio = Dio(BaseOptions(
@@ -53,6 +53,8 @@ class _AccountApi {
   /// Sends [data] to the first route that exists. 404/405 -> next route.
   /// Returns the server message. Throws with the server's own error message.
   static Future<String> _send(List<String> routes, Map<String, dynamic> data, {List<String> methods = const ['POST', 'PUT', 'PATCH']}) async {
+    routes = routes.where((r) => !_missing.contains(r)).toList();
+    if (routes.isEmpty) throw const _RouteMissing(); // no network call for routes the backend doesn't have
     final token = (await SessionStorage.getToken()) ?? '';
     final opts = Options(headers: {
       'Content-Type': 'application/json',
@@ -88,6 +90,22 @@ class _AccountApi {
     if (!reached) throw Exception('Server not reachable. Please check backend is running.');
     throw const _RouteMissing();
   }
+
+  /// Routes checked on 17 Dec: the backend answers 404 (route not there), so they are skipped.
+  static const _missing = {
+    '/associates/change-password',
+    '/customers/change-password',
+    '/auth/change-password',
+    '/users/change-password',
+    '/auth/password',
+    '/associates/profile/change-password',
+    '/customers/profile/change-password',
+    '/associates/profile-photo',
+    '/customers/profile-photo',
+    '/auth/profile-photo',
+    '/users/profile-photo',
+    '/auth/profile/photo',
+  };
 
   static String _plural(String role) => role == 'customer' ? 'customers' : role == 'associate' ? 'associates' : 'admin';
 
