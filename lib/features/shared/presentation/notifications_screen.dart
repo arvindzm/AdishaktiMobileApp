@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/storage/session_storage.dart';
 import '../../admin/hrms/hrms_api.dart';
+import '../../associate/common/associate_api.dart';
 import '../../../app/app.dart' show appMessengerKey;
 
 class NotificationsScreen extends StatefulWidget {
@@ -848,6 +849,7 @@ class NotificationStore {
   /// Live updates from real HRMS data when there is no notifications route.
   /// null = no live source reachable (→ demo).
   static Future<List<Map<String, dynamic>>?> _derived() async {
+    if (role.contains('associate')) return _associateNotifications();
     final isAdmin = role.contains('admin') || role == 'hr' || role.contains('super');
     if (role != 'employee' && !isAdmin) return null;
     final out = <Map<String, dynamic>>[];
@@ -912,12 +914,77 @@ class NotificationStore {
               ..['route'] = '/admin/hrms/attendance');
           }
         } catch (_) {}
+        // associates who submitted / updated KYC and wait for verification
+        out.addAll(await _adminKycNotifications());
       }
     } catch (_) {
       return null;
     }
     return out;
   }
+
+  /// Admin: KYC submitted by associates (from the existing /associates + /level-associates lists,
+  /// each row carries kycDocuments). Shows every KYC that is filled but not yet verified/rejected.
+  /// The id includes the KYC update time, so an updated KYC comes as a new notification.
+  static Future<List<Map<String, dynamic>>> _adminKycNotifications() async {
+    final out = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    for (final src in [
+      ('/associates', '/admin/associate/direct-associate-list'),
+      ('/level-associates', '/admin/associate/level-associate-list'),
+    ]) {
+      try {
+        final rows = AssociateApi.listOf(await AssociateApi.get(src.$1, query: {'page': 1, 'limit': 1000}));
+        for (final j in rows) {
+          final kyc = j['kycDocuments'] ?? j['kycDetails'] ?? j['kyc'];
+          final k = kyc is Map ? kyc : const {};
+          String g(List<String> keys) => hp(k, keys).isNotEmpty ? hp(k, keys) : hp(j, keys);
+          final aadhaar = g(['aadharNumber', 'aadhaarNumber', 'aadharNo', 'aadhaarNo']);
+          final pan = g(['panNumber', 'panNo']);
+          if (aadhaar.isEmpty || pan.isEmpty) continue; // KYC not filled yet
+          final st = g(['kycStatus', 'verificationStatus', 'status']).toLowerCase();
+          final verifiedFlag = g(['isVerified', 'kycVerified', 'verified']).toLowerCase() == 'true';
+          final done = verifiedFlag ||
+              (st.contains('verified') && !st.contains('not') && !st.contains('unverified')) ||
+              st.contains('approved') ||
+              st.contains('reject');
+          if (done) continue;
+          final loginId = hp(j, ['loginId', 'associateCode', 'associateId', 'userId']);
+          if (loginId.isEmpty || !seen.add(loginId.toUpperCase())) continue;
+          final name = '${hp(j, ['firstName', 'name'])} ${hp(j, ['lastName'])}'.trim();
+          final when = (kyc is Map ? hd(k, ['updatedAt', 'submittedAt', 'uploadedAt', 'createdAt']) : null) ??
+              hd(j, ['kycUpdatedAt', 'kycSubmittedAt', 'updatedAt']);
+          final at = when ?? DateTime.now();
+          // stable id when the server gives no time (so "read" sticks and no repeat pop-ups)
+          out.add(_make(when == null ? 'kyc-$loginId' : 'kyc-$loginId-${when.millisecondsSinceEpoch}', 'KYC Submitted: ${name.isEmpty ? loginId : name}',
+              'Associate $loginId has submitted / updated KYC details. Verification pending.', 'kyc', at, true)
+            ..['route'] = src.$2);
+        }
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  /// Associate: GET /associates/me/notifications. Error = empty list (never demo data for associates).
+  static Future<List<Map<String, dynamic>>> _associateNotifications() async {
+    try {
+      final rows = AssociateApi.listOf(await AssociateApi.get(AssociateEndpoints.notifications));
+      return [
+        for (final j in rows)
+          _fromApi(j)
+            ..['route'] = switch (_type(hp(j, ['type', 'category', 'module', 'event', 'title']))) {
+              'booking' => '/associate/bookings',
+              'payout' => '/associate',
+              'kyc' => '/associate/profile/kyc',
+              _ => '/associate',
+            },
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static bool get _isAssociate => role.contains('associate');
 
   static List<Map<String, dynamic>> _demo(String role) {
     final n = DateTime.now();
@@ -959,6 +1026,7 @@ class NotificationStore {
       _readLocal.add(n['id'] as String);
     }
     _save();
+    if (_isAssociate) AssociateApi.patch(AssociateEndpoints.notificationsReadAll).catchError((_) => null).ignore();
     if (role == 'employee') HrmsApi.patch(HrmsEndpoints.myLeaveNotificationsRead).ignore();
   }
 
@@ -966,7 +1034,11 @@ class NotificationStore {
     n['isUnread'] = !read;
     read ? _readLocal.add(n['id'] as String) : _readLocal.remove(n['id']);
     _save();
-    if (fromServer && read) HrmsApi.patch(readPath(n['id'] as String)).ignore();
+    if (_isAssociate && read) {
+      AssociateApi.patch(AssociateEndpoints.notificationRead(n['id'] as String)).catchError((_) => null).ignore();
+    } else if (fromServer && read) {
+      HrmsApi.patch(readPath(n['id'] as String)).ignore();
+    }
   }
 
   static int remove(Map<String, dynamic> n) {

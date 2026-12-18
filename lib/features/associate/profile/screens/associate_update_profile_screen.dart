@@ -99,7 +99,7 @@ class _AssociateUpdateProfileScreenState extends State<AssociateUpdateProfileScr
             children: [
               const Text(
                 'Change Profile Picture',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.maroon),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.deepMaroon),
               ),
               const SizedBox(height: 12),
               ListTile(
@@ -200,10 +200,11 @@ class _AssociateUpdateProfileScreenState extends State<AssociateUpdateProfileScr
           children: [
             // Profile Header Card with Avatar Selection
             Card(
-              elevation: 2,
+              elevation: 3,
+              shadowColor: AppColors.maroon.withValues(alpha: 0.10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
-                side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
+                side: const BorderSide(color: AppColors.line),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(20),
@@ -290,10 +291,11 @@ class _AssociateUpdateProfileScreenState extends State<AssociateUpdateProfileScr
 
             // Personal Information Card
             Card(
-              elevation: 1,
+              elevation: 3,
+              shadowColor: AppColors.maroon.withValues(alpha: 0.10),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
+                borderRadius: BorderRadius.circular(20),
+                side: const BorderSide(color: AppColors.line),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(18),
@@ -302,7 +304,11 @@ class _AssociateUpdateProfileScreenState extends State<AssociateUpdateProfileScr
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.person_outline_rounded, color: AppColors.maroon, size: 20),
+                        DecoratedBox(
+                          decoration: BoxDecoration(gradient: AppColors.heroGradient, borderRadius: BorderRadius.all(Radius.circular(10))),
+                          child: SizedBox(width: 34, height: 34, child: Icon(Icons.person_outline_rounded, color: AppColors.goldLight, size: 17)),
+                        ),
+                        SizedBox(width: 4),
                         SizedBox(width: 8),
                         Text(
                           'Personal Details',
@@ -367,10 +373,11 @@ class _AssociateUpdateProfileScreenState extends State<AssociateUpdateProfileScr
 
             // Bank Account Information Card
             Card(
-              elevation: 1,
+              elevation: 3,
+              shadowColor: AppColors.maroon.withValues(alpha: 0.10),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
+                borderRadius: BorderRadius.circular(20),
+                side: const BorderSide(color: AppColors.line),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(18),
@@ -379,7 +386,11 @@ class _AssociateUpdateProfileScreenState extends State<AssociateUpdateProfileScr
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.account_balance_outlined, color: AppColors.maroon, size: 20),
+                        DecoratedBox(
+                          decoration: BoxDecoration(gradient: AppColors.heroGradient, borderRadius: BorderRadius.all(Radius.circular(10))),
+                          child: SizedBox(width: 34, height: 34, child: Icon(Icons.account_balance_outlined, color: AppColors.goldLight, size: 17)),
+                        ),
+                        SizedBox(width: 4),
                         SizedBox(width: 8),
                         Text(
                           'Bank Account Details',

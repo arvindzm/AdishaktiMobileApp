@@ -103,6 +103,13 @@ class AssociateService {
 
   static List<String>? _designationCache;
   static final Map<String, (DateTime, List<AssociateRecord>)> _levelCache = {};
+
+  /// Lists this login is not allowed to read (401/403, e.g. admin /associates with an associate token).
+  /// Asked once per login, then skipped – stops the same 403 request repeating on every screen.
+  static final Set<String> _forbidden = {};
+
+  static Future<bool> _isAssociateLogin() async =>
+      ((await SessionStorage.getRole()) ?? '').toLowerCase().contains('associate');
   static const Duration listCacheTtl = Duration(minutes: 2);
 
   static void clearCache() {
@@ -237,22 +244,29 @@ class AssociateService {
     final cleanId = associateId.trim().toUpperCase();
     if (cleanId.isEmpty) return null;
 
+    var answered = false; // a server replied -> no need to try the other address
+    // Associate login: the /associates routes answer 403/404 for them (checked 18 Dec) -> only /level-associates.
+    final associateLogin = await _isAssociateLogin();
     for (final baseUrl in await baseUrlsToTry()) {
+      if (answered) break;
       _dio.options.baseUrl = baseUrl;
       try {
         final options = await _getAuthOptions();
-        final candidateEndpoints = [
-          '/associates/$cleanId',
-          '/associates/profile',
-          '/associates/me',
-          '/associates?loginId=$cleanId',
-          '/associates?associateCode=$cleanId',
-          '/level-associates?loginId=$cleanId',
-        ];
+        final candidateEndpoints = associateLogin
+            ? ['/level-associates?loginId=$cleanId']
+            : [
+                '/associates/$cleanId',
+                '/associates/profile',
+                '/associates/me',
+                '/associates?loginId=$cleanId',
+                '/associates?associateCode=$cleanId',
+                '/level-associates?loginId=$cleanId',
+              ];
 
         for (final endpoint in candidateEndpoints) {
           try {
             final response = await _dio.get(endpoint, options: options);
+            answered = true;
             if (response.statusCode == 200 && response.data != null) {
               final resData = response.data;
               Map<String, dynamic>? dataMap;
@@ -295,6 +309,8 @@ class AssociateService {
               }
             }
           } on DioException catch (e) {
+            if (e.response == null) break; // this address is not reachable -> skip its other endpoints
+            answered = true;
             if (e.response?.statusCode == 404) continue;
           } catch (_) {}
         }
@@ -660,6 +676,8 @@ class AssociateService {
     if (!forceRefresh && cached != null && DateTime.now().difference(cached.$1) < listCacheTtl) {
       return applyDates(cached.$2);
     }
+    final denyKey = '$path|${token.hashCode}';
+    if (_forbidden.contains(denyKey)) return cached != null ? applyDates(cached.$2) : <AssociateRecord>[];
 
     final options = await _getAuthOptions();
     Object? lastError;
@@ -698,6 +716,13 @@ class AssociateService {
         break; // server answered (e.g. 401/500) -> no need to try the other server
       } catch (e) {
         lastError = e;
+        if (e is DioException && e.response != null) {
+          // Server answered with an error: don't try the other address (that caused the 3 s "canceled" call)
+          final code = e.response!.statusCode;
+          if (code == 401 || code == 403) _forbidden.add(denyKey);
+          lastError = null;
+          break;
+        }
         markBaseUrlFailed(baseUrl, e);
       }
     }

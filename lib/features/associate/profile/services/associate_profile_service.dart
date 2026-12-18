@@ -65,7 +65,23 @@ class AssociateProfileService {
     return null;
   }
 
+  /// One shared answer for 60 s: dashboard, drawer, ID card, reports all ask at once – only one request set goes out.
+  static (String, DateTime, Future<AssociateProfileModel>)? _cache;
+
   static Future<AssociateProfileModel> fetchProfile() async {
+    final id = ((await SessionStorage.getUserId()) ?? '').trim().toUpperCase();
+    final c = _cache;
+    if (c != null && c.$1 == id && DateTime.now().difference(c.$2).inSeconds < 60) return c.$3;
+    final f = _fetchProfile();
+    _cache = (id, DateTime.now(), f);
+    f.catchError((_) {
+      if (identical(_cache?.$3, f)) _cache = null; // don't keep a failure
+      return AssociateProfileModel(loginId: id);
+    }).ignore();
+    return f;
+  }
+
+  static Future<AssociateProfileModel> _fetchProfile() async {
     final userId = await SessionStorage.getUserId();
     if (userId == null || userId.isEmpty) {
       throw Exception('User session missing: Unable to retrieve Associate Login ID.');
@@ -74,9 +90,14 @@ class AssociateProfileService {
     final options = await _getAuthOptions();
 
     // '/associates/profile' and '/associates/me' are not on the backend (404, checked 17 Dec)
+    // Associate token: /associates?loginId= is 403 (admin route, seen 18 Dec) -> not asked.
+    // Real associate summary first, then the level-associate record, then /auth/me (fewer fields).
+    final associateLogin = ((await SessionStorage.getRole()) ?? '').toLowerCase().contains('associate');
     final candidateEndpoints = [
-      '/associates?loginId=$userId',
+      if (associateLogin) '/associates/me/dashboard',
+      if (!associateLogin) '/associates?loginId=$userId',
       '/level-associates?loginId=$userId',
+      '/auth/me',
     ];
 
     for (final endpoint in candidateEndpoints) {
@@ -84,7 +105,7 @@ class AssociateProfileService {
         final response = await _dio.get(endpoint, options: options);
         if (response.statusCode == 200) {
           // Only the logged-in associate's own record (never "first item" of a list)
-          final mine = _pickMine(response.data, userId, singleAllowed: endpoint == '/associates/profile' || endpoint == '/associates/me');
+          final mine = _pickMine(response.data, userId, singleAllowed: endpoint == '/auth/me');
           if (mine != null && mine.isNotEmpty) {
             return AssociateProfileModel.fromJson(mine);
           }
@@ -108,35 +129,44 @@ class AssociateProfileService {
       final options = await _getAuthOptions();
       final userId = await SessionStorage.getUserId() ?? profile.loginId;
 
-      dynamic payloadData;
-
-      if (avatarFile != null) {
-        final formDataMap = profile.toJson();
-        formDataMap['avatar'] = await MultipartFile.fromFile(
-          avatarFile.path,
-          filename: avatarFile.path.split('/').last,
-        );
-        payloadData = FormData.fromMap(formDataMap);
-      } else {
-        payloadData = profile.toJson();
+      // Multipart body (the real route takes multipart). Built fresh per request: a FormData can be sent only once.
+      Future<FormData> form([String fileField = 'profilePic']) async {
+        final map = <String, dynamic>{
+          for (final e in profile.toJson().entries)
+            if (e.value != null) e.key: e.value is String || e.value is num || e.value is bool ? e.value : e.value.toString(),
+        };
+        if (avatarFile != null) {
+          map[fileField] = await MultipartFile.fromFile(
+            avatarFile.path,
+            filename: avatarFile.path.split(RegExp(r'[\\/]')).last,
+          );
+        }
+        return FormData.fromMap(map);
       }
 
-      // PUT '/associates/profile' and '/associates/update' only hit the generic '/associates/:id' route
-      // (with "profile"/"update" as id), so they were removed (checked 17 Dec).
+      // 1) Real route PUT /associates/me/profile (multipart)  2) old PUT /associates/:loginId (JSON) if 1 is missing.
       final candidateEndpoints = [
+        '/associates/me/profile',
         '/associates/$userId',
       ];
 
       DioException? lastDioError;
       for (final endpoint in candidateEndpoints) {
         try {
-          final response = await _dio.put(
-            endpoint,
-            data: payloadData,
-            options: options,
-          );
+          Response<dynamic> response;
+          try {
+            response = await _dio.put(
+              endpoint,
+              data: endpoint == '/associates/me/profile' ? await form() : profile.toJson(),
+              options: options,
+            );
+          } on DioException catch (e) {
+            // Server's upload field may be named differently (multer "Unexpected field") -> try 'avatar'
+            if (avatarFile == null || endpoint != '/associates/me/profile' || !'${e.response?.data}'.contains('Unexpected field')) rethrow;
+            response = await _dio.put(endpoint, data: await form('avatar'), options: options);
+          }
 
-          if (response.statusCode == 200 || response.statusCode == 204) {
+          if (response.statusCode == 200 || response.statusCode == 201 || response.statusCode == 204) {
             final resData = response.data;
             if (resData is Map && resData['success'] == false) {
               return {
@@ -145,6 +175,7 @@ class AssociateProfileService {
               };
             }
             final msg = resData is Map ? resData['message']?.toString() : null;
+            _cache = null; // next read shows the saved data
             return {
               'success': true,
               'message': msg ?? 'Profile details updated successfully!',

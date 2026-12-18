@@ -113,11 +113,12 @@ class _BookingFilterSectionState extends State<BookingFilterSection> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.line),
+        boxShadow: [BoxShadow(color: AppColors.maroon.withValues(alpha: 0.05), blurRadius: 14, offset: const Offset(0, 5))],
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -127,17 +128,37 @@ class _BookingFilterSectionState extends State<BookingFilterSection> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Row(
-                  children: [
-                    Icon(Icons.filter_alt_outlined, color: AppColors.maroon, size: 20),
-                    SizedBox(width: 8),
-                    Text(
-                      'Search & Filter Bookings',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.maroon),
-                    ),
-                  ],
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: AppColors.goldSoft,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
+                        ),
+                        child: const Icon(Icons.filter_alt_outlined, color: AppColors.maroon, size: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Search & Filter Bookings',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.deepMaroon),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.maroon,
+                    backgroundColor: _isExpanded ? AppColors.goldSoft : Colors.transparent,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
                   onPressed: () => setState(() => _isExpanded = !_isExpanded),
                   icon: Icon(_isExpanded ? Icons.keyboard_arrow_up : Icons.tune_rounded, size: 18),
                   label: Text(_isExpanded ? 'Collapse' : 'Advanced Filters'),
@@ -300,8 +321,11 @@ class _BookingFilterSectionState extends State<BookingFilterSection> {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.maroon,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      foregroundColor: Colors.white,
+                      elevation: 3,
+                      shadowColor: AppColors.maroon.withValues(alpha: 0.4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
                     ),
                     onPressed: _triggerSearch,
                     icon: const Icon(Icons.search_rounded, size: 18),
@@ -311,8 +335,9 @@ class _BookingFilterSectionState extends State<BookingFilterSection> {
                 const SizedBox(width: 10),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.4)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    backgroundColor: AppColors.goldSoft,
+                    side: BorderSide(color: AppColors.gold.withValues(alpha: 0.6)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   ),
                   onPressed: _triggerReset,

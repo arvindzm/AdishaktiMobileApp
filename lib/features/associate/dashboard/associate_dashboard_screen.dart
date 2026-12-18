@@ -17,8 +17,10 @@ import '../common/widgets/associate_drawer.dart';
 import '../accounts_payout/services/payout_service.dart';
 import '../business_bookings/models/booking_model.dart';
 import '../business_bookings/services/booking_service.dart';
-import '../business_bookings/services/business_report_service.dart';
 import '../common/associate_api.dart';
+import '../profile/models/associate_kyc_model.dart';
+import '../profile/services/associate_kyc_service.dart';
+import '../profile/models/associate_profile_model.dart';
 import '../profile/services/associate_profile_service.dart';
 import '../team/models/associate_team_member_model.dart';
 import '../team/services/associate_team_service.dart';
@@ -31,31 +33,102 @@ class AssociateDashboardScreen extends StatefulWidget {
 }
 
 class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
+  // ── Level / profile ──
   String _associateLevel = '...';
   String _associateName = '';
-  AssociateRecord? _me; // my own registration record
-  int _directCount = 0;
-  int _downlineCount = 0;
-  String _totalBusiness = '0.00';
+  AssociateRecord? _me; // my own registration record (exact login ID match)
   bool _isLoadingLevel = true;
 
-  final double _monthlyTarget = 500000;
-  double _monthlyAchieved = 0;
-  List<String> _recentActivities = const [];
+  // ── Team ──
+  bool _teamLoading = true;
+  List<AssociateTeamMemberModel> _directs = const [];
+  List<AssociateTeamMemberModel> _downline = const [];
 
-  // Payout figures (live from monthly payouts + advances)
-  String _levelIncome = '0';
-  String _tds = '0';
-  String _adminCharge = '0';
-  String _netAmount = '0';
-  String _advance = '0.00';
+  // ── Business (self + team bookings) ──
+  bool _bizLoading = true;
+  List<BookingModel> _bookings = const [];
+
+  // ── Payout figures (live from monthly payouts + advances) ──
+  bool _payoutLoading = true;
+  String _levelIncome = '...';
+  String _tds = '...';
+  String _adminCharge = '...';
+  String _netAmount = '...';
+  String _advance = '...';
+
+  // Numbers from GET /associates/me/dashboard (null = not in the answer). Used when bigger than the list counts.
+  double? _sDirect;
+  double? _sDownline;
+  double? _sBusiness;
+
+  // ── Last loaded values (kept in memory) so the dashboard opens instantly next time
+  //    and refreshes quietly in the background. Cleared automatically when another user logs in.
+  static String _cUser = '';
+  static String? _cLevel;
+  static String _cName = '';
+  static List<AssociateTeamMemberModel>? _cDirects;
+  static List<AssociateTeamMemberModel>? _cDownline;
+  static List<BookingModel>? _cBookings;
+  static Map<String, String>? _cPayout;
 
   @override
   void initState() {
     super.initState();
     NotificationStore.unreadCount.addListener(_onNotificationsChanged);
     NotificationStore.load();
-    _loadAssociateProfile();
+    AssociateKycService.current.addListener(_onKycChanged);
+    _restoreThenLoad();
+  }
+
+  Future<void> _restoreThenLoad() async {
+    final user = ((await SessionStorage.getUserId()) ?? '').trim().toUpperCase();
+    if (user.isNotEmpty && user == _cUser && mounted) {
+      setState(() {
+        if (_cLevel != null) {
+          _associateLevel = _cLevel!;
+          _isLoadingLevel = false;
+        }
+        if (_cName.isNotEmpty) _associateName = _cName;
+        if (_cDirects != null && _cDownline != null) {
+          _directs = _cDirects!;
+          _downline = _cDownline!;
+          _teamLoading = false;
+        }
+        if (_cBookings != null) {
+          _bookings = _cBookings!;
+          _bizLoading = false;
+        }
+        final p = _cPayout;
+        if (p != null) {
+          _levelIncome = p['levelIncome']!;
+          _tds = p['tds']!;
+          _adminCharge = p['adminCharges']!;
+          _netAmount = p['netPayable']!;
+          _advance = p['advance']!;
+          _payoutLoading = false;
+        }
+      });
+    } else {
+      _cUser = user;
+      _cLevel = null;
+      _cName = '';
+      _cDirects = null;
+      _cDownline = null;
+      _cBookings = null;
+      _cPayout = null;
+    }
+    await _loadAll(quiet: true);
+  }
+
+  void _onKycChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// KYC status for the banner + profile sheet (banner hides once KYC is complete).
+  Future<void> _loadKyc() async {
+    try {
+      await AssociateKycService.fetchKycDetails();
+    } catch (_) {}
   }
 
   void _onNotificationsChanged() {
@@ -65,141 +138,216 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
   @override
   void dispose() {
     NotificationStore.unreadCount.removeListener(_onNotificationsChanged);
+    AssociateKycService.current.removeListener(_onKycChanged);
     super.dispose();
   }
 
-  Future<void> _loadAssociateProfile() async {
-    setState(() => _isLoadingLevel = true);
-    try {
-      final userId = await SessionStorage.getUserId();
-      final savedName = ((await SessionStorage.getUserName()) ?? '').trim();
-      if (savedName.isNotEmpty) _associateName = savedName;
-      if (userId != null && userId.isNotEmpty) {
-        // 1. My own record from backend – use it ONLY if the ID really matches
-        try {
-          final ownRecord = await AssociateService.fetchAssociateById(userId);
-          if (ownRecord != null &&
-              (ownRecord.loginId.trim().isEmpty ||
-                  ownRecord.loginId.trim().toUpperCase() == userId.trim().toUpperCase())) {
-            _me = ownRecord;
-            if (ownRecord.fullName.trim().isNotEmpty) _associateName = ownRecord.fullName.trim();
-            _associateLevel = formatDesignationDisplay(ownRecord.designation);
-            if (ownRecord.networkBusiness.isNotEmpty) {
-              _totalBusiness = ownRecord.networkBusiness;
-            }
-          }
-        } catch (_) {}
-
-        // 2. Profile API (name + designation)
-        if (_associateLevel == '...' || _associateName.isEmpty) {
-          try {
-            final profile = await AssociateProfileService.fetchProfile();
-            final full = '${profile.firstName} ${profile.lastName}'.trim();
-            if (_associateName.isEmpty && full.isNotEmpty) _associateName = full;
-            if (_associateLevel == '...' && profile.designation.trim().isNotEmpty) {
-              _associateLevel = formatDesignationDisplay(profile.designation);
-            }
-          } catch (_) {}
-        }
-
-        // 2b. Still no record -> find MY registration in the associate lists (exact ID match)
-        if (_me == null) {
-          try {
-            final lists = await Future.wait([
-              AssociateService.fetchLevelAssociates().catchError((_) => <AssociateRecord>[]),
-              AssociateService.fetchDirectAssociates().catchError((_) => <AssociateRecord>[]),
-            ]);
-            final me = userId.trim().toUpperCase();
-            for (final list in lists) {
-              for (final a in list) {
-                if (_me == null && a.loginId.trim().toUpperCase() == me) _me = a;
-              }
-            }
-            if (_me != null) {
-              if (_me!.fullName.trim().isNotEmpty) _associateName = _me!.fullName.trim();
-              if (_associateLevel == '...' && _me!.designation.trim().isNotEmpty) {
-                _associateLevel = formatDesignationDisplay(_me!.designation);
-              }
-            }
-          } catch (_) {}
-        }
-
-        // Save the real name so header avatar, drawer & profile sheet show it
-        if (_associateName.isNotEmpty) {
-          await SessionStorage.saveUserName(_associateName);
-        }
-
-        // 3 + 4. Direct & downline team (members whose sponsor chain leads to me)
-        List<AssociateTeamMemberModel> directs = const [];
-        List<AssociateTeamMemberModel> downline = const [];
-        try {
-          final team = await Future.wait([
-            AssociateTeamService.fetchDirect(force: true),
-            AssociateTeamService.fetchDownline(),
-          ]);
-          directs = team[0];
-          downline = team[1];
-          _directCount = directs.length;
-          _downlineCount = downline.length;
-        } catch (_) {}
-        if (mounted) setState(() {});
-
-        // 5. Business (self + team bookings) and this month's achievement
-        final now = DateTime.now();
-        final monthStart = DateTime(now.year, now.month, 1);
-        List<BookingModel> monthBookings = const [];
-        try {
-          final reportF = BusinessReportService.fetchBusinessReport();
-          final monthF = BookingService.fetchBookings(fromDate: monthStart, toDate: now);
-          final report = await reportF;
-          final month = await monthF;
-          final total = report.totalCombinedBusiness;
-          if (_amount(total) > 0 || _amount(_totalBusiness) == 0) _totalBusiness = total;
-          monthBookings = month
-              .where((b) => !b.status.toLowerCase().contains('cancel') && !b.status.toLowerCase().contains('reject'))
-              .toList();
-          _monthlyAchieved = monthBookings.fold<double>(0, (t, b) => t + _amount(b.totalAmount));
-        } catch (_) {}
-
-        // 6. Payout figures
-        try {
-          final t = await PayoutService.fetchTotals();
-          _levelIncome = AssociateApi.rupees(t['levelIncome'] ?? 0);
-          _tds = AssociateApi.rupees(t['tds'] ?? 0);
-          _adminCharge = AssociateApi.rupees(t['adminCharges'] ?? 0);
-          _netAmount = AssociateApi.rupees(t['netPayable'] ?? 0);
-          _advance = AssociateApi.rupees(t['advance'] ?? 0);
-        } catch (_) {}
-
-        // 7. Recent activity: this month's bookings + direct team members
-        final acts = <String>[
-          for (final b in monthBookings.take(4))
-            '${b.isSelf ? 'Booking' : 'Team booking'} ${b.bookingNo} • ${[b.siteName, if (b.plotNo.isNotEmpty) 'Plot ${b.plotNo}'].where((x) => x.isNotEmpty).join(', ')} • ${b.totalAmount}',
-          for (final m in directs.take(3))
-            'Direct member ${m.memberName.isEmpty ? m.associateId : m.memberName} (${m.associateId})${m.joiningDate.isNotEmpty ? ' joined ${m.joiningDate}' : ''}',
-        ];
-        _recentActivities = acts;
-      }
-    } catch (_) {}
-
-    if (!mounted) return;
-    setState(() {
-      if (_associateLevel == '...') _associateLevel = 'Associate';
-      _isLoadingLevel = false;
-    });
+  /// Everything loads in PARALLEL and each section shows as soon as its own data arrives
+  /// (earlier every step waited for the previous one, so the Level card spun for a long time).
+  /// [quiet] = keep the values already on screen while fresh data loads (no spinners).
+  Future<void> _loadAll({bool force = false, bool quiet = false}) async {
+    final lists = AssociateTeamService.everyone(force: force); // /associates + /level-associates, one shared request, cached 2 min
+    await Future.wait([
+      _loadLevelAndTeam(lists, quiet: quiet),
+      _loadBusiness(quiet: quiet),
+      _loadPayouts(quiet: quiet),
+      _loadKyc(),
+      _loadSummary(force: force),
+    ]);
   }
 
-  static double _amount(String v) => double.tryParse(v.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
+  /// One fast call: GET /associates/me/dashboard -> direct / downline / business counts.
+  Future<void> _loadSummary({bool force = false}) async {
+    try {
+      final d = await AssociateApi.dashboardSummary(force: force);
+      if (!mounted || d.isEmpty) return;
+      setState(() {
+        _sDirect = AssociateApi.summaryNumber(d, const [
+          'totalDirect', 'directCount', 'totalDirects', 'directAssociates', 'totalDirectAssociates', 'directTeamCount', 'directs', 'direct', 'directTeam',
+        ]);
+        _sDownline = AssociateApi.summaryNumber(d, const [
+          'totalDownline', 'downlineCount', 'totalDownlines', 'downlineAssociates', 'totalTeam', 'teamCount', 'teamSize', 'downline', 'downlines',
+        ]);
+        _sBusiness = AssociateApi.summaryNumber(d, const [
+          'totalBusiness', 'totalTeamBusiness', 'teamBusiness', 'networkBusiness', 'totalCombinedBusiness', 'business', 'totalVolume',
+        ]);
+      });
+    } catch (e) {
+      debugPrint('[ASSOCIATE DASH] summary not used: $e');
+    }
+  }
+
+  int get _directCount => math.max(_directs.length, (_sDirect ?? 0).round());
+  int get _downlineCount => math.max(_downline.length, (_sDownline ?? 0).round());
+  double get _businessTotal => math.max(_totalBusiness, _sBusiness ?? 0);
+
+  Future<void> _loadLevelAndTeam(Future<List<AssociateRecord>> listsF, {bool quiet = false}) async {
+    if (mounted && !quiet) {
+      setState(() {
+        _isLoadingLevel = true;
+        _teamLoading = true;
+      });
+    }
+    final userId = ((await SessionStorage.getUserId()) ?? '').trim();
+    final savedName = ((await SessionStorage.getUserName()) ?? '').trim();
+    if (savedName.isNotEmpty) _associateName = savedName;
+    final me = userId.toUpperCase();
+    String level = '';
+
+    // 1. My own record = the row with MY login ID in the Associate List (same data the admin sees)
+    List<AssociateRecord> all = const [];
+    try {
+      all = await listsF;
+    } catch (_) {}
+    if (me.isNotEmpty) {
+      for (final a in all) {
+        if (a.loginId.trim().toUpperCase() == me) {
+          _me = a;
+          break;
+        }
+      }
+    }
+    if (_me != null) {
+      if (_me!.fullName.trim().isNotEmpty) _associateName = _me!.fullName.trim();
+      level = _me!.designation.trim();
+    }
+
+    // 2. Not in the lists -> profile API, then the single-record API (only as fallback)
+    //    Both are asked at the SAME time (earlier one waited for the other).
+    if (_me == null && me.isNotEmpty) {
+      final profileF = AssociateProfileService.fetchProfile().then<Object?>((v) => v).catchError((_) => null);
+      final recordF = AssociateService.fetchAssociateById(userId).then<Object?>((v) => v).catchError((_) => null);
+      final res = await Future.wait([recordF, profileF]);
+      final r = res[0];
+      if (r is AssociateRecord && r.loginId.trim().toUpperCase() == me) {
+        _me = r;
+        if (r.fullName.trim().isNotEmpty) _associateName = r.fullName.trim();
+        level = r.designation.trim();
+      }
+      final p = res[1];
+      if (p is AssociateProfileModel) {
+        final full = '${p.firstName} ${p.lastName}'.trim();
+        if (full.isNotEmpty && _associateName.isEmpty) _associateName = full;
+        if (level.isEmpty && p.designation.trim().isNotEmpty) level = formatDesignationDisplay(p.designation);
+      }
+    }
+
+    if (_associateName.isNotEmpty) await SessionStorage.saveUserName(_associateName);
+    if (!mounted) return;
+    setState(() {
+      _associateLevel = level.isEmpty ? 'Associate' : level;
+      _isLoadingLevel = false;
+    });
+    _cLevel = _associateLevel;
+    _cName = _associateName;
+
+    // 3. Direct & downline team (computed from the same cached lists – no extra wait)
+    try {
+      final r = await Future.wait([AssociateTeamService.fetchDirect(), AssociateTeamService.fetchDownline()]);
+      _directs = r[0];
+      _downline = r[1];
+      _cDirects = _directs;
+      _cDownline = _downline;
+    } catch (_) {}
+    if (mounted) setState(() => _teamLoading = false);
+  }
+
+  Future<void> _loadBusiness({bool quiet = false}) async {
+    if (mounted && !quiet) setState(() => _bizLoading = true);
+    try {
+      final list = List<BookingModel>.of(await BookingService.fetchBookings());
+      list.sort((a, b) => (dashboardParseDate(b.bookingDate) ?? DateTime(1900)).compareTo(dashboardParseDate(a.bookingDate) ?? DateTime(1900)));
+      if (!mounted) return;
+      setState(() {
+        _bookings = list;
+        _bizLoading = false;
+      });
+      _cBookings = list;
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _bizLoading = false);
+    }
+  }
+
+  Future<void> _loadPayouts({bool quiet = false}) async {
+    if (mounted && !quiet) setState(() => _payoutLoading = true);
+    Map<String, double> t = const {};
+    try {
+      t = await PayoutService.fetchTotals();
+    } catch (_) {}
+    if (!mounted) return;
+    String s(String k) => AssociateApi.rupees(t[k] ?? 0);
+    setState(() {
+      _levelIncome = s('levelIncome');
+      _tds = s('tds');
+      _adminCharge = s('adminCharges');
+      _netAmount = s('netPayable');
+      _advance = s('advance');
+      _payoutLoading = false;
+    });
+    _cPayout = {
+      'levelIncome': _levelIncome,
+      'tds': _tds,
+      'adminCharges': _adminCharge,
+      'netPayable': _netAmount,
+      'advance': _advance,
+    };
+  }
+
+  // ── Derived business numbers ──
+  static bool _live(BookingModel b) {
+    final s = b.status.toLowerCase();
+    return !s.contains('cancel') && !s.contains('reject');
+  }
+
+  List<BookingModel> get _active => _bookings.where(_live).toList();
+  double get _totalBusiness => _active.fold<double>(0, (t, b) => t + dashboardAmount(b.totalAmount));
+
+  // ── Monthly target & recent activity (same as before) ──
+  final double _monthlyTarget = 500000;
+
+  List<BookingModel> get _monthBookings {
+    final now = DateTime.now();
+    return _active.where((b) {
+      final d = dashboardParseDate(b.bookingDate);
+      return d != null && d.year == now.year && d.month == now.month;
+    }).toList();
+  }
+
+  double get _monthlyAchieved => _monthBookings.fold<double>(0, (t, b) => t + dashboardAmount(b.totalAmount));
+
+  List<String> get _recentActivities => [
+        for (final b in _monthBookings.take(4))
+          '${b.isSelf ? 'Booking' : 'Team booking'} ${b.bookingNo} • ${[b.siteName, if (b.plotNo.isNotEmpty) 'Plot ${b.plotNo}'].where((x) => x.isNotEmpty).join(', ')} • ${b.totalAmount}',
+        for (final m in _directs.take(3))
+          'Direct member ${m.memberName.isEmpty ? m.associateId : m.memberName} (${m.associateId})${m.joiningDate.isNotEmpty ? ' joined ${m.joiningDate}' : ''}',
+      ];
 
   void _showProfileModal(BuildContext context) {
+    final kyc = AssociateKycService.current.value;
+    final kycSubtitle = kyc == null
+        ? 'Check your KYC status'
+        : kyc.isVerified
+            ? 'KYC Completed • Verified • Tap to update'
+            : kyc.isComplete
+                ? 'KYC Completed • Verification Pending • Tap to update'
+                : kyc.isRejected
+                    ? 'KYC Rejected • Tap to update'
+                    : 'KYC Not Completed • Tap to complete';
     showPremiumProfileSheet(
       context,
       roleLabel: 'Associate',
       fallbackName: 'Associate',
       extraInfo: _associateLevel == '...' ? '' : _associateLevel,
-      actions: const [
-        PremiumProfileAction(Icons.manage_accounts_outlined, 'Account Settings', 'Edit profile photo & change password', '/settings'),
-        PremiumProfileAction(Icons.notifications_none_rounded, 'Notifications', 'Bookings, payouts & updates', '/notifications'),
+      actions: [
+        PremiumProfileAction(
+          kyc != null && kyc.isComplete ? Icons.verified_user_rounded : Icons.gpp_maybe_outlined,
+          'KYC Status',
+          kycSubtitle,
+          '/associate/profile/kyc',
+        ),
+        const PremiumProfileAction(Icons.manage_accounts_outlined, 'Account Settings', 'Edit profile photo & change password', '/settings'),
+        const PremiumProfileAction(Icons.notifications_none_rounded, 'Notifications', 'Bookings, payouts & updates', '/notifications'),
       ],
     );
   }
@@ -217,191 +365,233 @@ class _AssociateDashboardScreenState extends State<AssociateDashboardScreen> {
         onAvatarTap: () => _showProfileModal(context),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            // KYC Alert Warning Banner
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF2F2),
-                borderRadius: BorderRadius.circular(10),
-                border: const Border(
-                  left: BorderSide(color: AppColors.maroon, width: 4),
+        child: RefreshIndicator(
+          color: AppColors.maroon,
+          onRefresh: () => _loadAll(force: true),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(18),
+            children: [
+              // KYC reminder – shown ONLY while KYC is not done. Once done it is hidden here;
+              // status + "update" option stay in the profile sheet (KYC Status row).
+              if (AssociateKycService.current.value case final AssociateKycModel k when !k.isComplete) ...[
+                _KycBanner(
+                  kyc: k,
+                  onTap: () => context.go('/associate/profile/kyc'),
                 ),
+                const SizedBox(height: 16),
+              ],
+
+              // 5-Second Auto-Sliding Offers Banner
+              const OfferCarouselSlider(),
+              const SizedBox(height: 16),
+
+              // Statistic Cards with Dynamic Rank & Live Backend Data Binding
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth > 700 ? 4 : 2;
+                  return GridView.count(
+                    crossAxisCount: columns,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: constraints.maxWidth > 700 ? 1.5 : 1.22,
+                    children: [
+                      // 1. FIRST CARD: DYNAMIC RANK & COMMISSION (Glow + Metallic Gold Gradient Text + Shimmer)
+                      _GlowRankCard(
+                        rankDisplay: _associateLevel,
+                        isLoading: _isLoadingLevel,
+                        onTap: () => context.go('/associate/module/My%20Team/Binary%20Tree%20View'),
+                      ),
+
+                      // 2. TOTAL DIRECT (Bound to live direct team count)
+                      _AssociatePortalCard(
+                        title: 'TOTAL DIRECT',
+                        subtitle: 'Direct Associates',
+                        value: _teamLoading && _sDirect == null ? '...' : '$_directCount',
+                        gradientColors: const [
+                          Color(0xFF8E1B22),
+                          Color(0xFF6B0F1A),
+                          Color(0xFF3A0A10),
+                        ],
+                        icon: Icons.person_add_alt_1_outlined,
+                        onTap: () => context.go('/associate/module/My%20Team/Direct%20List'),
+                      ),
+
+                      // 3. TOTAL DOWNLINE (Bound to live downline team count)
+                      _AssociatePortalCard(
+                        title: 'TOTAL DOWNLINE',
+                        subtitle: 'Downline Team',
+                        value: _teamLoading && _sDownline == null ? '...' : '$_downlineCount',
+                        gradientColors: const [
+                          Color(0xFFB7832F),
+                          Color(0xFFB7832F),
+                          Color(0xFF8A6420),
+                        ],
+                        icon: Icons.account_tree_outlined,
+                        onTap: () => context.go('/associate/module/My%20Team/Downline%20List'),
+                      ),
+
+                      // 4. TOTAL BUSINESS (Bound to live team volume)
+                      _AssociatePortalCard(
+                        title: 'TOTAL BUSINESS',
+                        subtitle: 'Team Volume',
+                        value: _bizLoading && _sBusiness == null ? '...' : AssociateApi.rupees(_businessTotal),
+                        gradientColors: const [
+                          Color(0xFF3F5E78),
+                          Color(0xFF3F5E78),
+                          Color(0xFF3A0A10),
+                        ],
+                        icon: Icons.payments_outlined,
+                        onTap: () => context.go('/associate/module/Business%20%26%20Bookings/Business%20Report'),
+                      ),
+
+                      // 5. LEVEL INCOME
+                      _AssociatePortalCard(
+                        title: 'LEVEL INCOME',
+                        subtitle: 'Rank Commission',
+                        value: _payoutLoading ? '...' : _levelIncome,
+                        gradientColors: const [
+                          Color(0xFF7A4A7E),
+                          Color(0xFF7A4A7E),
+                          Color(0xFF7A4A7E),
+                        ],
+                        icon: Icons.trending_up_rounded,
+                        onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Ledger'),
+                      ),
+
+                      // 6. TDS
+                      _AssociatePortalCard(
+                        title: 'TDS',
+                        subtitle: 'Tax Deduction',
+                        value: _payoutLoading ? '...' : _tds,
+                        gradientColors: const [
+                          Color(0xFF5E4E4A),
+                          Color(0xFF2B1D1F),
+                          Color(0xFF2B1D1F),
+                        ],
+                        icon: Icons.receipt_long_outlined,
+                        onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Report'),
+                      ),
+
+                      // 7. ADMIN CHARGE
+                      _AssociatePortalCard(
+                        title: 'ADMIN CHARGE',
+                        subtitle: 'Service Fee',
+                        value: _payoutLoading ? '...' : _adminCharge,
+                        gradientColors: const [
+                          Color(0xFF8B1A2B),
+                          Color(0xFF8B1A2B),
+                          Color(0xFF3A0A10),
+                        ],
+                        icon: Icons.admin_panel_settings_outlined,
+                        onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Report'),
+                      ),
+
+                      // 8. NET AMOUNT
+                      _AssociatePortalCard(
+                        title: 'NET AMOUNT',
+                        subtitle: 'Net Earnings',
+                        value: _payoutLoading ? '...' : _netAmount,
+                        gradientColors: const [
+                          Color(0xFFB7832F),
+                          Color(0xFFB7832F),
+                          Color(0xFF8A6420),
+                        ],
+                        icon: Icons.account_balance_wallet_outlined,
+                        onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Request'),
+                      ),
+
+                      // 9. ADVANCE PAYMENT
+                      _AssociatePortalCard(
+                        title: 'ADVANCE PAYMENT',
+                        subtitle: 'Advance Records',
+                        value: _payoutLoading ? '...' : _advance,
+                        gradientColors: const [
+                          Color(0xFF3F5E78),
+                          Color(0xFF3F5E78),
+                          Color(0xFF2A060A),
+                        ],
+                        icon: Icons.price_check_outlined,
+                        onTap: () => context.go('/associate/module/Account%20%26%20Payout/Advance%20Payment%20List'),
+                      ),
+                    ],
+                  );
+                },
               ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Note: Please update your KYC Details, otherwise your payout will not be released.',
-                    style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.maroon, fontSize: 13),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'नोट: कृपया अपना KYC अपडेट करें अन्यथा आपका भुगतान जारी नहीं किया जाएगा।',
-                    style: TextStyle(color: AppColors.maroon, fontSize: 12),
-                  ),
-                ],
+              const SizedBox(height: 24),
+              const SizedBox(height: 24),
+
+              // Monthly Target & Recent Activity Card Section
+              _MonthlyTargetActivityCard(
+                targetAmount: _monthlyTarget,
+                achievedAmount: _monthlyAchieved,
+                recentActivities: _recentActivities,
               ),
-            ),
-            const SizedBox(height: 18),
+              const SizedBox(height: 36),
 
-            // 5-Second Auto-Sliding Offers Banner
-            const OfferCarouselSlider(),
-            const SizedBox(height: 16),
-
-            // Statistic Cards with Dynamic Rank & Live Backend Data Binding
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = constraints.maxWidth > 700 ? 4 : 2;
-                return GridView.count(
-                  crossAxisCount: columns,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: constraints.maxWidth > 700 ? 1.5 : 1.22,
-                  children: [
-                    // 1. FIRST CARD: DYNAMIC RANK & COMMISSION (Glow + Metallic Gold Gradient Text + Shimmer)
-                    _GlowRankCard(
-                      rankDisplay: _associateLevel,
-                      isLoading: _isLoadingLevel,
-                      onTap: () => context.go('/associate/module/My%20Team/Binary%20Tree%20View'),
-                    ),
-
-                    // 2. TOTAL DIRECT (Bound to live direct team count)
-                    _AssociatePortalCard(
-                      title: 'TOTAL DIRECT',
-                      subtitle: 'Direct Associates',
-                      value: '$_directCount',
-                      gradientColors: const [
-                        Color(0xFF8E1B22),
-                        Color(0xFF6B0F1A),
-                        Color(0xFF3A0A10),
-                      ],
-                      icon: Icons.person_add_alt_1_outlined,
-                      onTap: () => context.go('/associate/module/My%20Team/Direct%20List'),
-                    ),
-
-                    // 3. TOTAL DOWNLINE (Bound to live downline team count)
-                    _AssociatePortalCard(
-                      title: 'TOTAL DOWNLINE',
-                      subtitle: 'Downline Team',
-                      value: '$_downlineCount',
-                      gradientColors: const [
-                        Color(0xFFB7832F),
-                        Color(0xFFB7832F),
-                        Color(0xFF8A6420),
-                      ],
-                      icon: Icons.account_tree_outlined,
-                      onTap: () => context.go('/associate/module/My%20Team/Downline%20List'),
-                    ),
-
-                    // 4. TOTAL BUSINESS (Bound to live team volume)
-                    _AssociatePortalCard(
-                      title: 'TOTAL BUSINESS',
-                      subtitle: 'Team Volume',
-                      value: _totalBusiness,
-                      gradientColors: const [
-                        Color(0xFF3F5E78),
-                        Color(0xFF3F5E78),
-                        Color(0xFF3A0A10),
-                      ],
-                      icon: Icons.payments_outlined,
-                      onTap: () => context.go('/associate/module/Business%20%26%20Bookings/Business%20Report'),
-                    ),
-
-                    // 5. LEVEL INCOME
-                    _AssociatePortalCard(
-                      title: 'LEVEL INCOME',
-                      subtitle: 'Rank Commission',
-                      value: _levelIncome,
-                      gradientColors: const [
-                        Color(0xFF7A4A7E),
-                        Color(0xFF7A4A7E),
-                        Color(0xFF7A4A7E),
-                      ],
-                      icon: Icons.trending_up_rounded,
-                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Ledger'),
-                    ),
-
-                    // 6. TDS
-                    _AssociatePortalCard(
-                      title: 'TDS',
-                      subtitle: 'Tax Deduction',
-                      value: _tds,
-                      gradientColors: const [
-                        Color(0xFF5E4E4A),
-                        Color(0xFF2B1D1F),
-                        Color(0xFF2B1D1F),
-                      ],
-                      icon: Icons.receipt_long_outlined,
-                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Report'),
-                    ),
-
-                    // 7. ADMIN CHARGE
-                    _AssociatePortalCard(
-                      title: 'ADMIN CHARGE',
-                      subtitle: 'Service Fee',
-                      value: _adminCharge,
-                      gradientColors: const [
-                        Color(0xFF8B1A2B),
-                        Color(0xFF8B1A2B),
-                        Color(0xFF3A0A10),
-                      ],
-                      icon: Icons.admin_panel_settings_outlined,
-                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Report'),
-                    ),
-
-                    // 8. NET AMOUNT
-                    _AssociatePortalCard(
-                      title: 'NET AMOUNT',
-                      subtitle: 'Net Earnings',
-                      value: _netAmount,
-                      gradientColors: const [
-                        Color(0xFFB7832F),
-                        Color(0xFFB7832F),
-                        Color(0xFF8A6420),
-                      ],
-                      icon: Icons.account_balance_wallet_outlined,
-                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Payout%20Request'),
-                    ),
-
-                    // 9. ADVANCE PAYMENT
-                    _AssociatePortalCard(
-                      title: 'ADVANCE PAYMENT',
-                      subtitle: 'Advance Records',
-                      value: _advance,
-                      gradientColors: const [
-                        Color(0xFF3F5E78),
-                        Color(0xFF3F5E78),
-                        Color(0xFF2A060A),
-                      ],
-                      icon: Icons.price_check_outlined,
-                      onTap: () => context.go('/associate/module/Account%20%26%20Payout/Advance%20Payment%20List'),
-                    ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-
-            // Monthly Target & Recent Activity Card Section
-            _MonthlyTargetActivityCard(
-              targetAmount: _monthlyTarget,
-              achievedAmount: _monthlyAchieved,
-              recentActivities: _recentActivities,
-            ),
-            const SizedBox(height: 36),
-
-            // Brand Footer (Logo)
-            const _DashboardBrandFooter(portalName: 'Associate Portal'),
-            const SizedBox(height: 24),
-          ],
+              // Brand Footer (Logo)
+              const _DashboardBrandFooter(portalName: 'Associate Portal'),
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: const AssociateBottomNavBar(),
+    );
+  }
+}
+
+/// Dashboard KYC reminder with a "Complete KYC" button (opens the KYC form).
+class _KycBanner extends StatelessWidget {
+  const _KycBanner({required this.kyc, required this.onTap});
+  final AssociateKycModel? kyc; // null = status not loaded yet
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = kyc;
+    final done = k != null && k.isComplete;
+    final rejected = k != null && k.isRejected;
+    const green = Color(0xFF2F7D52);
+    final color = done ? green : AppColors.maroon;
+    final text = done
+        ? (k.isVerified ? 'KYC Completed • Verified' : 'KYC Completed • Verification Pending')
+        : rejected
+            ? 'Your KYC was rejected. Please update your KYC details, otherwise your payout will not be released.'
+            : 'Please complete your KYC details, otherwise your payout will not be released.';
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        decoration: BoxDecoration(
+          color: done ? const Color(0xFFE6F2EA) : const Color(0xFFFFF2F2),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: color.withValues(alpha: 0.22)),
+        ),
+        child: Row(children: [
+          Icon(done ? Icons.verified_user_rounded : Icons.gpp_maybe_outlined, size: 18, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: TextStyle(fontWeight: FontWeight.w700, color: color, fontSize: 12)),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: color,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              minimumSize: const Size(0, 34),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: onTap,
+            child: Text(done ? 'View KYC' : (rejected ? 'Update KYC' : 'Complete KYC'),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+          ),
+        ]),
+      ),
     );
   }
 }
@@ -429,7 +619,6 @@ class _GlowRankCardState extends State<_GlowRankCard> with TickerProviderStateMi
     ('General Manager', 12), ('Sr. General Manager', 13), ('Vice President', 14), ('Senior Vice President', 15),
     ('Consultant President', 16), ('President', 17), ('Platinum', 18), ('Diamond', 19), ('Root', 25),
   ];
-  static const _max = 25.0;
 
   late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
   late final AnimationController _fill = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..forward();
@@ -466,6 +655,11 @@ class _GlowRankCardState extends State<_GlowRankCard> with TickerProviderStateMi
       for (final l in _ladder) {
         if (l.$1.toLowerCase() == rankName.toLowerCase()) pct = l.$2;
       }
+    }
+    // Position on the 17-step designation ladder (1 = lowest). The ring shows this, not the commission %.
+    var rankNo = 0;
+    for (var i = 0; i < _ladder.length; i++) {
+      if (_ladder[i].$1.toLowerCase() == rankName.toLowerCase()) rankNo = i + 1;
     }
     (String, double)? next;
     if (pct != null) {
@@ -538,7 +732,7 @@ class _GlowRankCardState extends State<_GlowRankCard> with TickerProviderStateMi
                           final p = Curves.easeInOut.transform(_pulse.value);
                           return CustomPaint(
                             painter: _RankRingPainter(
-                              progress: loading || pct == null ? 0 : (pct / _max).clamp(0, 1) * f,
+                              progress: loading || rankNo == 0 ? 0 : (rankNo / _ladder.length).clamp(0, 1) * f,
                               spin: _spin.value,
                               glow: p,
                             ),
@@ -550,8 +744,9 @@ class _GlowRankCardState extends State<_GlowRankCard> with TickerProviderStateMi
                                     padding: const EdgeInsets.all(10),
                                     child: loading
                                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: gold))
-                                        : Text(
-                                            pct == null ? '—' : _fmt(pct * f),
+                                        : Column(mainAxisSize: MainAxisSize.min, children: [
+                                          Text(
+                                            pct == null ? '—' : _fmt(pct),
                                             style: TextStyle(
                                               color: Colors.white,
                                               fontSize: 26,
@@ -562,6 +757,9 @@ class _GlowRankCardState extends State<_GlowRankCard> with TickerProviderStateMi
                                               ],
                                             ),
                                           ),
+                                          Text('COMMISSION',
+                                              style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: 0.6)),
+                                        ]),
                                   ),
                                 ),
                               ),
@@ -606,8 +804,8 @@ class _GlowRankCardState extends State<_GlowRankCard> with TickerProviderStateMi
                       loading || pct == null
                           ? 'Active Rank & Commission'
                           : next == null
-                              ? 'Top Level Achieved'
-                              : 'Next ${_fmt(next.$2)} • ${next.$1}',
+                              ? 'Rank $rankNo of ${_ladder.length} • Top Level'
+                              : '${rankNo > 0 ? 'Rank $rankNo of ${_ladder.length} • ' : ''}Next: ${next.$1} (${_fmt(next.$2)})',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 9.5, fontWeight: FontWeight.w700),
@@ -1332,17 +1530,20 @@ class _PremiumTopBar extends StatelessWidget implements PreferredSizeWidget {
                                 child: CircleAvatar(
                                   radius: 17,
                                   backgroundColor: _deepMaroon,
-                                  child: FutureBuilder<List<String?>>(
-                                    future: Future.wait([SessionStorage.getUserName(), SessionStorage.getUserId()]),
-                                    builder: (context, snapshot) {
-                                      final name = (snapshot.data?[0] ?? '').trim();
-                                      final id = (snapshot.data?[1] ?? '').trim();
-                                      final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-                                      final text = parts.isNotEmpty
-                                          ? parts.take(2).map((p) => p[0].toUpperCase()).join()
-                                          : (id.isNotEmpty ? id.substring(0, id.length >= 2 ? 2 : 1).toUpperCase() : fallbackInitials);
-                                      return Text(text, style: const TextStyle(color: Color(0xFFF3E3B5), fontWeight: FontWeight.w900, fontSize: 12));
-                                    },
+                                  child: SessionAvatar(
+                                    size: 34,
+                                    fallback: FutureBuilder<List<String?>>(
+                                      future: Future.wait([SessionStorage.getUserName(), SessionStorage.getUserId()]),
+                                      builder: (context, snapshot) {
+                                        final name = (snapshot.data?[0] ?? '').trim();
+                                        final id = (snapshot.data?[1] ?? '').trim();
+                                        final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+                                        final text = parts.isNotEmpty
+                                            ? parts.take(2).map((p) => p[0].toUpperCase()).join()
+                                            : (id.isNotEmpty ? id.substring(0, id.length >= 2 ? 2 : 1).toUpperCase() : fallbackInitials);
+                                        return Text(text, style: const TextStyle(color: Color(0xFFF3E3B5), fontWeight: FontWeight.w900, fontSize: 12));
+                                      },
+                                    ),
                                   ),
                                 ),
                               ),

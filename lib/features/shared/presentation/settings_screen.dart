@@ -111,6 +111,7 @@ class _AccountApi {
 
   static Future<String> changePassword(String role, String userId, String oldP, String newP) => _send(
     [
+      if (role == 'associate') '/associates/me/password', // real associate route (PUT), 18 Dec
       '/${_plural(role)}/change-password',
       '/auth/change-password',
       '/users/change-password',
@@ -125,6 +126,7 @@ class _AccountApi {
       'newPassword': newP,
       'confirmPassword': newP,
     },
+    methods: const ['PUT', 'POST', 'PATCH'],
   );
 
   static Future<String> updatePhoto(String role, String userId, String photo) => _send(

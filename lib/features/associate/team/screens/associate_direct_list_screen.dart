@@ -62,42 +62,76 @@ class _AssociateDirectListScreenState extends State<AssociateDirectListScreen> {
     });
   }
 
+  Widget _headerCard({required IconData icon, required String title, required String subtitle, String? badge}) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.line),
+        boxShadow: [BoxShadow(color: AppColors.maroon.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6))],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              gradient: AppColors.heroGradient,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.gold.withValues(alpha: 0.6)),
+            ),
+            child: Icon(icon, color: AppColors.goldLight, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.deepMaroon),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 11.5, height: 1.3, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+          if (badge != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [AppColors.goldLight, AppColors.gold]),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [BoxShadow(color: AppColors.gold.withValues(alpha: 0.35), blurRadius: 8, offset: const Offset(0, 3))],
+              ),
+              child: Text(
+                badge,
+                style: const TextStyle(color: AppColors.deepMaroon, fontSize: 11.5, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header Card
-          Card(
-            elevation: 1,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
-            ),
-            child: const Padding(
-              padding: EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.format_list_bulleted_outlined, color: AppColors.maroon, size: 22),
-                      SizedBox(width: 10),
-                      Text(
-                        'Direct Associates List',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.maroon),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Directly sponsored associates registered under your sponsor code.',
-                    style: TextStyle(color: AppColors.muted, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
+          _headerCard(
+            icon: Icons.groups_rounded,
+            title: 'Direct Associates List',
+            subtitle: 'Directly sponsored associates registered under your sponsor code.',
           ),
           const SizedBox(height: 14),
 

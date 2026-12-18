@@ -9,6 +9,7 @@ import '../../../../core/storage/session_storage.dart';
 import '../../../../admin_permissions_models/permissions_model.dart';
 import '../../../../admin_permissions_services/permissions_service.dart';
 import '../../../shared/presentation/notifications_screen.dart';
+import '../../../associate/profile/services/associate_kyc_service.dart';
 
 // ════════════════════════════════════════════════════════════════════
 //  PREMIUM ADMIN DRAWER (side bar)
@@ -137,6 +138,52 @@ Future<String> sessionInitials({String fallback = 'AD'}) async {
     name = (u?.fullName ?? '').trim();
   }
   return initialsOf(name, fallback: fallback);
+}
+
+/// Round avatar content: the logged-in user's photo (associate KYC photo) or [fallback] (initials).
+/// The photo is loaded once per user; a broken / missing image shows [fallback].
+class SessionAvatar extends StatelessWidget {
+  const SessionAvatar({super.key, required this.size, required this.fallback});
+
+  final double size;
+  final Widget fallback;
+
+  static final Set<String> _asked = {};
+
+  static Future<String> _key() async {
+    final id = ((await SessionStorage.getUserId()) ?? '').trim().toUpperCase();
+    final role = ((await SessionStorage.getRole()) ?? '').trim().toLowerCase();
+    if (id.isNotEmpty && role.contains('associate') && !AssociateKycService.photos.value.containsKey(id) && _asked.add(id)) {
+      AssociateKycService.fetchKycDetails().then((_) {}, onError: (_) {});
+    }
+    return id;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String>(
+      future: _key(),
+      builder: (context, snap) {
+        final id = snap.data ?? '';
+        return ValueListenableBuilder<Map<String, String>>(
+          valueListenable: AssociateKycService.photos,
+          builder: (context, photos, _) {
+            final url = id.isEmpty ? '' : (photos[id] ?? '');
+            if (url.isEmpty) return fallback;
+            return ClipOval(
+              child: Image.network(
+                url,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Center(child: fallback),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 }
 
 String initialsOf(String name, {String fallback = 'AD'}) {
@@ -721,35 +768,24 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
               style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: _slate)),
         ),
         // Dashboard (highlighted)
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => _navigateTo(context, widget.dashboardPath),
-            child: Ink(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              decoration: BoxDecoration(
-                gradient: onDashboard ? const LinearGradient(colors: [_maroon, _deepMaroon]) : null,
-                color: onDashboard ? null : Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: onDashboard ? _gold.withValues(alpha: 0.5) : const Color(0xFFECE3D8)),
-                boxShadow: onDashboard ? [BoxShadow(color: _maroon.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 4))] : null,
-              ),
-              child: Row(children: [
-                _iconTile(Icons.dashboard_rounded, active: onDashboard),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text('Dashboard',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14.5,
-                        color: onDashboard ? Colors.white : _ink,
-                      )),
-                ),
-                Icon(Icons.arrow_forward_ios_rounded, size: 13, color: onDashboard ? _goldLight : _slate.withValues(alpha: 0.6)),
-              ]),
+        _tapTile(
+          onTap: () => _navigateTo(context, widget.dashboardPath),
+          active: onDashboard,
+          radius: 16,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          child: Row(children: [
+            _iconTile(Icons.dashboard_rounded, active: onDashboard),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text('Dashboard',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                    color: onDashboard ? Colors.white : _ink,
+                  )),
             ),
-          ),
+            _chevron(onDashboard),
+          ]),
         ),
         if (widget.dashboardPath == '/employee') ...[
           const SizedBox(height: 6),
@@ -780,31 +816,71 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
   /// Employee self-service item (My Attendance / My Leaves)
   Widget _workspaceTile(BuildContext context, IconData icon, String title, String path) {
     final active = _location == path;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => _navigateTo(context, path),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            gradient: active ? const LinearGradient(colors: [_maroon, _deepMaroon]) : null,
-            color: active ? null : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: active ? _gold.withValues(alpha: 0.5) : const Color(0xFFECE3D8)),
+    return _tapTile(
+      onTap: () => _navigateTo(context, path),
+      active: active,
+      radius: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      child: Row(children: [
+        _iconTile(icon, active: active),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: active ? Colors.white : _ink)),
+        ),
+        _chevron(active),
+      ]),
+    );
+  }
+
+  /// Rounded tappable tile. Decoration sits on a Container and the ripple is
+  /// clipped to the same radius, so no square grey box shows behind the
+  /// rounded button (the old Ink + shadow combo leaked a rectangle on web).
+  Widget _tapTile({
+    required VoidCallback onTap,
+    required bool active,
+    required Widget child,
+    double radius = 16,
+    EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+  }) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      decoration: BoxDecoration(
+        gradient: active ? const LinearGradient(colors: [_maroon, _deepMaroon], begin: Alignment.topLeft, end: Alignment.bottomRight) : null,
+        color: active ? null : Colors.white,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: active ? _gold.withValues(alpha: 0.55) : const Color(0xFFECE3D8)),
+        boxShadow: [
+          BoxShadow(
+            color: _maroon.withValues(alpha: active ? 0.28 : 0.05),
+            blurRadius: active ? 14 : 8,
+            offset: const Offset(0, 4),
           ),
-          child: Row(children: [
-            _iconTile(icon, active: active),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: active ? Colors.white : _ink)),
-            ),
-            Icon(Icons.arrow_forward_ios_rounded, size: 13, color: active ? _goldLight : _slate.withValues(alpha: 0.6)),
-          ]),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(radius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          splashColor: (active ? _goldLight : _gold).withValues(alpha: 0.18),
+          highlightColor: Colors.transparent,
+          hoverColor: (active ? Colors.white : _gold).withValues(alpha: 0.06),
+          child: Padding(padding: padding, child: child),
         ),
       ),
     );
   }
+
+  Widget _chevron(bool active) => Container(
+    width: 26,
+    height: 26,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: active ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFF6F0E8),
+    ),
+    child: Icon(Icons.arrow_forward_ios_rounded, size: 11, color: active ? _goldLight : _slate),
+  );
 
   Widget _iconTile(IconData icon, {bool active = false}) => Container(
     width: 36,
@@ -831,18 +907,21 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOutCubic,
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: open || hasActive ? _gold.withValues(alpha: 0.55) : const Color(0xFFECE3D8)),
-          boxShadow: open ? [BoxShadow(color: _maroon.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4))] : null,
+          boxShadow: [BoxShadow(color: _maroon.withValues(alpha: open ? 0.08 : 0.04), blurRadius: open ? 14 : 8, offset: const Offset(0, 4))],
         ),
         child: Column(
           children: [
             Material(
-              color: Colors.transparent,
+              color: open ? const Color(0xFFFBF3E4) : Colors.transparent,
               child: InkWell(
-                borderRadius: BorderRadius.circular(16),
+                splashColor: _gold.withValues(alpha: 0.15),
+                highlightColor: Colors.transparent,
+                hoverColor: _gold.withValues(alpha: 0.06),
                 onTap: () {
                   HapticFeedback.selectionClick();
                   setState(() => _expandedMenu = open ? null : g.title);
@@ -892,7 +971,7 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
               alignment: Alignment.topCenter,
               child: open
                   ? Padding(
-                padding: const EdgeInsets.fromLTRB(28, 0, 8, 10),
+                padding: const EdgeInsets.fromLTRB(28, 8, 8, 10),
                 child: Container(
                   decoration: BoxDecoration(
                     border: Border(left: BorderSide(color: _gold.withValues(alpha: 0.45), width: 1.5)),
@@ -913,18 +992,26 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
     return Padding(
       padding: const EdgeInsets.only(left: 8, top: 2, bottom: 2),
       child: Material(
-        color: Colors.transparent,
+        color: active ? const Color(0xFFFBF3E4) : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
           onTap: () => _navigateTo(context, it.path),
-          child: Ink(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            decoration: BoxDecoration(
-              color: active ? const Color(0xFFFBF3E4) : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
-            ),
+          splashColor: _gold.withValues(alpha: 0.15),
+          highlightColor: Colors.transparent,
+          hoverColor: _gold.withValues(alpha: 0.08),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
             child: Row(children: [
-              Icon(it.icon, size: 17, color: active ? _maroon : _maroon.withValues(alpha: 0.75)),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(9),
+                  color: active ? _maroon : _maroon.withValues(alpha: 0.07),
+                ),
+                child: Icon(it.icon, size: 15, color: active ? _goldLight : _maroon),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -988,37 +1075,26 @@ class _PremiumAppDrawerState extends State<PremiumAppDrawer> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () async {
-                  // Ask first – same popup as the profile sheet
-                  final ok = await showPremiumLogoutDialog(context);
-                  if (!ok || !context.mounted) return;
-                  final router = GoRouter.of(context);
-                  Navigator.of(context).maybePop(); // close the drawer
-                  await SessionStorage.clear();
-                  router.go('/');
-                },
-                borderRadius: BorderRadius.circular(14),
-                child: Ink(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [_maroon, _deepMaroon]),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(color: _maroon.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 4)),
-                    ],
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.logout_rounded, color: _goldLight, size: 19),
-                      SizedBox(width: 8),
-                      Text('Logout', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14.5)),
-                    ],
-                  ),
-                ),
+            _tapTile(
+              active: true,
+              radius: 14,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              onTap: () async {
+                // Ask first – same popup as the profile sheet
+                final ok = await showPremiumLogoutDialog(context);
+                if (!ok || !context.mounted) return;
+                final router = GoRouter.of(context);
+                Navigator.of(context).maybePop(); // close the drawer
+                await SessionStorage.clear();
+                router.go('/');
+              },
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.logout_rounded, color: _goldLight, size: 19),
+                  SizedBox(width: 8),
+                  Text('Logout', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14.5)),
+                ],
               ),
             ),
             const SizedBox(height: 8),
@@ -1263,8 +1339,11 @@ class _PremiumProfileSheetState extends State<_PremiumProfileSheet> {
                             shape: BoxShape.circle,
                             gradient: LinearGradient(colors: [Color(0xFFFFFCF7), Color(0xFFF6E7C8)]),
                           ),
-                          child: Text(initials.isEmpty ? 'U' : initials,
-                              style: const TextStyle(color: _maroon, fontSize: 22, fontWeight: FontWeight.w900)),
+                          child: SessionAvatar(
+                            size: 62,
+                            fallback: Text(initials.isEmpty ? 'U' : initials,
+                                style: const TextStyle(color: _maroon, fontSize: 22, fontWeight: FontWeight.w900)),
+                          ),
                         ),
                       ),
                       Positioned(
@@ -1318,18 +1397,7 @@ class _PremiumProfileSheetState extends State<_PremiumProfileSheet> {
                       ]),
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.12),
-                      ),
-                      child: const Icon(Icons.close_rounded, color: Colors.white, size: 18),
-                    ),
-                  ),
+                  // (close X button removed – sheet closes by swipe down / tap outside)
                 ]),
               ]),
             ),
@@ -1592,11 +1660,23 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
     required this.title,
     this.icon = Icons.dashboard_rounded,
     this.portalLabel = 'ADMIN',
+    this.profileRoleLabel = 'Administrator',
+    this.profileFallbackName = 'Admin',
+    this.profileActions = const [
+      PremiumProfileAction(Icons.manage_accounts_outlined, 'Account Settings', 'Edit profile photo & change password', '/settings'),
+      PremiumProfileAction(Icons.notifications_none_rounded, 'Notifications', 'Bookings, payouts & team updates', '/notifications'),
+    ],
   });
 
   final String title;
   final IconData icon;
   final String portalLabel;
+
+  /// Profile sheet (avatar tap) – defaults are the admin ones, other
+  /// portals (e.g. Associate) pass their own.
+  final String profileRoleLabel;
+  final String profileFallbackName;
+  final List<PremiumProfileAction> profileActions;
 
   static const _pMaroon = Color(0xFF6B0F1A);
   static const _pDeep = Color(0xFF3A0A10);
@@ -1611,12 +1691,9 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
   void _openProfile(BuildContext context) {
     showPremiumProfileSheet(
       context,
-      roleLabel: 'Administrator',
-      fallbackName: 'Admin',
-      actions: const [
-        PremiumProfileAction(Icons.manage_accounts_outlined, 'Account Settings', 'Edit profile photo & change password', '/settings'),
-        PremiumProfileAction(Icons.notifications_none_rounded, 'Notifications', 'Bookings, payouts & team updates', '/notifications'),
-      ],
+      roleLabel: profileRoleLabel,
+      fallbackName: profileFallbackName,
+      actions: profileActions,
     );
   }
 
@@ -1748,12 +1825,15 @@ class AdminPremiumAppBar extends StatelessWidget implements PreferredSizeWidget 
                           child: CircleAvatar(
                             radius: 17,
                             backgroundColor: _pDeep,
-                            child: FutureBuilder<String>(
-                              future: sessionInitials(fallback: portalLabel.toUpperCase().startsWith('EMP') ? 'EM' : 'AD'),
-                              builder: (context, snap) {
-                                final t = snap.data ?? '';
-                                return Text(t, style: const TextStyle(color: _pGoldLight, fontWeight: FontWeight.w900, fontSize: 12));
-                              },
+                            child: SessionAvatar(
+                              size: 34,
+                              fallback: FutureBuilder<String>(
+                                future: sessionInitials(fallback: portalLabel.toUpperCase().startsWith('EMP') ? 'EM' : portalLabel.toUpperCase().startsWith('ASSOC') ? 'AS' : 'AD'),
+                                builder: (context, snap) {
+                                  final t = snap.data ?? '';
+                                  return Text(t, style: const TextStyle(color: _pGoldLight, fontWeight: FontWeight.w900, fontSize: 12));
+                                },
+                              ),
                             ),
                           ),
                         ),

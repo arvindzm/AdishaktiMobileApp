@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import '../../../../admin_associate_services/associate_service.dart';
+import '../services/associate_team_service.dart';
 import '../../../../core/storage/session_storage.dart';
 import '../../../../core/theme/app_theme.dart';
 
@@ -77,7 +77,7 @@ class _AssociateRegistrationScreenState extends State<AssociateRegistrationScree
 
     setState(() => _isSubmitting = true);
 
-    final result = await AssociateService.registerDirectAssociateFields(
+    final result = await AssociateTeamService.register(
       sponsorId: _sponsorCodeController.text.trim(),
       sponsorName: _sponsorNameController.text.trim(),
       designation: _designation,
@@ -152,10 +152,11 @@ class _AssociateRegistrationScreenState extends State<AssociateRegistrationScree
           children: [
             // Header Card
             Card(
-              elevation: 1,
+              elevation: 3,
+              shadowColor: AppColors.maroon.withValues(alpha: 0.10),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
+                borderRadius: BorderRadius.circular(20),
+                side: const BorderSide(color: AppColors.line),
               ),
               child: const Padding(
                 padding: EdgeInsets.all(18),
@@ -164,11 +165,15 @@ class _AssociateRegistrationScreenState extends State<AssociateRegistrationScree
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.person_add_alt_1_outlined, color: AppColors.maroon, size: 22),
+                        DecoratedBox(
+                          decoration: BoxDecoration(gradient: AppColors.heroGradient, borderRadius: BorderRadius.all(Radius.circular(12))),
+                          child: SizedBox(width: 40, height: 40, child: Icon(Icons.person_add_alt_1_outlined, color: AppColors.goldLight, size: 20)),
+                        ),
+                        SizedBox(width: 4),
                         SizedBox(width: 8),
                         Text(
                           'Register New Associate Member',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.maroon),
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.deepMaroon),
                         ),
                       ],
                     ),
@@ -187,15 +192,15 @@ class _AssociateRegistrationScreenState extends State<AssociateRegistrationScree
             Card(
               elevation: 1.5,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-                side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
+                borderRadius: BorderRadius.circular(20),
+                side: const BorderSide(color: AppColors.line),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Personal Information', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.maroon)),
+                    const Text('Personal Information', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.deepMaroon)),
                     const SizedBox(height: 12),
                     const Divider(height: 1),
                     const SizedBox(height: 14),
@@ -267,17 +272,18 @@ class _AssociateRegistrationScreenState extends State<AssociateRegistrationScree
 
             // Sponsor & Placement Details Card
             Card(
-              elevation: 1,
+              elevation: 3,
+              shadowColor: AppColors.maroon.withValues(alpha: 0.10),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
+                borderRadius: BorderRadius.circular(20),
+                side: const BorderSide(color: AppColors.line),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Sponsor & Leg Placement', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.maroon)),
+                    const Text('Sponsor & Leg Placement', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.deepMaroon)),
                     const SizedBox(height: 12),
                     const Divider(height: 1),
                     const SizedBox(height: 14),

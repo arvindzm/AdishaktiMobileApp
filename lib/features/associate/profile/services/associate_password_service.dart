@@ -49,29 +49,20 @@ class AssociatePasswordService {
       final userId = await SessionStorage.getUserId() ?? '';
 
       final payload = {
-        'loginId': userId,
-        'username': userId,
-        'oldPassword': oldPassword,
         'currentPassword': oldPassword,
+        'oldPassword': oldPassword,
         'newPassword': newPassword,
         'confirmPassword': confirmPassword,
+        if (userId.isNotEmpty) 'loginId': userId,
       };
 
-      // No change-password route exists on the backend yet: '/associates/change-password',
-      // '/auth/change-password', '/users/change-password' all return 404 (checked 17 Dec).
-      // Add the real route here when the backend has one.
-      final candidateEndpoints = <String>[];
-      if (candidateEndpoints.isEmpty) {
-        return {
-          'success': false,
-          'message': 'Change password is not available in the app yet. Please contact the Adi Shakti office to change your password.',
-        };
-      }
+      // Real route (associate API spec): PUT /associates/me/password
+      final candidateEndpoints = <String>['/associates/me/password'];
 
       DioException? lastDioError;
       for (final endpoint in candidateEndpoints) {
         try {
-          final response = await _dio.post(
+          final response = await _dio.put(
             endpoint,
             data: payload,
             options: options,
@@ -98,6 +89,12 @@ class AssociatePasswordService {
         } catch (_) {}
       }
 
+      if (lastDioError?.response?.statusCode == 404) {
+        return {'success': false, 'message': 'Change password is not available on the server yet. Please contact the Adi Shakti office.'};
+      }
+      if (lastDioError != null && lastDioError.response == null) {
+        return {'success': false, 'message': 'Unable to connect to the server. Please check your network and try again.'};
+      }
       if (lastDioError != null && lastDioError.response?.data is Map) {
         final errorMsg = lastDioError.response?.data['message']?.toString() ??
             lastDioError.response?.data['error']?.toString();

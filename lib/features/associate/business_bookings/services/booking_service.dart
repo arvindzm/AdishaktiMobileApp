@@ -34,9 +34,25 @@ class BookingService {
         'fromDate': fromDate,
         'toDate': toDate,
       });
+      // Some answers split self and team: {data: {selfBookings: [..], teamBookings: [..]}}
+      final o = AssociateApi.objectOf(data);
+      List<Map<String, dynamic>> part(List<String> keys) {
+        for (final k in keys) {
+          if (o[k] is List) return AssociateApi.listOf(o[k]);
+        }
+        return const [];
+      }
+      final selfRows = part(['selfBookings', 'self', 'myBookings', 'own']);
+      final teamRows = part(['teamBookings', 'team', 'downlineBookings']);
+      if (selfRows.isNotEmpty || teamRows.isNotEmpty) {
+        return [
+          for (final j in selfRows) fromApi({...j, 'isSelf': true}, me),
+          for (final j in teamRows) fromApi({...j, 'isSelf': false}, me),
+        ];
+      }
       return AssociateApi.listOf(data).map((j) => fromApi(j, me)).toList();
     } catch (e) {
-      debugPrint('[ASSOCIATE] bookings API not ready: $e');
+      debugPrint('[ASSOCIATE] ${AssociateEndpoints.bookings} failed, using /bookings fallback: $e');
     }
 
     // 2) Admin bookings list -> my own bookings (self) + my downline's bookings (team)

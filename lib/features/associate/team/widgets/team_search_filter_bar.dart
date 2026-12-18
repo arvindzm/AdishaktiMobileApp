@@ -23,11 +23,12 @@ class TeamSearchFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.line),
+        boxShadow: [BoxShadow(color: AppColors.maroon.withValues(alpha: 0.05), blurRadius: 14, offset: const Offset(0, 5))],
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -54,19 +55,19 @@ class TeamSearchFilterBar extends StatelessWidget {
                             )
                           : null,
                       filled: true,
-                      fillColor: AppColors.cream.withValues(alpha: 0.5),
+                      fillColor: AppColors.cream,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: AppColors.maroon.withValues(alpha: 0.2)),
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: AppColors.line),
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: AppColors.maroon.withValues(alpha: 0.2)),
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: AppColors.line),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: AppColors.maroon, width: 1.8),
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: AppColors.gold, width: 1.6),
                       ),
                     ),
                   ),
@@ -74,9 +75,9 @@ class TeamSearchFilterBar extends StatelessWidget {
                 const SizedBox(width: 10),
                 IconButton.filledTonal(
                   style: IconButton.styleFrom(
-                    backgroundColor: AppColors.maroon.withValues(alpha: 0.12),
-                    foregroundColor: AppColors.maroon,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    backgroundColor: AppColors.maroon,
+                    foregroundColor: AppColors.goldLight,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     minimumSize: const Size(48, 48),
                   ),
                   onPressed: onRefresh,
@@ -93,9 +94,9 @@ class TeamSearchFilterBar extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.maroon.withValues(alpha: 0.2)),
+                    color: AppColors.goldSoft,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.gold.withValues(alpha: 0.45)),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
@@ -117,13 +118,13 @@ class TeamSearchFilterBar extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: AppColors.maroon,
-                    borderRadius: BorderRadius.circular(12),
+                    gradient: AppColors.heroGradient,
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     '$totalCount Records',
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppColors.goldLight,
                       fontSize: 11.5,
                       fontWeight: FontWeight.bold,
                     ),

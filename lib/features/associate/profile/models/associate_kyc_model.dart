@@ -55,33 +55,70 @@ class AssociateKycModel {
     this.remarks = '',
   });
 
+  /// Reads the first non-empty value among [keys] (backend / web portal use different names).
+  static String _pick(Map<String, dynamic> j, List<String> keys, [String fallback = '']) {
+    for (final k in keys) {
+      final v = j[k];
+      if (v == null || v is Map || v is List) continue;
+      final s = v.toString().trim();
+      if (s.isNotEmpty && s != 'null') return s;
+    }
+    return fallback;
+  }
+
   factory AssociateKycModel.fromJson(Map<String, dynamic> json) {
+    String p(List<String> keys, [String fallback = '']) => _pick(json, keys, fallback);
+    final status = p(['kycOverallStatus', 'kycStatus', 'verificationStatus', 'kyc_status', 'status'], 'Not Uploaded');
     return AssociateKycModel(
-      loginId: (json['loginId'] ?? json['associateId'] ?? '').toString(),
-      firstName: (json['firstName'] ?? json['first_name'] ?? '').toString(),
-      lastName: (json['lastName'] ?? json['last_name'] ?? '').toString(),
-      mobile: (json['mobile'] ?? json['mobileNo'] ?? '').toString(),
-      email: (json['email'] ?? '').toString(),
-      relation: (json['relation'] ?? 'Father').toString(),
-      fatherName: (json['fatherName'] ?? json['father_guardian_name'] ?? '').toString(),
-      address: (json['address'] ?? json['fullAddress'] ?? '').toString(),
-      accountNumber: (json['accountNumber'] ?? json['account_no'] ?? '').toString(),
-      bankName: (json['bankName'] ?? json['bank_name'] ?? '').toString(),
-      bankBranch: (json['bankBranch'] ?? json['branch'] ?? '').toString(),
-      ifsc: (json['ifsc'] ?? json['ifscCode'] ?? '').toString(),
-      aadhaarNo: (json['aadhaarNo'] ?? json['aadharNo'] ?? '').toString(),
-      panNo: (json['panNo'] ?? json['panNumber'] ?? '').toString(),
-      aadhaarFrontUrl: (json['aadhaarFrontUrl'] ?? json['aadhar_front'] ?? '').toString(),
-      aadhaarBackUrl: (json['aadhaarBackUrl'] ?? json['aadhar_back'] ?? '').toString(),
-      panImageUrl: (json['panImageUrl'] ?? json['pan_image'] ?? '').toString(),
-      profilePictureUrl: (json['profilePictureUrl'] ?? json['profile_pic'] ?? '').toString(),
-      signatureUrl: (json['signatureUrl'] ?? json['signature'] ?? '').toString(),
-      aadhaarStatus: (json['aadhaarStatus'] ?? json['aadhar_status'] ?? 'Not Uploaded').toString(),
-      panStatus: (json['panStatus'] ?? json['pan_status'] ?? 'Not Uploaded').toString(),
-      bankStatus: (json['bankStatus'] ?? json['bank_status'] ?? 'Not Uploaded').toString(),
-      kycOverallStatus: (json['kycOverallStatus'] ?? json['status'] ?? 'Not Uploaded').toString(),
-      remarks: (json['remarks'] ?? '').toString(),
+      loginId: p(['loginId', 'associateId', 'associateCode', 'userId']),
+      firstName: p(['firstName', 'first_name']),
+      lastName: p(['lastName', 'last_name']),
+      mobile: p(['mobile', 'mobileNo', 'mobileNumber', 'phone']),
+      email: p(['email', 'emailId']),
+      relation: p(['relation', 'relationType']),
+      fatherName: p(['fatherName', 'father_guardian_name', 'guardianName', 'fatherHusbandName']),
+      address: p(['address', 'fullAddress']),
+      accountNumber: p(['accountNumber', 'accountNo', 'account_no', 'bankAccountNo']),
+      bankName: p(['bankName', 'bank_name']),
+      bankBranch: p(['bankBranch', 'branchName', 'branch']),
+      ifsc: p(['ifsc', 'ifscCode', 'IFSC']),
+      aadhaarNo: p(['aadhaarNo', 'aadharNo', 'aadharNumber', 'aadhaarNumber', 'aadhar']),
+      panNo: p(['panNo', 'panNumber', 'pan']),
+      aadhaarFrontUrl: p(['aadhaarFrontUrl', 'aadharFront', 'aadhaarFront', 'aadhar_front']),
+      aadhaarBackUrl: p(['aadhaarBackUrl', 'aadharBack', 'aadhaarBack', 'aadhar_back']),
+      panImageUrl: p(['panImageUrl', 'panImage', 'panCard', 'pan_image']),
+      profilePictureUrl: p(['profilePictureUrl', 'profilePic', 'profilePhoto', 'photo', 'profile_pic']),
+      signatureUrl: p(['signatureUrl', 'signature']),
+      aadhaarStatus: p(['aadhaarStatus', 'aadhar_status'], status),
+      panStatus: p(['panStatus', 'pan_status'], status),
+      bankStatus: p(['bankStatus', 'bank_status'], status),
+      kycOverallStatus: status,
+      remarks: p(['remarks', 'kycRemarks', 'rejectionReason']),
     );
+  }
+
+  /// Aadhaar + PAN (the two required fields on the web form) are filled = KYC done by the associate.
+  bool get isFilled => aadhaarNo.trim().isNotEmpty && panNo.trim().isNotEmpty;
+
+  bool get isVerified {
+    final s = kycOverallStatus.toLowerCase();
+    return (s.contains('verified') && !s.contains('not') && !s.contains('unverified')) || s.contains('approved') || (s.contains('complete') && !s.contains('incomplete') && !s.contains('not'));
+  }
+
+  bool get isRejected {
+    final s = kycOverallStatus.toLowerCase();
+    return s.contains('reject') || s.contains('declin');
+  }
+
+  /// KYC is complete when admin verified it, or when the associate has filled it (and it was not rejected).
+  bool get isComplete => isVerified || (isFilled && !isRejected);
+
+  /// Short text for badges: Verified / Verification Pending / Rejected / Not Completed.
+  String get statusLabel {
+    if (isVerified) return 'Verified';
+    if (isRejected) return 'Rejected';
+    if (isFilled) return 'Verification Pending';
+    return 'Not Completed';
   }
 
   Map<String, dynamic> toJson() {

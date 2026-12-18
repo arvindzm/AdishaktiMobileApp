@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
 import '../../../shared/widgets/premium_page_header.dart';
+import '../../admin/common/widgets/admin_drawer.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../accounts_payout/screens/advance_payment_list_screen.dart';
 import '../accounts_payout/screens/payout_ledger_screen.dart';
@@ -30,42 +30,25 @@ class AssociateModuleScreen extends StatelessWidget {
   final String category;
   final String title;
 
+  static const _heroScreens = {'Update Profile', 'Change Password', 'Tree View'};
+
   @override
   Widget build(BuildContext context) {
     final cleanCategory = Uri.decodeComponent(category);
     final cleanTitle = Uri.decodeComponent(title);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(cleanTitle),
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12, top: 8, bottom: 8),
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF6F0E8),
-              shape: BoxShape.circle,
-            ),
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 16, color: AppColors.text),
-              onPressed: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go('/associate');
-                }
-              },
-            ),
-          ),
-        ),
-        actions: [
-          IconButton(
-            onPressed: () => context.go('/associate'),
-            icon: const Icon(Icons.dashboard_outlined),
-            tooltip: 'Dashboard',
-          ),
+      // Same top bar as the admin screens: ≡ menu, logo, title + portal pill, bell, avatar
+      appBar: AdminPremiumAppBar(
+        title: cleanTitle,
+        icon: Icons.dashboard_customize_rounded,
+        portalLabel: 'ASSOCIATE',
+        profileRoleLabel: 'Associate',
+        profileFallbackName: 'Associate',
+        profileActions: const [
+          PremiumProfileAction(Icons.verified_user_outlined, 'KYC Documents', 'Upload & check your KYC', '/associate/profile/kyc'),
+          PremiumProfileAction(Icons.manage_accounts_outlined, 'Account Settings', 'Edit profile photo & change password', '/settings'),
+          PremiumProfileAction(Icons.notifications_none_rounded, 'Notifications', 'Bookings, payouts & updates', '/notifications'),
         ],
       ),
       drawer: const AssociateDrawer(),
@@ -75,8 +58,12 @@ class AssociateModuleScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PremiumPageHeader(title: cleanTitle, subtitle: 'Associate Portal  •  $cleanCategory', tag: 'ASSOCIATE PORTAL', icon: Icons.dashboard_customize_rounded),
-              const SizedBox(height: 16),
+              // Big page hero only where the screen has no header of its own
+              // (others already show their own title card, so no double header).
+              if (_heroScreens.contains(cleanTitle)) ...[
+                PremiumPageHeader(title: cleanTitle, subtitle: 'Associate Portal  •  $cleanCategory', tag: 'ASSOCIATE PORTAL', icon: Icons.dashboard_customize_rounded),
+                const SizedBox(height: 16),
+              ],
 
               // Render corresponding screen view
               _buildViewContent(context, cleanTitle),

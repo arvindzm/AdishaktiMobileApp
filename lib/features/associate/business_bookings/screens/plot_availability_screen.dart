@@ -82,20 +82,88 @@ class _PlotAvailabilityScreenState extends State<PlotAvailabilityScreen> {
   }
 
   Widget _legendChip(String label, Color color) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.text),
-        ),
-      ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _headerCard({required IconData icon, required String title, required String subtitle, String? badge}) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.line),
+        boxShadow: [BoxShadow(color: AppColors.maroon.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6))],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              gradient: AppColors.heroGradient,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.gold.withValues(alpha: 0.6)),
+            ),
+            child: Icon(icon, color: AppColors.goldLight, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.deepMaroon),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 11.5, height: 1.3, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+          if (badge != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [AppColors.goldLight, AppColors.gold]),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [BoxShadow(color: AppColors.gold.withValues(alpha: 0.35), blurRadius: 8, offset: const Offset(0, 3))],
+              ),
+              child: Text(
+                badge,
+                style: const TextStyle(color: AppColors.deepMaroon, fontSize: 11.5, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -114,58 +182,11 @@ class _PlotAvailabilityScreenState extends State<PlotAvailabilityScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header Card with Adi Shakti Branding
-          Card(
-            elevation: 2,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: AppColors.maroon.withValues(alpha: 0.12)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.grid_view_outlined, color: AppColors.maroon, size: 22),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Plot Inventory Availability Matrix',
-                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.maroon),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Real-time plot status grid & inventory lookup for Adi Shakti projects.',
-                          style: TextStyle(color: AppColors.muted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.maroon,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '${_filteredPlots.length} Plots',
-                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          _headerCard(
+            icon: Icons.grid_view_rounded,
+            title: 'Plot Inventory Availability Matrix',
+            subtitle: 'Real-time plot status grid & inventory lookup for Adi Shakti projects.',
+            badge: '${_filteredPlots.length} Plots',
           ),
           const SizedBox(height: 14),
 
@@ -180,14 +201,14 @@ class _PlotAvailabilityScreenState extends State<PlotAvailabilityScreen> {
           LayoutBuilder(
             builder: (context, constraints) {
               final columns = constraints.maxWidth > 800 ? 6 : (constraints.maxWidth > 500 ? 3 : 2);
-              final ratio = constraints.maxWidth > 800 ? 2.2 : (constraints.maxWidth > 500 ? 2.0 : 1.5);
+              final ratio = constraints.maxWidth > 800 ? 2.0 : (constraints.maxWidth > 500 ? 2.4 : 2.3);
 
               return GridView.count(
                 crossAxisCount: columns,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
                 childAspectRatio: ratio,
                 children: [
                   PlotSummaryCard(
@@ -245,23 +266,24 @@ class _PlotAvailabilityScreenState extends State<PlotAvailabilityScreen> {
           const SizedBox(height: 14),
 
           // Status Color Legend Row
-          Card(
-            elevation: 1,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Wrap(
-                spacing: 14,
-                runSpacing: 8,
-                alignment: WrapAlignment.spaceAround,
-                children: [
-                  _legendChip('Available', const Color(0xFF2F7D52)),
-                  _legendChip('Booked', const Color(0xFF6B0F1A)),
-                  _legendChip('On Hold', const Color(0xFFB7832F)),
-                  _legendChip('Registered', const Color(0xFF3F5E78)),
-                  _legendChip('Cancelled', const Color(0xFFB4232C)),
-                ],
-              ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.goldSoft,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.gold.withValues(alpha: 0.3)),
+            ),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                _legendChip('Available', const Color(0xFF2F7D52)),
+                _legendChip('Booked', const Color(0xFF6B0F1A)),
+                _legendChip('On Hold', const Color(0xFFB7832F)),
+                _legendChip('Registered', const Color(0xFF3F5E78)),
+                _legendChip('Cancelled', const Color(0xFFB4232C)),
+              ],
             ),
           ),
           const SizedBox(height: 16),

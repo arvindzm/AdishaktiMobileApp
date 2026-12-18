@@ -5,7 +5,8 @@ import '../../common/associate_api.dart';
 import '../models/payout_model.dart';
 
 class PayoutService {
-  /// Payout withdrawal request – POST AssociateEndpoints.payoutRequest
+  /// Payout withdrawal request – POST /associates/me/payouts {amount, remarks}
+  /// (bank details come from the associate's KYC on the server, so they are not sent).
   static Future<Map<String, dynamic>> submitPayoutRequest({
     required double amount,
     required String paymentMode,
@@ -15,27 +16,30 @@ class PayoutService {
     try {
       final res = await AssociateApi.post(AssociateEndpoints.payoutRequest, {
         'amount': amount,
-        'paymentMode': paymentMode,
-        'bankAccountNo': bankAccountNo,
-        'ifscCode': ifscCode,
+        'remarks': 'Payout request via app – $paymentMode',
       });
       final msg = res is Map ? (res['message'] ?? '').toString() : '';
       return {
         'success': true,
         'message': msg.isNotEmpty ? msg : 'Payout request of ₹ ${amount.toStringAsFixed(2)} submitted successfully!',
       };
-    } on ApiNotAvailable {
-      return {
-        'success': false,
-        'message': 'Online payout request is not available yet. Please contact the Adi Shakti office.',
-      };
     } catch (e) {
       debugPrint('[ASSOCIATE] payout request failed: $e');
       // Paisa wali request ka jhootha "success" kabhi nahi dikhana
       return {
         'success': false,
-        'message': 'Request could not be submitted. Unable to connect to the server, please try again later.',
+        'message': AssociateApi.errorText(e, 'Request could not be submitted. Please try again later.'),
       };
+    }
+  }
+
+  /// My earlier payout requests – GET /associates/me/payouts (raw rows, empty on error).
+  static Future<List<Map<String, dynamic>>> payoutRequests() async {
+    try {
+      return AssociateApi.listOf(await AssociateApi.get(AssociateEndpoints.payoutRequest));
+    } catch (e) {
+      debugPrint('[ASSOCIATE] payout requests failed: $e');
+      return const [];
     }
   }
 
@@ -99,6 +103,39 @@ class PayoutService {
   /// Dashboard ke liye totals: levelIncome, tds, adminCharges, netPayable, gross, advance
   static Future<Map<String, double>> fetchTotals() async {
     final out = <String, double>{'levelIncome': 0, 'directIncome': 0, 'tds': 0, 'adminCharges': 0, 'netPayable': 0, 'gross': 0, 'advance': 0};
+    // 1) One fast call: GET /associates/me/dashboard (if it carries the payout totals)
+    try {
+      final d = await AssociateApi.dashboardSummary();
+      final pools = <Map<String, dynamic>>[d];
+      for (final k in ['payout', 'payouts', 'payoutSummary', 'income', 'earnings', 'summary', 'stats', 'totals', 'wallet']) {
+        if (d[k] is Map) pools.add(Map<String, dynamic>.from(d[k] as Map));
+      }
+      const keys = <String, List<String>>{
+        'levelIncome': ['levelIncome', 'totalLevelIncome', 'levelCommission'],
+        'directIncome': ['directIncome', 'totalDirectIncome', 'directCommission'],
+        'tds': ['tdsAmount', 'tds', 'totalTds'],
+        'adminCharges': ['adminCharges', 'adminCharge', 'totalAdminCharges'],
+        'netPayable': ['netPayable', 'netAmount', 'totalNetPayable', 'netIncome'],
+        'gross': ['grossAmount', 'gross', 'totalIncome', 'grossIncome'],
+        'advance': ['advance', 'advanceAmount', 'totalAdvance', 'advancePaid'],
+      };
+      var found = 0;
+      keys.forEach((name, ks) {
+        for (final pool in pools) {
+          final v = AssociateApi.pick(pool, ks);
+          if (v.isNotEmpty) {
+            out[name] = double.tryParse(v.replaceAll(RegExp(r'[^0-9.\-]'), '')) ?? 0;
+            found++;
+            break;
+          }
+        }
+      });
+      if (found >= 2) return out; // dashboard had the payout numbers – no need for the slower lists
+    } catch (e) {
+      debugPrint('[ASSOCIATE] dashboard summary not usable for payouts: $e');
+    }
+    out.updateAll((_, __) => 0);
+    // 2) Payout report + advances lists
     final res = await Future.wait([
       payoutRows().catchError((_) => <Map<String, dynamic>>[]),
       advanceRows().catchError((_) => <Map<String, dynamic>>[]),
